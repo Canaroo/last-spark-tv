@@ -9,4 +9,12 @@ and to the center. Plain static files: no build step, no dependencies.
 
 Rules are pure functions in `js/rules.js`; shake and tilt detection is in `js/motion.js`.
 Phones only send motion readings over https, so shaking needs the hosted game, not a local address.
-The font is Grandstander (SIL Open Font License, `fonts/LICENSE.txt`). All art and sound is made in code.
+## The papier-mache look
+
+`npm run art` sculpts every picture into `art/` (about a minute; needs
+`pip install numpy scipy pillow resvg-py fonttools brotli`). `tools/paper.py` is the machine: it puffs up
+flat shapes, covers them in torn newsprint, paints and lights them. `tools/assets.py` holds the shapes and
+colours. `python3 tools/assets.py fox` redoes only names containing "fox". The game just moves finished
+pictures, always in held poses (CSS `steps()`), so it stays quick on phones.
+
+Fonts: Londrina Solid and Grandstander (SIL Open Font License, see `fonts/`). All art and sound is made in code.

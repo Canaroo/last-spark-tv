@@ -1,0 +1,144 @@
+"""Sculpts every picture in the game into art/. Run: python3 tools/assets.py [name-filter]"""
+import os, sys, tempfile
+from multiprocessing import Pool
+from paper import *
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); OUT = f'{ROOT}/art'
+def mir(s): return s + f'<g transform="matrix(-1 0 0 1 200 0)">{s}</g>'
+L = Layer; INK = '#241a2b'; WHITE = '#fbf3df'
+def el(x, y, a, b, t=''): return f'<ellipse cx="{x}" cy="{y}" rx="{a}" ry="{b}" {t}/>'
+def line(d, w): return f'<path d="{d}" fill="none" stroke="#fff" stroke-width="{w}"/>'
+
+def eyes(mood, x=68, y=98, r=15, lid='#000000', gap=0):
+    if mood == 'out': return [L(mir(line(f'M{x-r} {y}Q{x} {y+r} {x+r} {y}', 6)), INK, 3, 4, False)]
+    k = 1.18 if mood == 'worried' else 1
+    e = [L(mir(el(x, y, r * k, r * 1.1 * k)), WHITE, 6, 12, False, 1.5),
+         L(el(x + 3, y + (3 if mood == 'happy' else -2), r * .6 / (k * k), r * .66 / (k * k)) + el(200 - x + 3, y + (3 if mood == 'happy' else -2), r * .6 / (k * k), r * .66 / (k * k)), INK, 3, 6, False),
+         L(el(x, y - 2, 2.8, 2.8) + el(200 - x, y - 2, 2.8, 2.8), '#ffffff', 1, 3, False)]
+    if mood == 'worried': e.append(L(mir(line(f'M{x-r-3} {y-r*1.1-3}L{x+r-3} {y-r*1.6-8}', 7)), INK, 5, 5, False, 1.5))
+    return e
+def mouth(mood, y=168, w=16):
+    if mood == 'happy': return [L(f'<path d="M{100-w} {y-5}Q100 {y+w*1.35} {100+w} {y-5}Q100 {y+3} {100-w} {y-5}Z"/>', '#7a1f2b', 2, 6, False)]
+    if mood == 'worried': return [L(line(f'M{100-w*.7} {y+5}Q100 {y-9} {100+w*.7} {y+5}', 5.5), INK, 2, 4, False)]
+    return [L(el(100, y, 5, 6), INK, 2, 4, False)]
+HEAD = lambda c, a=74, b=70, y=110: L(el(100, y, a, b), c, 30, 58, cast=3)
+
+def fox(m): return [L(mir('<path d="M30 18Q22 60 40 100L92 62Q60 44 30 18Z"/>'), '#d8551f', 14, 16), L(mir('<path d="M42 44Q40 66 48 82L72 64Z"/>'), INK, 3, 8),
+    L('<path d="M100 48C150 48 178 82 172 112C166 140 126 186 100 186S34 140 28 112C22 82 50 48 100 48Z"/>', '#e2621f', 30, 60, cast=3),
+    L(mir('<path d="M27 108C44 104 74 118 92 146L101 187C70 184 28 138 27 108Z"/>'), WHITE, 7, 14, cast=1.5),
+    *eyes(m, 68, 98), L(el(100, 143, 15, 11), INK, 12, 11, False, 2), *mouth(m, 166, 12)]
+def frog(m): return [L(mir(el(58, 58, 31, 32)), '#5f9e34', 22, 26), L(el(100, 118, 84, 62), '#6cae3a', 30, 56, cast=3), L(el(100, 146, 56, 28), '#c3d870', 8, 22, cast=1),
+    *eyes(m, 58, 54, 18), L(mir(el(90, 112, 3.5, 3)), INK, 1, 3, False), L(mir(el(34, 124, 11, 8)), '#e98a6b', 3, 8), *mouth(m, 146, 30)]
+def rabbit(m): return [L(mir('<path d="M62 84C34 60 34 8 54 4C76 4 90 44 88 78Z"/>'), '#e58aa0', 16, 18), L(mir('<path d="M66 70C50 50 48 24 56 20C68 24 76 48 78 70Z"/>'), '#fbdcd8', 3, 9),
+    HEAD('#ec98ab', 66, 62, 124), L(mir(el(84, 152, 20, 16)), '#fbe6e0', 10, 16, cast=1.5), *eyes(m, 70, 114),
+    L('<path d="M88 136Q100 130 112 136L100 149Z"/>', '#b63a55', 6, 8, False, 1.5), L('<path d="M91 162H109V180Q100 184 91 180Z"/>', WHITE, 4, 6, False, 1), *(mouth(m, 172, 11) if m != 'happy' else [])]
+def owl(m): return [L(mir('<path d="M34 34Q30 62 40 90L88 58Q58 54 34 34Z"/>'), '#5b3f7d', 14, 16), L('<path d="M100 50C152 46 174 84 172 118C170 160 136 184 100 184S30 160 28 118C26 84 48 46 100 50Z"/>', '#7553a0', 28, 56, cast=3),
+    L(mir(el(68, 104, 34, 35)), '#e3c98d', 8, 16, cast=2), *eyes(m, 68, 104, 19), L('<path d="M86 116Q100 108 114 116Q112 138 100 148Q88 138 86 116Z"/>', '#eda222', 16, 13, False, 2.5),
+    L(''.join(f'<path d="M{x-9} {y}H{x+9}Q{x} {y+17} {x-9} {y}Z"/>' for x, y in [(80, 156), (100, 160), (120, 156), (90, 170), (110, 170)]), '#cdb3e0', 4, 6, cast=1)]
+def elephant(m): return [L(mir('<path d="M50 60C12 40 0 76 6 112C12 146 44 150 56 128Z"/>'), '#4d86a5', 16, 22), L(mir('<path d="M42 78C22 68 16 86 20 110C24 128 40 130 46 118Z"/>'), '#e9a9a4', 4, 10),
+    HEAD('#5f9bb9', 60, 58, 96), *eyes(m, 74, 90, 13), L(mir('<path d="M72 136Q58 146 54 166Q70 168 84 148Z"/>'), WHITE, 8, 9, False, 2),
+    L('<path d="M80 108Q100 98 120 108Q122 146 116 168Q112 192 92 190Q80 186 84 176Q96 180 97 164Q84 140 80 108Z"/>', '#6fadc9', 22, 18, cast=3), L(line('M88 126Q100 131 113 126M89 142Q100 147 113 142M94 157Q103 161 111 157', 3.4), '#41728c', -2, 3, False)]
+def lion(m):
+    import math
+    mane = ''.join(f'<path transform="rotate({a} 100 104)" d="M80 60Q84 10 104 6Q122 22 120 60Z"/>' for a in range(0, 360, 30))
+    return [L(mane, '#a8481c', 13, 14), HEAD('#efb233', 58, 56, 106), L(mir(el(60, 62, 14, 14)), '#efb233', 9, 12, cast=1.5), L(mir(el(86, 138, 19, 15)), '#fbe9bd', 9, 14, cast=1.5),
+    *eyes(m, 74, 98, 14), L('<path d="M85 118H115Q112 132 100 135Q88 132 85 118Z"/>', '#6d2b22', 8, 9, False, 1.5), *mouth(m, 154, 12)]
+def bear(m): return [L(mir(el(44, 56, 27, 27)), '#7c4a2b', 16, 22), L(mir(el(45, 57, 14, 14)), '#d39c72', 3, 9), HEAD('#8f5732', 74, 70, 112), L(el(100, 140, 36, 30), '#e2b98d', 16, 24, cast=2),
+    *eyes(m, 68, 98, 13), L(el(100, 126, 15, 10), INK, 9, 10, False, 1.5), *mouth(m, 150, 13)]
+def cow(m): return [L(mir('<path d="M58 54Q34 40 40 14Q62 22 78 46Z"/>'), '#d9b36a', 12, 12), L(mir('<path d="M46 74Q16 58 8 80Q18 108 48 100Z"/>'), '#2f2a35', 12, 15),
+    L('<path d="M100 42C146 42 160 74 154 112C150 156 132 178 100 178S50 156 46 112C40 74 54 42 100 42Z"/>', '#f3ead6', 28, 52, cast=3), L('<path d="M46 108C40 72 54 46 84 43C96 70 92 108 72 128C58 130 50 122 46 108Z"/>', '#2f2a35', 3, 12),
+    L(el(100, 152, 46, 31), '#eb9c9a', 16, 24, cast=2), *eyes(m, 73, 92, 14), L(mir(el(82, 142, 6, 7)), '#8c3b47', -2, 5, False), *mouth(m, 164, 14)]
+ANIMALS = dict(fox=fox, frog=frog, owl=owl, lion=lion, rabbit=rabbit, elephant=elephant, bear=bear, cow=cow)
+
+def flamey(i, big):
+    """Three hand-cut flame poses. Tissue layers from red out to pale yellow in."""
+    outer = ['M104 6C112 44 172 66 168 124C166 160 136 178 100 178S32 160 32 118C32 86 58 78 60 44C78 54 84 68 86 82C98 66 108 40 104 6Z',
+             'M88 4C104 36 100 52 122 66C126 50 140 42 142 30C158 60 172 90 168 126C164 160 136 178 100 178S30 160 32 122C34 84 84 62 88 4Z',
+             'M116 8C112 44 142 60 156 84C172 112 168 178 100 178S26 158 32 112C36 90 50 84 44 54C62 62 74 76 78 90C100 74 118 48 116 8Z'][i]
+    mid = ['M106 60C112 88 146 98 142 134C140 160 122 172 100 172S56 160 56 132C56 110 76 104 78 82C88 90 94 98 94 106C104 96 108 80 106 60Z',
+           'M94 58C100 82 116 86 120 98C126 92 130 86 130 80C142 100 146 116 142 136C138 160 122 172 100 172S54 158 58 130C62 106 94 96 94 58Z',
+           'M112 62C108 86 134 100 140 122C146 150 128 172 100 172S52 160 56 130C58 116 68 110 66 94C78 100 84 110 86 116C102 106 114 86 112 62Z'][i]
+    inn = ['M104 104C108 122 126 128 122 148C120 162 110 168 98 168S78 160 78 146C78 130 98 124 104 104Z', 'M96 102C98 118 124 128 120 148C118 162 110 168 98 168S76 160 78 144C80 128 94 120 96 102Z', 'M108 106C106 124 124 132 120 150C118 162 108 168 98 168S76 158 80 142C84 130 104 124 108 106Z'][i]
+    return [L(f'<path d="{outer}"/>', '#d63a1c', 12, 22), L(f'<path d="{mid}"/>', '#f08a1d', 10, 18, cast=3), L(f'<path d="{inn}"/>', '#ffe07a', 9, 14, cast=2.5)]
+STAR = '<path d="M100 14Q112 74 134 66Q126 88 186 100Q126 112 134 134Q112 126 100 186Q88 126 66 134Q74 112 14 100Q74 88 66 66Q88 74 100 14Z"/>'
+ARROW = '<path d="M88 34L22 100L88 166V126H176V74H88Z"/>'
+def die(sym): return [L('<rect x="14" y="14" width="172" height="168" rx="34"/>', '#f4e7c9' if sym else '#2f4f78', 16, 24), *(sym or [L(line('M76 80Q78 54 102 54Q128 56 126 80Q124 98 102 106V118', 15) + el(102, 144, 10, 10), '#f0b429', 8, 9, cast=2)])]
+def small(svg, c, cast=2.5): return L(f'<g transform="translate(26 24) scale(.74)">{svg}</g>', c, 9, 14, cast=cast)
+def slab(c, w=360, h=84): return ([L(f'<rect x="7" y="6" width="{w-18}" height="{h-18}" rx="20"/>', c, 8, 13)], w * 2, h * 2, dict(box=f'0 0 {w} {h}', strip=80, wear=.45, relief=1.2, lump=2.6))
+
+def jobs():
+    J = {}
+    for k, (n, f) in enumerate(ANIMALS.items()):
+        for m in ('happy', 'worried', 'out'):
+            J[f'{n}-{m}'] = (f(m), *((200, 200) if m == 'out' else (400, 400)), dict(box='-4 -4 210 210', seed=20 + k, strip=32 if m == 'out' else 64, dark=.3 if m == 'out' else 0, wear=.55))
+    for i in range(3):
+        J[f'_fire{i}'] = (flamey(i, 1), 400, 400, dict(box='10 0 184 184', seed=60 + i, strip=58, shadow=False, wear=.3))
+        J[f'_wick{i}'] = (flamey(i, 0), 64, 64, dict(box='10 0 184 184', seed=70 + i, strip=16, shadow=False, wear=0, relief=.6, lump=1))
+    J['logs'] = ([L(line('M44 74L256 34', 34), '#5a3a28', 16, 17), L(line('M44 34L256 74', 34), '#7b4f32', 16, 17, cast=4), L(el(48, 35, 11, 14), '#dcb27c', 2, 8), L(el(48, 35, 5, 7), '#a87446', 1, 4),
+        L(el(26, 88, 20, 13) + el(276, 90, 19, 13) + el(150, 94, 26, 13) + el(88, 96, 20, 11) + el(212, 97, 20, 11), '#8d8a86', 13, 14, cast=3)], 300, 116, dict(seed=5, strip=34))
+    J['candle'] = ([L('<path d="M18 30Q32 24 46 30V96H18Z"/>', '#f4e3b8', 9, 13), L('<path d="M18 30Q32 24 46 30V44Q41 58 38 42Q32 40 29 52Q23 60 18 40Z"/>', WHITE, 5, 7, cast=1), L(line('M32 30V20', 3.4), INK, 2, 2, False), L(el(32, 98, 27, 9), '#3d7f86', 7, 8, cast=2)], 64, 112, dict(seed=8, strip=20, wear=.3, relief=.8))
+    J['smoke'] = ([L(line('M34 60C14 46 52 36 32 22C22 12 34 6 42 8', 8), '#b9b4b0', 5, 5)], 64, 64, dict(seed=8, strip=14, wear=0, shadow=False, relief=.6, lump=1))
+    J['crown'] = ([L('<path d="M24 104L12 26L58 62L100 10L142 62L188 26L176 104Q100 122 24 104Z"/>', '#eeb02a', 11, 14), L(el(100, 74, 11, 13) + el(56, 84, 8, 9) + el(144, 84, 8, 9), '#c93a22', 7, 9, False, 2)], 200, 124, dict(seed=3, strip=34, wear=.4))
+    J['spark'] = ([L(STAR, '#f2ab1e', 14, 18)], 120, 120, dict(box='0 0 200 200', seed=6, strip=24, wear=.35))
+    for n, s in dict(back=None, keep=[small(STAR, '#f2ab1e')], left=[small(ARROW, '#2c7f8c')], right=[small(f'<g transform="matrix(-1 0 0 1 200 0)">{ARROW}</g>', '#7553a0')],
+                     fire=[small(f'<path d="{x}"/>', c) for x, c in zip([l.svg.split('"')[1] for l in flamey(0, 1)], ['#d63a1c', '#f08a1d', '#ffe07a'])]).items():
+        J[f'die-{n}'] = (die(s), 240, 240, dict(box='0 0 200 200', seed=40 + len(n), strip=40, wear=.5))
+    J['btn-red'], J['btn-sand'], J['btn-blue'] = slab('#c93a22'), slab('#dfb873'), slab('#2f4f78')
+    for c, x in (('red', '#c93a22'), ('sand', '#dfb873'), ('blue', '#2f4f78')): J[f'btn-{c}-s'] = slab(x, 150)
+    J['card-s'] = ([L('<rect x="6" y="5" width="106" height="128" rx="14"/>', '#f7edd6', 6, 10)], 240, 280, dict(box='0 0 120 140', strip=70, wear=.4, relief=.9, lump=3, seed=18))
+    J['card'] = ([L('<rect x="7" y="6" width="342" height="342" rx="16"/>', '#f7edd6', 5, 9)], 720, 720, dict(box='0 0 360 360', strip=120, wear=.4, relief=.8, lump=3, seed=12))
+    J['tag'] = ([L('<path d="M6 8L12 5H146L154 9L151 20L155 31L148 37H11L5 31L9 20Z"/>', '#f7edd6', 3, 5)], 328, 92, dict(box='0 0 164 46', strip=50, wear=.3, relief=.6, lump=1.6, seed=13))
+    J['paper'] = ([L('<rect width="800" height="800"/>', '#ecd9b0', 0, 1)], 800, 800, dict(strip=110, wear=.6, relief=.7, shadow=False, tile=True, seed=14))
+    J['torn'] = ([L('<path d="M0 60V26L30 20 62 28 98 16 150 25 190 14 236 24 280 18 320 29 372 17 420 26 470 15 520 27 566 19 610 25 660 16 700 26L740 18 770 28 800 20V60Z"/>', '#fbf3df', 3, 7)], 800, 44, dict(strip=50, wear=.1, relief=.6, lump=3, seed=15, shadow=False))
+    J.update(scenery()); return J
+
+def scenery():
+    import random; r = random.Random(4)
+    def pine(x, y, h, w=.5): return ''.join(f'<path d="M{x} {y-h*(1-.26*i)}L{x+h*w*(.3+.18*i)} {y-h*(.5-.25*i)}Q{x} {y-h*(.42-.25*i)} {x-h*w*(.3+.18*i)} {y-h*(.5-.25*i)}Z"/>' for i in (2, 1, 0))
+    far = ''.join(pine(x, 294 + r.randint(-8, 10), r.randint(95, 140)) for x in range(-10, 520, 42))
+    near = pine(20, 356, 215) + pine(486, 360, 230) + pine(92, 336, 135) + pine(415, 336, 140)
+    cloud = lambda x, y, s: f'<g transform="translate({x} {y}) scale({s})">{el(0,0,46,20)}{el(-22,-10,24,20)}{el(10,-16,28,24)}{el(36,-4,24,16)}</g>'
+    star = ''.join(f'<g transform="translate({x} {y}) scale({s}) translate(-100 -100)">{STAR}</g>' for x, y, s in [(60, 60, .1), (170, 46, .07), (250, 104, .1), (330, 40, .08), (455, 150, .09), (28, 170, .07), (150, 142, .06)])
+    lay = [L('<rect width="500" height="1000"/>', '#23466f', 0, 1), L('<path d="M0 150Q120 110 260 156T500 140V1000H0Z"/>', '#2f6485', 5, 9, cast=5), L('<path d="M0 226Q150 190 300 226T500 212V1000H0Z"/>', '#4a8794', 5, 9, cast=5),
+           L(star, '#f3c94f', 4, 5, cast=2), L('<path d="M112 70A44 44 0 1 0 150 128A38 38 0 0 1 112 70Z"/>', '#f5d98a', 11, 14, cast=5), L(cloud(395, 118, 1), '#e6dcc4', 9, 14, cast=6), 
+           L('<path d="M0 262Q110 196 230 250T500 222V1000H0Z"/>', '#3d7a62', 8, 16, cast=7), L(far, '#2b5d50', 5, 9, cast=5), L(near, '#1f4a45', 8, 13, cast=7),
+           L('<path d="M0 326Q250 262 500 326V1000H0Z"/>', '#b98146', 9, 18, cast=8), L(el(250, 455, 205, 112), '#c9965a', 5, 20, cast=3)]
+    return {'scene': (lay, 900, 1800, dict(box='0 0 500 1000', seed=30, strip=100, wear=.4, relief=1.3, lump=3, shadow=False, ss=1))}
+
+def title():
+    from fontTools.ttLib import TTFont
+    f = TTFont(f'{ROOT}/fonts/londrina-solid-latin-900-normal.woff2'); gs, cm = f.getGlyphSet(), f.getBestCmap(); f.flavor = None
+    from fontTools.pens.svgPathPen import SVGPathPen
+    cols = ['#d63a1c', '#f0a41f', '#3b8d94', '#f3ead6', '#d8551f', '#7553a0', '#6cae3a', '#e98aa0', '#f0b429']; lay = []; i = 0
+    s = 306 / f['head'].unitsPerEm
+    for word, y in (('LAST', 262), ('SPARK', 520)):
+        width = sum(gs[cm[ord(c)]].width for c in word) * s; x = 380 - width / 2
+        for c in word:
+            g = gs[cm[ord(c)]]; p = SVGPathPen(gs); g.draw(p); rot = [-6, 4, -3, 6, 5, -4, 3, -5, 4][i]
+            lay.append(L(f'<g transform="translate({x} {y}) rotate({rot} {g.width*s/2} -110) scale({s} {-s})"><path d="{p.getCommands()}" stroke="#fff" stroke-width="{16/s}"/></g>', cols[i], 20, 26, cast=6)); x += g.width * s; i += 1
+    return {'title': (lay, 760, 560, dict(seed=17, strip=56, wear=.6, lump=2.6))}
+
+def seamless(im, o, both):
+    a = np.asarray(im, float)
+    for ax in ((1, 0) if both else (1,)):
+        a = np.moveaxis(a, ax, 0); t = np.linspace(0, 1, o).reshape(-1, 1, 1)
+        b = a[:-o].copy(); b[:o] = a[:o] * t + a[-o:] * (1 - t); a = np.moveaxis(b, 0, ax)
+    return Image.fromarray(a.astype('uint8'), 'RGBA')
+
+def make(job):
+    n, (lay, w, h, kw) = job
+    im = sculpt(lay, w, h, **kw)
+    if n in ('paper', 'torn'): im = seamless(im, 100, n == 'paper')
+    im.save(f'{OUT}/{n}.webp' if n[0] != '_' else f'{tempfile.gettempdir()}/{n}.png', quality=84, method=6); return n
+if __name__ == '__main__':
+    os.makedirs(OUT, exist_ok=True); J = {**jobs(), **title()}
+    if len(sys.argv) > 1: J = {k: v for k, v in J.items() if sys.argv[1] in k}
+    with Pool(4) as p: print(len(p.map(make, J.items(), chunksize=1)), 'made')
+    for n, s in (('fire', 400), ('wick', 64)):   # three poses side by side
+        if f'_{n}0' in J:
+            o = Image.new('RGBA', (s * 3, s))
+            for i in range(3): o.paste(Image.open(f'{tempfile.gettempdir()}/_{n}{i}.png'), (i * s, 0))
+            o.save(f'{OUT}/{n}.webp', quality=86, method=6)
+    if len(sys.argv) < 2:
+        bg = Image.open(f'{OUT}/paper.webp').convert('RGB').resize((512, 512)); f = Image.open(f'{OUT}/fire.webp').crop((0, 0, 400, 400)).resize((330, 330), Image.LANCZOS)
+        ic = Image.fromarray((np.asarray(bg, float) * rgb('#3f6ea0')).astype('uint8')); ic.paste(f, (91, 84), f); os.makedirs(f'{ROOT}/icons', exist_ok=True)
+        for n in (512, 192): ic.resize((n, n), Image.LANCZOS).save(f'{ROOT}/icons/icon-{n}.png')

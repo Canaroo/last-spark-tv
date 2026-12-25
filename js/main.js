@@ -1,6 +1,6 @@
 import * as R from './rules.js';
 import { createMotion } from './motion.js';
-import { flame, bonfire, pines, FACE, SPARK } from './art.js';
+import { ANIMALS, mask, img, bonfire, fireSize, preload } from './art.js';
 import { sfx, wake, setSound } from './feel.js';
 
 const $ = (q) => document.querySelector(q), app = $('#app'), menu = $('#menu');
@@ -51,74 +51,103 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && s 
 
 // ---- pieces ----
 const mood = (p) => (p.sparks === 0 ? 'out' : p.sparks === 1 ? 'worried' : 'happy');
+const spot = (i, turn) => {
+  // The current player sits at the bottom, so their left is the left of the screen.
+  const n = s.players.length, a = ((i - turn + n) % n) / n * Math.PI * 2;
+  return { left: `${50 - 37 * Math.sin(a)}%`, top: `${49 + 34 * Math.cos(a)}%` };
+};
 function board() {
-  const n = s.players.length;
-  return `<div class="board"><div class="fire" id="fire">${bonfire(s.fire)}<b>${s.fire} in the fire</b></div>${s.players.map((p, i) => {
-    // The current player sits at the bottom, so their left is the left of the screen.
-    const a = ((i - s.turn + n) % n) / n * Math.PI * 2;
-    return `<div class="seat ${i === s.turn ? 'now' : ''}" id="seat${i}" style="left:${50 - 37 * Math.sin(a)}%;top:${47 + 35 * Math.cos(a)}%">${flame(i, mood(p))}<div class="tag"><span>${esc(p.name)}</span><b>${p.sparks}</b></div></div>`;
+  return `<div class="board"><div class="fire" id="fire">${bonfire(s.fire)}<b><span id="burnt">${s.fire}</span> in the fire</b></div>${s.players.map((p, i) => {
+    const at = spot(i, s.turn);
+    return `<div class="seat ${i === s.turn ? 'now' : ''}" id="seat${i}" style="left:${at.left};top:${at.top}">${mask(i, mood(p), '', true)}<b>${p.sparks}</b><div class="tag"><span>${esc(p.name)}</span></div></div>`;
   }).join('')}</div>`;
+}
+// Walk the ring round to the new player in stop-motion steps, so nobody seems to teleport.
+let seatedTurn = null;
+function walkRing() {
+  const n = s.players.length, from = seatedTurn; seatedTurn = s.turn;
+  if (from === null || from === s.turn || calm) return;
+  const shift = (s.turn - from + n) % n;
+  s.players.forEach((_, i) => {
+    const frames = Array.from({ length: 9 }, (_, k) => {
+      const a = (((i - from + n) % n) - shift * k / 8) / n * Math.PI * 2;
+      return { left: `${50 - 37 * Math.sin(a)}%`, top: `${49 + 34 * Math.cos(a)}%`, easing: 'steps(1)' };
+    });
+    $(`#seat${i}`).animate(frames, { duration: 640 });
+  });
 }
 const top = () => `<div class="top"><span><b>Round ${s.round} of ${s.rounds}</b>${R.worth(s) === 2 ? ', double points' : ''}</span><button data-do="menu">Menu</button></div>`;
 const label = { keep: () => 'Keep', left: () => `To ${name(R.leftOf(s))}`, right: () => `To ${name(R.rightOf(s))}`, fire: () => 'To the fire' };
-const hidden = () => `<div class="dice">${'<div class="die hid"><i></i><small>&nbsp;</small></div>'.repeat(R.diceCount(s))}</div>`;
+// In the final two, remind everyone who they called.
+const riding = () => (R.alive(s) !== 2 ? '' : `<p class="hint">${s.players.map((p, i) => {
+  const fans = s.calls.map((c, k) => (c === i && k !== i ? name(k) : 0)).filter(Boolean);
+  return p.sparks && fans.length ? `${fans.join(', ')} called ${esc(p.name)}.` : '';
+}).filter(Boolean).join(' ')}</p>`);
+const hidden = () => `<div class="dice">${`<div class="die hid">${img('die-back')}<small>&nbsp;</small></div>`.repeat(R.diceCount(s))}</div>`;
 const minutes = (n, r) => Math.max(5, Math.round((n * 11 - 13) * 12 * r / 60 / 5) * 5);
 const rounds = () => save.rounds || (save.names.length > 4 ? 3 : 5);
 
 // ---- screens ----
 const screens = {
   home() {
-    return `<div class="home"><div class="art">${bonfire(9).replace('<svg', '<svg style="height:100%;overflow:visible"')}</div><h1>Last Spark</h1><p>Keep yours out of the fire.</p></div>
+    return `<div class="home"><h1>${img('title', '', 'Last Spark')}</h1><div class="camp">${[[4, 17, 2], [5, 58, 0], [1, 0, 36], [3, 73, 36]].map(([i, x, y]) => mask(i, 'happy', '', true).replace('style="', `style="left:${x}%;top:${y}%;`)).join('')}<div class="fire">${bonfire(9)}</div>${[[0, 17, 72], [2, 59, 72]].map(([i, x, y]) => mask(i, 'happy', '', true).replace('style="', `style="left:${x}%;top:${y}%;`)).join('')}</div></div>
     <div class="panel">${save.night && save.night.phase !== 'done' ? `<button class="go" data-do="resume">Keep playing round ${save.night.round}</button><button data-do="setup">New night</button>` : '<button class="go" data-do="setup">Start a night</button>'}<button data-do="how">How to play</button></div>`;
   },
   setup() {
     const n = save.names.length;
     return `<div class="panel full" style="justify-content:flex-start"><h2>Who's around the fire?</h2><p class="hint">Go in seating order, each name to the left of the last.</p>
-    <ol class="names">${save.names.map((v, i) => `<li>${flame(i)}<input id="name${i}" data-name="${i}" maxlength="12" autocomplete="off" aria-label="Player ${i + 1} name" placeholder="Player ${i + 1}" value="${esc(v)}">${n > 3 ? `<button data-do="drop" data-i="${i}" aria-label="Remove player ${i + 1}">&times;</button>` : ''}</li>`).join('')}</ol>
+    <ol class="names">${save.names.map((v, i) => `<li>${mask(i)}<input id="name${i}" data-name="${i}" maxlength="12" autocomplete="off" aria-label="Player ${i + 1} name" placeholder="Player ${i + 1}" value="${esc(v)}">${n > 3 ? `<button data-do="drop" data-i="${i}" aria-label="Remove player ${i + 1}">&times;</button>` : ''}</li>`).join('')}</ol>
     ${n < 8 ? '<button data-do="add">Add a player</button>' : ''}
     <div><div class="row seg">${[1, 3, 5].map((r) => `<button data-do="rounds" data-r="${r}" aria-pressed="${rounds() === r}">${r} round${r > 1 ? 's' : ''}</button>`).join('')}</div><p class="hint" style="margin-top:8px">Roughly ${minutes(n, rounds())} minutes with ${n} players</p></div>
     <button class="go" data-do="begin">Light the fire</button></div>`;
   },
   call() {
-    const who = s.calls.indexOf(null);
-    return `${top()}${board()}<div class="panel"><h2>${name(who)}, who will be the last one lit?</h2><p class="hint">Say it out loud. A correct call scores ${R.CALL_POINTS * R.worth(s)}.</p><div class="picks" style="--n:${[0, 0, 0, 3, 4, 3, 3, 4, 4][s.players.length]}">${s.players.map((p, i) => `<button data-do="call" data-i="${i}">${flame(i)}${i === who ? 'Me' : esc(p.name)}</button>`).join('')}</div></div>`;
+    const who = s.calls.indexOf(null), n = s.players.length;
+    return `${top()}<div class="clearing">${n < 7 ? `<div class="fire">${bonfire(4)}</div>` : ''}</div><div class="panel"><div class="ask">${mask(who, 'happy', '', true)}<div><h2>${name(who)}, who will be the last one lit?</h2><p class="hint" style="margin-top:6px">Say it out loud. A correct call scores ${R.CALL_POINTS * R.worth(s)}.</p></div></div>
+    <div class="picks" style="--n:${[0, 0, 0, 3, 2, 3, 3, 4, 4][n]}">${s.players.map((p, i) => `<button data-do="call" data-i="${i}">${mask(i)}<em>${i === who ? 'Me' : esc(p.name)}</em><span class="backers">${s.calls.map((c, k) => (c === i ? mask(k) : '')).join('')}</span></button>`).join('')}</div></div>`;
   },
   pass() {
-    return `${top()}${board()}<div class="panel">${flame(s.turn, mood(s.players[s.turn]), 'big-face')}<h2>Pass the phone to ${name(s.turn)}</h2><button class="go" data-do="take">I'm ${name(s.turn)}</button></div>`;
+    const p = s.players[s.turn];
+    return `<div class="wash" style="--c:${ANIMALS[s.turn][1]}"></div>${top()}<div class="poster"><div><p>Pass the phone to</p><h2>${name(s.turn)}</h2></div>${mask(s.turn, mood(p), '', true)}<p>${p.sparks} ${p.sparks === 1 ? 'spark' : 'sparks'} left, ${s.fire} in the fire</p><button class="go" data-do="take">I'm ${name(s.turn)}</button></div>`;
   },
   shake() {
-    return `${top()}${board()}<div class="panel"><h2>${motionSeen ? `Shake it, ${name(s.turn)}!` : `Your roll, ${name(s.turn)}`}</h2>${hidden()}<button class="${motionSeen ? '' : 'go'}" data-do="roll">${motionSeen ? 'Tap to roll instead' : 'Roll'}</button></div>`;
+    return `${top()}${board()}<div class="panel"><h2>${motionSeen ? `Shake it, ${name(s.turn)}!` : `Your roll, ${name(s.turn)}`}</h2>${riding()}${hidden()}<button class="${motionSeen ? '' : 'go'}" data-do="roll">${motionSeen ? 'Tap to roll instead' : 'Roll'}</button></div>`;
   },
   choose() {
-    return `${top()}${board()}<div class="panel"><h2 id="head">Here they come</h2><div class="dice">${s.dice.map(() => '<div class="die hid"><i></i><small>&nbsp;</small></div>').join('')}</div><div id="acts" style="min-height:92px"></div></div>`;
+    return `${top()}${board()}<div class="panel"><h2 id="head">Here they come</h2><div class="dice">${s.dice.map(() => `<div class="die hid">${img('die-back')}<small>&nbsp;</small></div>`).join('')}</div><div id="acts" style="min-height:92px"></div></div>`;
   },
   over() {
     const { winner, gains } = s.result, order = s.players.map((_, i) => i).sort((a, b) => s.players[b].score - s.players[a].score);
-    return `${top()}<div class="panel full">${flame(winner, 'champ', 'big-face')}<h2>${name(winner)} is the last spark!</h2>
-    <ul class="score">${order.map((i) => `<li class="${i === winner ? 'win' : ''}">${flame(i)}<span>${name(i)}<small>${[gains[i].fire && `+${gains[i].fire} from the fire`, gains[i].call && `+${gains[i].call} for the call`].filter(Boolean).join(', ') || `Called ${s.calls[i] === i ? 'themselves' : name(s.calls[i])}`}</small></span><b>${s.players[i].score}</b></li>`).join('')}</ul>
+    return `${top()}<div class="panel full">${mask(winner, 'champ', 'hero', true)}<h2>${name(winner)} is the last spark!</h2>
+    <ul class="score">${order.map((i) => `<li class="${i === winner ? 'win' : ''}">${mask(i)}<span>${name(i)}<small>${[gains[i].fire && `+${gains[i].fire} from the fire`, gains[i].call && `+${gains[i].call} for the call`].filter(Boolean).join(', ') || `Called ${s.calls[i] === i ? 'themselves' : name(s.calls[i])}`}</small></span><b>${s.players[i].score}</b></li>`).join('')}</ul>
     <button class="go" data-do="next">${s.round === s.rounds ? 'Crown the champion' : s.round + 1 === s.rounds ? 'Final round, double points' : 'Next round'}</button></div>`;
   },
   done() {
     const ch = R.champions(s), P = s.players, top1 = (k) => { const m = Math.max(...P.map((p) => p[k])); return m ? [m, P.map((p, i) => (p[k] === m ? name(i) : 0)).filter(Boolean).join(' and ')] : null; };
     const b = top1('burned'), t = top1('stolen'), c = top1('called');
     const order = P.map((_, i) => i).sort((x, y) => P[y].score - P[x].score);
-    return `<div class="panel full"><div>${ch.map((i) => flame(i, 'champ', 'big-face').replace('<svg', '<svg style="display:inline-block"')).join('')}</div><h2>${ch.map(name).join(' and ')} ${ch.length > 1 ? 'share' : 'wins'} the night</h2>
-    <ul class="score">${order.map((i) => `<li class="${ch.includes(i) ? 'win' : ''}">${flame(i)}<span>${name(i)}<small>${P[i].wins} round${P[i].wins === 1 ? '' : 's'} won</small></span><b>${P[i].score}</b></li>`).join('')}</ul>
+    return `<div class="panel full"><div class="champs">${ch.map((i) => mask(i, 'champ', 'hero', true)).join('')}</div><h2>${ch.map(name).join(' and ')} ${ch.length > 1 ? 'share' : 'wins'} the night</h2>
+    <ul class="score">${order.map((i) => `<li class="${ch.includes(i) ? 'win' : ''}">${mask(i)}<span>${name(i)}<small>${P[i].wins} round${P[i].wins === 1 ? '' : 's'} won</small></span><b>${P[i].score}</b></li>`).join('')}</ul>
     <p>${[b && `Most sparks burned: ${b[1]}, ${b[0]}.`, t && `Most stolen back: ${t[1]}, ${t[0]}.`, c && `Best at calling it: ${c[1]}, ${c[0]} right.`].filter(Boolean).join('<br>')}</p>
     <button class="go" data-do="rematch">Rematch</button><button data-do="home">Done for tonight</button></div>`;
   },
 };
 
-let page = 'home', heart;
+let page = 'home', heart, shown;
 function render() {
   run++; motion.arm('off'); clearInterval(heart); sent = {}; $('#fly').replaceChildren();
   const view = atHome ? page : s.phase, duel = !atHome && ['pass', 'shake', 'choose'].includes(view) && R.alive(s) === 2;
   document.body.classList.toggle('duel', duel);
   app.innerHTML = screens[view]();
+  // The panel only slides in when the screen really changes.
+  app.classList.toggle('still', view === shown || (view === 'choose' && shown === 'shake')); shown = view;
+  if (view === 'shake') walkRing();
+  if (view === 'call') seatedTurn = null;
   if (duel && view !== 'choose') { sfx.heart(); heart = setInterval(() => { if (!document.hidden) sfx.heart(); }, 1200); }
   if (view === 'shake') motion.arm('shake');
   if (view === 'choose') reveal();
   if (view === 'over' || view === 'done') sfx.win();
+  if (view === 'pass') sfx.slap();
   if (view === 'pass') say(`Pass the phone to ${s.players[s.turn].name}`);
 }
 
@@ -141,8 +170,8 @@ async function reveal() {
     await wait(i === dice.length - 1 ? 1000 : 650);
     if (me !== run) return;
     const f = s.dice[i];
-    dice[i].className = `die pop ${f === 'fire' ? 'fire2' : ''}`;
-    dice[i].innerHTML = `<i>${FACE[f]}</i><small>${label[f]()}</small>`;
+    dice[i].className = 'die pop';
+    dice[i].innerHTML = `${img(`die-${f}`)}<small>${label[f]()}</small>`;
     sfx[f === 'keep' ? 'keep' : f === 'fire' ? 'fire' : 'pass']();
   }
   await wait(350);
@@ -152,7 +181,7 @@ async function reveal() {
   $('#head').textContent = head; say(head);
   if (R.canPush(s)) {
     const n = s.dice.length;
-    $('#acts').innerHTML = `<div class="row"><button data-do="push">Push your luck</button><button class="go" data-do="keep">${out ? 'Accept' : 'Keep them'}</button></div><p class="hint" style="margin-top:12px">Push once a round: roll again and live with it.${s.fire ? ` ${n === 1 ? 'Roll a spark' : 'All sparks'} steals one from the fire.` : ''}</p>`;
+    $('#acts').innerHTML = `<div class="row"><button class="blue" data-do="push">Push your luck</button><button class="go" data-do="keep">${out ? 'Accept' : 'Keep them'}</button></div><p class="hint" style="margin-top:12px">Push once a round: roll again and live with it.${s.fire ? ` ${n === 1 ? 'Roll a spark' : 'All sparks'} steals one from the fire.` : ''}</p>`;
   } else sending();
 }
 
@@ -166,12 +195,18 @@ function sending() {
   if (motionSeen) motion.arm('tilt');
 }
 
-function fly(from, to, delay = 0) {
+// Counts change as each spark leaves or lands.
+function bump(el, by) {
+  el.textContent = +el.textContent + by; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
+  if (el.id === 'burnt') $('.flames').style.setProperty('--k', fireSize(+el.textContent));
+}
+function fly(from, to, delay, leaves, lands) {
+  const me = run; bump(leaves, -1);
   const a = from.getBoundingClientRect(), b = to.getBoundingClientRect(), d = document.createElement('div');
-  d.innerHTML = SPARK; const el = d.firstChild; $('#fly').append(el);
-  const p = (r) => `translate(${r.left + r.width / 2 - 17}px,${r.top + r.height / 2 - 17}px)`;
-  const an = el.animate([{ transform: p(a) }, { transform: `${p(b)} rotate(300deg) scale(.7)` }], { duration: calm ? 150 : 650, delay, easing: 'cubic-bezier(.5,0,.7,1)', fill: 'both' });
-  an.onfinish = () => el.remove();
+  d.innerHTML = img('spark'); const el = d.firstChild; $('#fly').append(el);
+  const p = (r) => `translate(${r.left + r.width / 2 - 21}px,${r.top + r.height / 2 - 21}px)`;
+  const an = el.animate([{ transform: p(a) }, { transform: `${p(b)} rotate(300deg) scale(.7)` }], { duration: calm ? 150 : 650, delay, easing: 'steps(8)', fill: 'both' });
+  an.onfinish = () => { el.remove(); if (me === run) { bump(lands, 1); sfx.land(); } };
 }
 
 function launch(dir) {
@@ -179,12 +214,12 @@ function launch(dir) {
   if (s.phase !== 'choose' || !o[dir] || sent[dir]) return;
   sent[dir] = true;
   const to = dir === 'fire' ? $('#fire') : $(`#seat${dir === 'left' ? R.leftOf(s) : R.rightOf(s)}`);
-  document.querySelectorAll('.die').forEach((d, i) => { if (s.dice[i] === dir) { fly(d, to, i * 90); d.classList.add('gone'); } });
+  document.querySelectorAll('.die').forEach((d, i) => { if (s.dice[i] === dir) { fly(d, to, i * 130, $(`#seat${s.turn} b`), dir === 'fire' ? $('#burnt') : to.querySelector('b')); d.classList.add('gone'); } });
   sfx[dir === 'fire' ? 'fire' : 'pass']();
-  if (['left', 'right', 'fire'].every((k) => !o[k] || sent[k])) { motion.arm('off'); $('#acts').innerHTML = ''; finishTurn(1000); }
+  if (['left', 'right', 'fire'].every((k) => !o[k] || sent[k])) { motion.arm('off'); $('#acts').innerHTML = ''; finishTurn(1500); }
 }
 async function finishTurn(ms) { const me = run; await wait(ms); if (me === run) set(R.settle(s)); }
-function flySteal() { sfx.steal(); fly($('#fire'), $(`#seat${s.turn}`)); finishTurn(1500); }
+function flySteal() { sfx.steal(); fly($('#fire'), $(`#seat${s.turn}`), 0, $('#burnt'), $(`#seat${s.turn} b`)); finishTurn(1500); }
 
 // ---- buttons ----
 const go = (p) => { atHome = true; page = p; render(); };
@@ -221,5 +256,5 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('input', (e) => { if (e.target.dataset.name) { save.names[+e.target.dataset.name] = e.target.value; store(); } });
 
-pines(); render();
+render(); const kept = preload(); // held so the pictures stay decoded
 if ('serviceWorker' in navigator && !/^(localhost|127\.)/.test(location.hostname) && !/claude/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});

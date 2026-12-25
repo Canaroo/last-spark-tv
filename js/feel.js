@@ -12,11 +12,22 @@ function tone(f, len = 0.15, { type = 'triangle', vol = 0.2, to = f, at = 0 } = 
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
   o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + len);
 }
+// A burst of filtered noise: paper rustles when high and long, a knock when low and short.
+function paper(len, freq, vol, at = 0) {
+  if (!on || !ctx || ctx.state !== 'running') return;
+  const t = ctx.currentTime + at, n = Math.ceil(ctx.sampleRate * len), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2;
+  const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  s.buffer = b; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 1.2; g.gain.value = vol;
+  s.connect(f).connect(g).connect(ctx.destination); s.start(t);
+}
 export const sfx = {
-  rattle() { tone(700 + Math.random() * 900, 0.04, { type: 'square', vol: 0.07 }); buzz(25); },
-  keep() { tone(660, 0.18, { to: 880 }); buzz(20); },
-  pass() { tone(420, 0.2, { to: 300 }); buzz(40); },
+  rattle() { paper(0.07, 500 + Math.random() * 900, 1.1); buzz(25); },
+  keep() { paper(0.08, 700, 0.8); tone(660, 0.18, { to: 880 }); buzz(20); },
+  pass() { paper(0.22, 2600, 0.6); tone(420, 0.2, { to: 300, vol: 0.1 }); buzz(40); },
   fire() { tone(190, 0.45, { type: 'sawtooth', to: 50, vol: 0.16 }); buzz([70, 40, 110]); },
+  slap() { paper(0.12, 420, 1.2); },
+  land() { paper(0.06, 900, 0.7); buzz(12); },
   steal() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.2, { at: i * 0.08 })); buzz([30, 30, 30, 30, 90]); },
   win() { [392, 523, 659, 784, 1047].forEach((f, i) => tone(f, 0.45, { at: i * 0.13 })); buzz([80, 60, 80, 60, 250]); },
   heart() { tone(62, 0.16, { type: 'sine', vol: 0.5 }); tone(52, 0.2, { type: 'sine', vol: 0.4, at: 0.2 }); buzz([35, 140, 30]); },

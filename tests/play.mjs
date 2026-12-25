@@ -38,11 +38,12 @@ const fits = async (p, what) => {
   const bad = await p.evaluate(() => {
     const W = innerWidth, H = innerHeight, r = [];
     if (document.documentElement.scrollWidth > W) r.push('page scrolls sideways');
-    for (const e of document.querySelectorAll('button,.seat,.die,h2')) {
+    for (const e of document.querySelectorAll('button,.seat,.die,h2,.poster>*')) {
       const b = e.getBoundingClientRect();
       if (b.left < -1 || b.right > W + 1) r.push(`${e.className || e.textContent} off the side`);
       if (!e.closest('.full') && (b.top < -1 || b.bottom > H + 1)) r.push(`${e.className || e.textContent} off the end`);
     }
+    for (const i of document.images) if (i.complete && !i.naturalWidth) r.push(`missing picture ${i.src}`);
     return r;
   });
   assert.deepEqual(bad, [], what);
@@ -73,11 +74,16 @@ for (let turn = 0; turn < 6; turn++) {
   if (!turn) { await p.reload(); await tap(p, 'resume'); assert.deepEqual((await night(p)).dice, st.dice, 'reloading keeps the same dice'); await move(p, 'still', 100); }
   await p.waitForSelector('[data-do=keep]');
   if (!turn) await p.screenshot({ path: `${out}6-choose.png` });
-  await tap(p, 'keep');
+  await tap(p, 'keep'); const total = st.players.reduce((a, x) => a + x.sparks, 0) + st.fire;
   for (const d of ['left', 'fire', 'right']) if (st.dice.includes(d)) { await move(p, 'still', 700); await move(p, d, 500); tilted++; }
+  if (st.dice.some((d) => d !== 'keep')) {
+    await p.waitForFunction((n) => [...document.querySelectorAll('.seat b, #burnt')].reduce((a, e) => a + +e.textContent, 0) === n, total, { timeout: 3000 });
+    if (!turn) await p.screenshot({ path: `${out}6b-sent.png` });
+  }
   await p.waitForFunction((t) => JSON.parse(localStorage.getItem('last-spark-1')).night.dice === null, null, { timeout: 5000 });
 }
 assert.ok(tilted > 0, 'tilting sent sparks');
+if ((await night(p)).phase === 'pass') await tap(p, 'take'); // the poster hides the table
 assert.equal(await p.locator('.seat b').count(), 4, 'names are text, not markup');
 console.log('ok motion turns, tilts used:', tilted);
 await p.context().close();
@@ -128,7 +134,7 @@ for (const [w, h] of [[360, 640], [412, 839], [720, 900]]) for (const n of [3, 8
   for (let i = 0; i < n; i++) await tap(p, 'call', 0);
   await fits(p, `pass ${w}x${h} ${n}`); if (n === 8) await p.screenshot({ path: `${out}fit-pass-${w}.png` });
   await tap(p, 'take'); await tap(p, 'roll'); await p.waitForSelector('[data-do=keep]');
-  await fits(p, `choose ${w}x${h} ${n}`);
+  await fits(p, `choose ${w}x${h} ${n}`); if (n === 8) await p.screenshot({ path: `${out}fit-choose-${w}.png` });
   await p.context().close();
 }
 console.log('ok layouts');
