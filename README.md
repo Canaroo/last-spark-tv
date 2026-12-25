@@ -27,6 +27,13 @@ The numbers are at the top of `js/rules.js`; run `npm run simulate` after changi
   The result is picked and saved before the cube moves, so the swipe only changes the show. They never put anyone out. The
   odds depend on the table size (`WILD`), so every size sees about one a round. After 8 seconds a cube spins itself.
 
+- **Matches:** one a round each, spent on a reroll (`push`) or on aiming that roll's arrows at anyone else (`aim`). A throw
+  never misses: `js/aim.js` picks the mask it points at. Haunted rolls and a ghost's own rescue can't be aimed.
+- **The Council** (`js/council.js`) sits when the fire roars in the last round, and in round 3 of 5. Secret votes; most votes
+  burns 2, never the last spark; a tie burns nobody. If everyone else agrees (4+ players), the target may fight on one die:
+  win and each voter burns 1, lose and they burn 3. What they can't cover is `owes`: the next sparks they get burn. The
+  debt goes when they run out of sparks or the round ends.
+
 ## Anything special is spelled out
 
 Announce it (a full screen that waits for a tap), keep it visible (a chip at the top while it's true), then show it

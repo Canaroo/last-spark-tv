@@ -42,6 +42,6 @@ export const bonfire = (n) => `<div class="glow"></div><i class="flames" style="
 
 // Only the animals being worn, so a phone never holds all sixteen at once.
 export function preload(faces) {
-  const names = [...ANIMALS.filter(([a]) => faces.includes(a)).flatMap(([a]) => ['happy', 'worried', 'out', 'joy', 'sad', 'angry'].map((m) => `${a}-${m}`)), 'ghost', 'eyes-happy', 'eyes-worried', 'eyes-out', 'eyes-brows', 'eyes-lids', 'eyes-joy', 'eyes-sad', 'eyes-angry', 'eyes-blush', 'eyes-tears', 'eyes-frown', 'candle', 'smoke', 'wick', 'spark', 'token', 'crown', 'spray', 'puff', 'die-keep', 'die-send', 'die-fire', 'die-back', 'die-wild', 'card', 'edge', 'grain', 'frame'];
+  const names = [...ANIMALS.filter(([a]) => faces.includes(a)).flatMap(([a]) => ['happy', 'worried', 'out', 'joy', 'sad', 'angry'].map((m) => `${a}-${m}`)), 'ghost', 'eyes-happy', 'eyes-worried', 'eyes-out', 'eyes-brows', 'eyes-lids', 'eyes-joy', 'eyes-sad', 'eyes-angry', 'eyes-blush', 'eyes-tears', 'eyes-frown', 'candle', 'smoke', 'wick', 'spark', 'token', 'match', 'burnt', 'crown', 'spray', 'puff', 'die-keep', 'die-send', 'die-fire', 'die-back', 'die-wild', 'card', 'edge', 'grain', 'frame'];
   return names.map((n) => { const i = new Image(); i.src = src(n); return i; });
 }

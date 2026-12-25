@@ -1,23 +1,30 @@
 // Plays thousands of rounds to check pacing and whether Push is a real choice: npm run simulate
 import * as R from '../js/rules.js';
+import * as C from '../js/council.js';
 const rnd = Math.random, N = 8000;
 const loss = (s) => s.dice.filter((d) => d !== 'keep').length;
 // Push once at least `t` sparks would leave (0 = push the first roll, 9 = never)
 const bot = (t) => (s) => loss(s) >= t;
-const did = {};
+const did = {}, sat = { council: 0, all: 0 };
+// Seven in ten votes go to whoever has most, the rest anywhere. Anyone everybody picks fights back.
+function council(s) {
+  s = C.summon({ ...s, round: s.rounds }); if (s.phase !== 'council') return s; sat.council++; s = C.argued(s);
+  while (s.phase === 'ballot') { const t = C.targets(s, C.voter(s)); s = C.vote(s, rnd() < 0.7 ? t.reduce((a, b) => (s.players[b].sparks > s.players[a].sparks ? b : a)) : t[Math.floor(rnd() * t.length)]); }
+  s = C.opened(s); if (s.phase === 'verdict') { sat.all++; s = C.dared(C.dare(C.fight(s), rnd)); } return s;
+}
 function round(n, bots, first = 0) {
   let s = R.newNight(Array(n).fill('x')), out = 0, sprays = 0, roarAt = 0, wilds = 0, clashes = 0, barges = 0;
   s.calls.forEach((_, i) => { s = R.call(s, i, Math.floor(rnd() * n)); }); s = R.light(s); s.turn = first;
   while (s.phase !== 'over') {
     if (s.phase === 'showdown') { s = R.clash(s, rnd); if (R.barged(s)) { s = R.meddle(s, rnd() < 0.5 ? 0 : 1, rnd); barges++; } s = R.clashed(s); clashes++; if (s.phase === 'snuff') s = R.snuffed(s); continue; }
     s = R.take(s, rnd);
-    if (s.phase === 'wild') { s = R.spin(R.spin(R.spin(s, rnd), rnd), rnd); did[s.wild.what] = (did[s.wild.what] || 0) + 1; s = R.wilded(s); wilds++; if (s.phase === 'roar') { roarAt = s.turns; s = R.roared(s); } continue; }
+    if (s.phase === 'wild') { s = R.spin(R.spin(R.spin(s, rnd), rnd), rnd); did[s.wild.what] = (did[s.wild.what] || 0) + 1; s = R.wilded(s); wilds++; if (s.phase === 'roar') { roarAt = s.turns; s = council(R.roared(s)); } continue; }
     s = R.roll(s, rnd);
     if (R.tempted(s)) s = R.decline(s);   // nobody haunts their own rescue
     if (R.invaded(s)) s = R.roll(R.take(R.invade(s)), rnd);
     else if (R.canSpray(s)) { s = R.spray(s, R.ghosts(s)[0]); sprays++; }
     else if (R.canPush(s) && bots[s.turn](s)) s = R.push(s, rnd);
-    s = R.settle(s); if (s.phase === 'snuff') { out ||= s.turns; s = R.snuffed(s); } if (s.phase === 'roar') { roarAt = s.turns; s = R.roared(s); }
+    s = R.settle(s); if (s.phase === 'snuff') { out ||= s.turns; s = R.snuffed(s); } if (s.phase === 'roar') { roarAt = s.turns; s = council(R.roared(s)); }
   }
   return { turns: s.turns, winner: s.result.winner, fire: s.fire, haunts: s.players.reduce((a, p) => a + p.haunts, 0), sprays, out, roarAt, wilds, clashes, barges };
 }
@@ -36,3 +43,5 @@ for (const [name, t] of [['never', 9], ['first roll', 0], ['1+ leaving', 1], ['2
   for (let i = 0; i < N * 2; i++) { const me = i % 4, b = Array(4).fill(bot(2)); b[me] = bot(t); if (round(4, b).winner === me) w++; }
   console.log(`${name.padEnd(12)} wins ${pct(w / N / 2)}`);
 }
+
+console.log(`\nThe Council sat ${sat.council} times; everyone picked the same person ${pct(sat.all / sat.council)}`);

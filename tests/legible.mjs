@@ -5,7 +5,7 @@ export async function legible(p) {
   const items = await p.evaluate(() => {
     const out = [];
     // Crooked paper labels are measured straight, or their own border would count as background
-    const flat = document.createElement('style'); flat.id = 'flat'; flat.textContent = '.label{rotate:none!important;animation:none!important}'; document.head.append(flat);
+    const flat = document.createElement('style'); flat.id = 'flat'; flat.textContent = '.label,.iou{rotate:none!important;animation:none!important}'; document.head.append(flat);
     const hex = (c) => c.match(/[\d.]+/g).map(Number);
     for (const e of document.querySelectorAll('#app *, dialog[open] *')) {
       const input = e.tagName === 'INPUT' && e.type !== 'range' && e.type !== 'file';

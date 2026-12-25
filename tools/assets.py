@@ -119,6 +119,9 @@ def jobs():
     J['puff'] = ([L(''.join(el(*c) for c in [(70, 110, 48, 40), (130, 108, 50, 42), (100, 76, 46, 42), (100, 128, 60, 36), (60, 84, 30, 28), (146, 78, 28, 26)]), '#e4f0e6', 14, 26)], 240, 240, dict(box='0 0 200 200', seed=12, strip=40, wear=.3, lump=3))
     J['crown'] = ([L('<path d="M24 104L12 26L58 62L100 10L142 62L188 26L176 104Q100 122 24 104Z"/>', '#eeb02a', 11, 14), L(el(100, 74, 11, 13) + el(56, 84, 8, 9) + el(144, 84, 8, 9), '#c93a22', 7, 9, False, 2)], 200, 124, dict(seed=3, strip=34, wear=.4))
     J['spark'] = ([L(STAR, '#f2ab1e', 14, 18)], 120, 120, dict(box='0 0 200 200', seed=6, strip=24, wear=.35))
+    # Everyone's match: whole, then burnt
+    J['match'] = ([L(line('M30 150L34 48', 15), '#e8c58c', 6, 9), L('<path d="M33 8C48 10 52 32 47 46Q34 58 21 46C16 30 20 10 33 8Z"/>', '#d63a1c', 9, 12, cast=2)], 80, 200, dict(box='0 0 64 160', seed=31, strip=30, wear=.3, lump=1))
+    J['burnt'] = ([L('<path d="M22 150L27 96Q22 72 36 58L46 40L52 46L46 66Q40 84 41 100L38 152Z"/>', '#4a3a36', 6, 9), L('<path d="M22 150L25 112L40 110L38 152Z"/>', '#cda878', 6, 9), L(el(49, 38, 9, 11), '#2b2329', 6, 8)], 80, 200, dict(box='0 0 64 160', seed=32, strip=30, wear=.3, lump=1))
     J['token'] = J['spark']   # a spark on the move gets the ink line; embers and glitter don't
     J['paper'] = ([L('<rect width="800" height="800"/>', '#ecd9b0', 0, 1)], 800, 800, dict(strip=110, wear=.6, relief=.7, shadow=False, tile=True, seed=14))
     # Dice: a slightly wonky cube seen from just above. The symbol is drawn flat on top by the game.
@@ -130,7 +133,7 @@ def jobs():
 
 # Ink: a brushed charcoal line round the things you play with, so they stand off whatever is behind them. Scenery never
 # gets one. Width is a share of the picture; it swells and thins by about a fifth, and its edge is a little rough.
-INKED = {**{n: .025 for n in ANIMALS}, 'ghost': .025, 'die': .027, 'token': .03}
+INKED = {**{n: .025 for n in ANIMALS}, 'ghost': .025, 'die': .027, 'token': .03, 'match': .045, 'burnt': .045}
 def ink(im, share, seed):
     from scipy.ndimage import gaussian_filter, distance_transform_edt as edt
     a = np.asarray(im, float) / 255; n = im.width; r = np.random.default_rng(seed); m = a[..., 3] > .6

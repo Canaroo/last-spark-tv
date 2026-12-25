@@ -1,4 +1,4 @@
-// Browser checks in phone-sized Chromium. Parts: motion, night, fit, family, clear, sound, burn. `npm test` runs them all side by side;
+// Browser checks in phone-sized Chromium. Parts: motion, night, fit, family, clear, sound, burn, council. `npm test` runs them all side by side;
 // `node tests/play.mjs fit` runs one.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -8,7 +8,7 @@ import { measure } from './listen.mjs';
 import { legible } from './legible.mjs';
 import { serve } from '../tools/serve.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const PARTS = ['motion', 'night', 'fit', 'family', 'clear', 'sound', 'burn'], part = process.argv[2];
+const PARTS = ['motion', 'night', 'fit', 'family', 'clear', 'sound', 'burn', 'council'], part = process.argv[2];
 if (!part) {
   const { spawn } = await import('node:child_process');
   const codes = await Promise.all(PARTS.map((x) => new Promise((r) => spawn(process.execPath, [process.argv[1], x], { stdio: 'inherit' }).on('exit', r))));
@@ -112,7 +112,7 @@ await jump(p, { phase: 'choose', turn: 0, dice: ['left', 'keep', 'keep'], sparks
 await p.waitForSelector('.phone.do-left'); await p.waitForSelector('[data-do=send]', { timeout: 11000 }); await tap(p, 'send'); await phase(p, 'pass');
 // The one reroll asks first, and tilting does nothing until that's answered
 await jump(p, { phase: 'choose', turn: 0, dice: ['left', 'keep', 'keep'], pushed: false, sparks: { 0: 3 } }); await move(p, 'still', 100); await p.waitForSelector('.phone.do-left'); await tap(p, 'push');
-assert.match(await p.textContent('#acts .note'), /only reroll/); await p.screenshot({ path: `${out}6h-reroll.png` }); await move(p, 'still', 500); await move(p, 'left', 500); assert.equal((await night(p)).phase, 'choose', 'no tilt while deciding');
+assert.match(await p.textContent('#head'), /only match/); await p.screenshot({ path: `${out}6h-reroll.png` }); await move(p, 'still', 500); await move(p, 'left', 500); assert.equal((await night(p)).phase, 'choose', 'no tilt while deciding');
 await tap(p, 'unpush'); await move(p, 'still', 700); await move(p, 'left', 500); await phase(p, 'pass');
 // The wrong person tapped: hand it back, and passing the phone on never rolls
 await jump(p, { phase: 'shake', turn: 0, turns: 9, roarAt: 99, dice: null, sparks: { 0: 3, 1: 3, 2: 3, 3: 3 } }); await move(p, 'still', 200); await move(p, 'pass', 1500); await move(p, 'still', 700);
@@ -156,13 +156,17 @@ await p.context().close();
 if (part === 'night') {
 p = await open(412, 839, { reducedMotion: 'reduce', deviceScaleFactor: 2 });
 await tap(p, 'less'); await p.click('[data-r="3"]'); await tap(p, 'begin');
-let barges = 0, turns = 0, duel = false, pushed = 0; const saw = {};
+let barges = 0, turns = 0, duel = false, pushed = 0, sat = false; const saw = {};
 for (;;) {
   const st = await night(p); saw[st.phase] = (saw[st.phase] || 0) + 1;
   if (st.phase === 'done') break;
   if (st.phase === 'call') { await p.click(`[data-w="0"][data-i="${st.round - 1}"]`); await tap(p, 'light'); }
   else if (st.phase === 'snuff') { await tap(p, 'pinch'); await phase(p, 'snuff', true); }
   else if (st.phase === 'roar') await tap(p, 'roared');
+  else if (st.phase === 'council') { await tap(p, 'argued'); sat = true; }
+  else if (st.phase === 'ballot') { await tap(p, 'unseal'); await phase(p, 'ballot'); const n = st.council.votes.filter((v) => v === null).length; await p.waitForFunction((k) => { const x = JSON.parse(localStorage['last-spark-1']).night; return x.phase !== 'ballot' || x.council.votes.filter((v) => v === null).length < k; }, n); }
+  else if (st.phase === 'slips') await phase(p, 'slips', true);
+  else if (st.phase === 'verdict') { await tap(p, 'settle'); await phase(p, 'verdict', true); }
   else if (st.phase === 'final') { await p.screenshot({ path: `${out}7b-final.png` }); assert.equal(st.round, 3); await tap(p, 'opened'); }
   else if (st.phase === 'wild') { for (const k of ['who', 'what', 'to']) if (st.wild[k] === null) { await p.click('[data-do=flick]'); await p.waitForSelector(`#lot-${k}.done`); } await phase(p, 'wild', true); }
   else if (st.phase === 'showdown') {
@@ -177,7 +181,7 @@ for (;;) {
     const b = p.locator('[data-do=push],[data-do=send],[data-do=spray],[data-do=keep]').first(), gone = phase(p, 'choose', true).catch(() => {});
     await Promise.race([b.waitFor({ timeout: 6000 }).catch(() => {}), gone]);
     if ((await night(p)).phase !== 'choose') continue;
-    if (turns % 2 && await p.locator('[data-do=push]').count()) { await tap(p, 'push'); assert.match(await p.textContent('#acts .note'), /only reroll/); await tap(p, 'repush'); pushed++; await p.waitForFunction(() => { const n = JSON.parse(localStorage.getItem('last-spark-1')).night; return n.pushedNow || n.phase !== 'choose'; }); continue; }
+    if (turns % 2 && await p.locator('[data-do=push]').count()) { await tap(p, 'push'); assert.match(await p.textContent('#head'), /only match/); await tap(p, 'repush'); pushed++; await p.waitForFunction(() => { const n = JSON.parse(localStorage.getItem('last-spark-1')).night; return n.pushedNow || n.phase !== 'choose'; }); continue; }
     for (const d of ['send', 'spray']) if (await p.locator(`[data-do=${d}]`).count()) { await tap(p, d); break; }
     await gone; await phase(p, 'choose', true);
   } else { if (st.round === 3) await p.screenshot({ path: `${out}8b-double.png` }); if (st.round === 1) await p.screenshot({ path: `${out}8-over.png` }); await tap(p, 'next'); }
@@ -185,7 +189,7 @@ for (;;) {
 await p.screenshot({ path: `${out}9-done.png` });
 assert.ok(duel && pushed);
 assert.equal(saw.showdown >= 3, true, 'every round ends in a showdown'); assert.ok(await p.locator('.grudges>div').count() >= 1);
-console.log('ok whole night, turns:', turns, 'pushes:', pushed, 'invasions:', saw.invaded || 0, 'wild turns:', saw.wild || 0, 'barged in:', barges);
+console.log('ok whole night, turns:', turns, 'pushes:', pushed, 'invasions:', saw.invaded || 0, 'wild turns:', saw.wild || 0, 'barged in:', barges, 'council sat:', sat);
 await p.waitForFunction(() => JSON.parse(localStorage['last-spark-1']).night.roasted); await p.waitForTimeout(200); await tap(p, 'rematch'); assert.equal((await night(p)).round, 1);
 await p.context().close();
 }
@@ -346,6 +350,9 @@ for (const [w, h, n] of [[412, 839, 4], [412, 839, 8], [360, 640, 8]]) {
   await look('camp'); await tap(p, 'pick', 0); await look('picker'); await tap(p, 'close'); await tap(p, 'begin'); await look('call');
   await tap(p, 'light'); await look('pass'); await tap(p, 'take'); await look('shake');
   await jump(p, { phase: 'choose', turns: 3, dice: ['left', 'fire', 'right'], fire: 3 }); await p.waitForSelector('[data-do=send]'); await look('choose');
+  await tap(p, 'push'); await look('strike'); await tap(p, 'aim'); await p.click('#seat1 > .mask'); await p.waitForTimeout(200); await look('aim');
+  { const votes = Array(n).fill(null), hot = { round: 5, rounds: 5, turns: 20, roaring: true, pushedNow: false }; await p.evaluate(() => { const v = JSON.parse(localStorage['last-spark-1']); v.night.players[2].owes = 2; localStorage['last-spark-1'] = JSON.stringify(v); }); await jump(p, { ...hot, phase: 'council', council: { votes, fight: false, die: null } }); await look('council'); await jump(p, { phase: 'ballot' }); await look('ballotpass'); await tap(p, 'unseal'); await p.waitForTimeout(150); await look('ballot');
+  await jump(p, { phase: 'verdict', council: { votes: votes.map((_, i) => (i === 2 ? 0 : 2)), fight: false, die: null } }); await look('verdict'); await tap(p, 'fight'); await look('fight'); await jump(p, { phase: 'shake', turn: 2, council: null }); await look('owing'); await jump(p, { round: 1, rounds: 3, roaring: false, turn: 0 }); await p.evaluate(() => { const v = JSON.parse(localStorage['last-spark-1']); v.night.players[2].owes = 0; localStorage['last-spark-1'] = JSON.stringify(v); }); }
   await jump(p, { roaring: true, phase: 'choose', dice: ['keep', 'keep', 'keep'], sparks: { 2: 0, 3: 0 } }); await p.waitForSelector('[data-do=spray]'); await look('spray');
   await jump(p, { phase: 'wild', wild: { who: null, what: null, to: null } }); await look('wild'); await jump(p, { phase: 'wild', wild: { who: 0, what: 'raid', to: null } }); await look('wild2');
   await jump(p, { phase: 'invaded', hauntedBy: 2 }); await look('invaded'); await jump(p, { phase: 'roar' }); await look('roar'); await jump(p, { phase: 'final', round: 5 }); await look('final'); await jump(p, { phase: 'shake', hauntedBy: null, round: 5, rounds: 5, turns: 20, fire: 9, banished: [2] }); await look('double');
@@ -359,6 +366,50 @@ for (const [w, h, n] of [[412, 839, 4], [412, 839, 8], [360, 640, 8]]) {
 }
 assert.deepEqual(weak, []);
 console.log('ok readable,', count, 'pieces of text');
+}
+
+// 8. Striking a match to aim, and the Council, with real drags
+if (part === 'council') {
+const drag = async (p, sel, to, shot) => {
+  const a = await p.locator(sel).first().boundingBox(), b = await p.locator(`#seat${to} > .mask`).boundingBox(), x = a.x + a.width / 2, y = a.y + a.height / 2, tx = b.x + b.width / 2, ty = b.y + b.height / 2;
+  await p.mouse.move(x, y); await p.mouse.down(); for (let k = 1; k <= 6; k++) { await p.mouse.move(x + (tx - x) * k / 12, y + (ty - y) * k / 12); await p.waitForTimeout(16); }
+  assert.equal(await p.locator('.seat.lit').getAttribute('id'), `seat${to}`, 'half way there and already lit'); if (shot) { await p.waitForTimeout(250); await p.screenshot({ path: `${out}${shot}.png` }); } await p.mouse.up();
+};
+const shot = (p, n) => p.screenshot({ path: `${out}${n}.png` });
+p = await open(412, 839, { deviceScaleFactor: 2 }); await seats(p, 5);
+for (const [i, n] of ['Maya', 'Sam', 'Jo', 'Grandma', 'Al'].entries()) await p.fill(`#name${i}`, n); await tap(p, 'begin'); await tap(p, 'light');
+const roll = { phase: 'choose', turn: 0, turns: 6, roarAt: 99, fire: 4, hauntedBy: null, invader: null, pushedNow: false, calls: [3, 1, 3, 0, 2], dice: ['left', 'fire', 'right'], sparks: { 0: 5, 1: 3, 2: 0, 3: 4, 4: 2 } };
+await jump(p, roll); await p.waitForSelector('[data-do=push]'); await shot(p, 'c1-roll'); await tap(p, 'push'); await p.waitForTimeout(200); await shot(p, 'c2-strike'); await tap(p, 'aim'); await p.waitForTimeout(200); await shot(p, 'c3-aim');
+{ const a = await p.locator('.throw').first().boundingBox(); await p.mouse.move(a.x + 30, a.y + 30); await p.mouse.down(); await p.mouse.move(a.x + 36, a.y + 24); await p.mouse.up(); assert.equal((await night(p)).aims, null, 'a twitch throws nothing'); }
+await drag(p, '.throw', 3, 'c4-aiming'); assert.deepEqual((await night(p)).aims, [3]); assert.equal(await p.locator('[data-do=unaim]').count(), 0, 'no going back once thrown');
+await p.waitForTimeout(700); await p.reload(); await tap(p, 'resume'); await p.waitForSelector('.throw'); assert.equal(await p.locator('.throw').count(), 1, 'a reload keeps the first throw'); assert.equal(await p.textContent('#seat3>b'), '5');
+await p.click('#seat2'); await p.waitForTimeout(150); await shot(p, 'c5-ghost'); await tap(p, 'hurl'); await phase(p, 'choose', true); let st = await night(p); assert.deepEqual(st.players.map((q) => q.sparks), [2, 3, 1, 5, 2]); assert.equal(st.fire, 5); assert.equal(st.players[0].pushed, true);
+await jump(p, { ...roll, dice: ['left'] }); await p.waitForTimeout(1500); assert.equal(await p.locator('[data-do=push]').count(), 0, 'one match a round');
+await jump(p, { phase: 'roar', roaring: true, roarAt: 1, round: 5, rounds: 5, turn: 2, dice: null, sparks: { 0: 6, 1: 3, 2: 1, 3: 2, 4: 0 } }); await tap(p, 'roared'); await p.waitForTimeout(900); await shot(p, 'c6-council');
+const clock = +(await p.textContent('#clock')); await tap(p, 'menu'); await p.waitForTimeout(2300); assert.ok(clock - +(await p.textContent('#clock')) <= 1, 'the menu stops the clock'); await p.click('dialog [data-do=close]'); await tap(p, 'argued');
+assert.equal((await night(p)).phase, 'ballot'); await p.waitForTimeout(900); await shot(p, 'c7-pass');
+for (const [v, to] of [[3, 0], [4, 0], [0, 1], [1, 0]]) { await tap(p, 'unseal'); await settled(p); if (v === 0) assert.equal(await p.locator('.seat.open').count(), 2); await drag(p, '#slip', to, v === 3 && 'c8-vote'); await p.waitForFunction((k) => JSON.parse(localStorage['last-spark-1']).night.council.votes[k] !== null, v); assert.equal(await p.locator('.votes').count(), 0, 'nobody sees a running count'); }
+await tap(p, 'unseal'); await p.reload(); await tap(p, 'resume'); await p.waitForSelector('[data-do=unseal]', { timeout: 3000 }); await tap(p, 'unseal'); await drag(p, '#slip', 0); await phase(p, 'slips');
+await p.waitForTimeout(3200); await shot(p, 'c9-slips'); await phase(p, 'verdict').catch(async () => p.waitForTimeout(3000)); await phase(p, 'verdict'); await p.waitForTimeout(700); await shot(p, 'c10-verdict');
+const bench = await night(p); await tap(p, 'fight'); await p.waitForTimeout(600); await shot(p, 'c11-fight'); await move(p, 'still', 300); await move(p, 'shake', 800); await move(p, 'still', 600); await p.waitForFunction(() => JSON.parse(localStorage['last-spark-1']).night.council?.die); await phase(p, 'verdict', true); st = await night(p); assert.equal(st.phase, 'pass'); assert.ok(st.players[0].sparks === 6 && st.players[1].sparks === 2 || st.players[0].sparks === 3);
+// Both endings of a fight, on the poorest player who can be picked
+for (const [die, want, owes] of [['keep', [5, 2, 1, 2, 0], 0], ['fire', [6, 3, 1, 1, 0], 2]]) { await p.evaluate(([b, die]) => { const v = JSON.parse(localStorage['last-spark-1']); v.night = { ...b, council: { votes: [3, 3, 3, 0, 3], fight: true, die } }; localStorage['last-spark-1'] = JSON.stringify(v); }, [bench, die]); await p.reload(); await tap(p, 'resume'); await p.waitForTimeout(3300); await shot(p, `c12-${die}`); await phase(p, 'verdict', true); st = await night(p); assert.deepEqual(st.players.map((q) => q.sparks), want); assert.equal(st.players[3].owes, owes); }
+// The debt burns what lands on them, on screen as well as in the rules
+await jump(p, { phase: 'choose', turn: 2, dice: ['left', 'left', 'left'], pushedNow: true, council: null, sparks: { 2: 4 } }); await tap(p, 'send').catch(() => {}); await p.waitForTimeout(900); await shot(p, 'c13-iou'); await phase(p, 'choose', true); st = await night(p); assert.equal(st.players[3].sparks, 2); assert.equal(st.players[3].owes, 0);
+// Nobody votes: eight seconds each, then it moves on
+await jump(p, { phase: 'ballot', turn: 0, council: { votes: [null, 0, 0, 0, 0], fight: false, die: null }, sparks: { 0: 4, 1: 4, 2: 0, 3: 1, 4: 1 } }); await tap(p, 'unseal'); assert.equal(await p.locator('.seat.open').count(), 1); await p.waitForFunction(() => JSON.parse(localStorage['last-spark-1']).night.phase === 'slips', null, { timeout: 12000 }); assert.equal((await night(p)).council.votes[0], -1);
+await jump(p, { phase: 'verdict', council: { votes: [1, 0, 0, 0, 0], fight: false, die: null } }); await tap(p, 'settle'); await phase(p, 'verdict', true); assert.equal((await night(p)).players[0].sparks, 2); console.log('ok aiming, votes, fights and debts');
+await p.context().close();
+for (const [w, h, n] of [[360, 640, 8], [412, 839, 8], [320, 568, 3]]) {
+  p = await open(w, h, { reducedMotion: 'reduce' }); await seats(p, n); for (let i = 0; i < n; i++) await p.fill(`#name${i}`, 'Christopher'); await tap(p, 'begin'); await tap(p, 'light'); const base = { turn: 0, turns: 9, roarAt: 9, roaring: true, round: 5, rounds: 5, fire: 6, sparks: { 0: 3, 1: 12, 2: 2 } };
+  await p.evaluate(() => { const v = JSON.parse(localStorage['last-spark-1']); v.night.players[2].owes = 2; v.night.calls = v.night.calls.map(() => 1); localStorage['last-spark-1'] = JSON.stringify(v); });
+  const see = async (k) => { await p.waitForTimeout(250); await fits(p, `${k} ${w}x${h}`); assert.deepEqual(await wordy(p), []); await shot(p, `cf-${k}-${w}x${h}-${n}`); };
+  await jump(p, { ...base, phase: 'choose', dice: ['left', 'right', 'left'] }); await tap(p, 'push'); await see('strike'); await tap(p, 'aim'); await see('aim'); await p.click('#seat1 > .mask'); await see('lit');
+  const votes = Array(n).fill(null); await jump(p, { ...base, phase: 'council', council: { votes, fight: false, die: null } }); await see('council'); await jump(p, { ...base, phase: 'ballot' }); await see('pass'); await tap(p, 'unseal'); await see('ballot');
+  const all = votes.map((_, i) => (i === 1 ? 0 : 1)); await jump(p, { ...base, phase: 'slips', council: { votes: all, fight: false, die: null } }); await p.waitForTimeout(1500); await see('slips'); if (n > 3) { const v = votes.map((_, i) => (i === 2 ? 0 : 2)); await jump(p, { ...base, phase: 'verdict', council: { votes: v, fight: false, die: null } }); await see('verdict'); await tap(p, 'fight'); await see('fight'); }
+  await p.context().close();
+}
+console.log('ok the Council fits');
 }
 assert.deepEqual(errors, []);
 await browser.close(); server.close();
