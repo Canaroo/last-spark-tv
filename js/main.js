@@ -539,7 +539,7 @@ async function reveal() {
 // Reroll or let go. With motion there's nothing to tap: tilting is the yes. Buttons turn up if someone gets stuck.
 function options() {
   const me = run, push = R.canPush(s) ? '<button data-do="push">Strike a match<small>1 per round</small></button>' : '';
-  $('#acts').innerHTML = motionSeen ? `<div class="row" id="help">${push}</div>` : `<div class="row">${push}<button class="go" data-do="send">Let go</button></div>`;
+  $('#acts').innerHTML = motionSeen ? `<div class="row" id="help">${push}</div>` : `<div class="row">${push}<button class="go" data-do="send">Send them off</button></div>`;
   if (motionSeen) { $('#acts').style.minHeight = 0; motion.arm('tilt'); aim(); setTimeout(() => { if (me === run) help(); }, 8000); }
 }
 // One match, two uses. Nobody should burn it by mistake, so it asks first.
@@ -552,7 +552,7 @@ function askPush() {
 function help() {
   if (!$('#acts') || $('#acts [data-do=send],#acts [data-do=repush]') || s.phase !== 'choose' || !WAYS.some((k) => R.outcome(s)[k] && !sent[k])) return;
   if (!$('#help')) $('#acts').innerHTML = '<div class="row" id="help"></div>';
-  $('#help').insertAdjacentHTML('beforeend', '<button class="go" data-do="send">Let go</button>');
+  $('#help').insertAdjacentHTML('beforeend', '<button class="go" data-do="send">Send them off</button>');
 }
 // Tilted: send that way if a die says so. A wrong way gets a nudge and a button.
 let wrongAt = 0;

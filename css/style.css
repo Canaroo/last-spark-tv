@@ -288,3 +288,4 @@ li:nth-child(4n+2) .label{background:#b9d8f0;rotate:.9deg}li:nth-child(4n+3) .la
 .votes{position:absolute;right:-6px;top:-14px;z-index:3;min-width:34px;padding:4px 7px;text-align:center;font:900 22px/1.1 Londrina,Impact,sans-serif;background:#fffaf0;color:var(--ink);border:2px solid var(--char);border-radius:4px 8px 5px 7px;rotate:5deg;animation:pop .3s steps(4)}
 .seat:has(>.iou){z-index:4}.iou i{font-style:normal}.now .iou{top:-17px}.crowd .iou{left:auto;right:-3px;top:27px;padding:5px 7px}.crowd .now .iou{top:42px;right:-2px}.crowd .iou i{display:none}.crowd .iou::before{content:'\2212'}
 @media(max-height:680px){#tell{min-height:0}.council{gap:6px}.council .dice{min-height:88px}.clock{font-size:36px}.throw .loose{width:60px;height:60px}}
+#acts [data-do=send]{white-space:nowrap;padding-inline:4px;font-size:18px}
