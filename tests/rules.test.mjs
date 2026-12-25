@@ -3,10 +3,9 @@ import assert from 'node:assert/strict';
 import * as R from '../js/rules.js';
 
 const at = (...faces) => { const v = { left: 0, fire: 1, right: 2, keep: 3 }; let i = 0; return () => (v[faces[i++]] + 0.5) / 6; };
-const ready = (n = 4, pick = 0) => {
-  let s = R.newNight(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].slice(0, n));
-  for (let i = 0; i < n; i++) s = R.call(s, i, pick);
-  return { ...R.take(R.light(s)), turns: 2, roarAt: 99 };   // past the warm-up rolls, before the fire roars
+const ready = (n = 4) => {
+  const s = R.newNight(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].slice(0, n));
+  return { ...R.take(s), turns: 2, roarAt: 99 };   // past the warm-up rolls, before the fire roars
 };
 const sum = (s) => s.fire + s.players.reduce((a, p) => a + p.sparks, 0);
 
@@ -53,21 +52,21 @@ test('sprayed means out for the round: sparks skip them, and they are back for t
   const o = R.advance({ ...s, phase: 'over' }); assert.deepEqual(o.banished, []); assert.equal(o.players[1].sparks, 3);
 });
 test('the last round is announced and doubled, unless it is the only one', () => {
-  const s = R.advance({ ...ready(), round: 4, phase: 'over' }); assert.equal(s.phase, 'final'); assert.equal(R.worth(s), 2); assert.equal(R.opened(s).phase, 'call');
-  const one = R.newNight(['a', 'b', 'c'], 1); assert.equal(one.phase, 'call'); assert.equal(R.worth(one), 1);
+  const s = R.advance({ ...ready(), round: 4, phase: 'over' }); assert.equal(s.phase, 'final'); assert.equal(R.worth(s), 2); assert.equal(R.opened(s).phase, 'pass');
+  const one = R.newNight(['a', 'b', 'c'], 1); assert.equal(one.phase, 'pass'); assert.equal(R.worth(one), 1);
 });
 test('no steal from an empty fire', () => {
   const p = R.push(R.roll(ready(), at('fire', 'fire', 'fire')), at('keep', 'keep', 'keep'));
   assert.equal(R.outcome(p).steal, 0);
 });
-test('last one with sparks scores the fire, correct calls score 3, final round doubles', () => {
+test('last one with sparks scores the fire, final round doubles', () => {
   for (const [round, m] of [[1, 1], [5, 2]]) {
-    const s = { ...ready(4, 1), round, fire: 10 };
+    const s = { ...ready(4), round, fire: 10 };
     [1, 1, 0, 0].forEach((n, i) => { s.players[i].sparks = n; });
-    const o = R.snuffed(R.settle(R.roll(s, at('fire'))));
+    let o = R.settle(R.roll(s, at('keep'))); assert.equal(o.phase, 'showdown'); o = R.crown({ ...o, duel: { ...o.duel, who: [0, 1], rolls: [3, 9], done: true, ghost: null } }); assert.equal(o.phase, 'snuff'); o = R.snuffed(o);
     assert.equal(o.phase, 'over'); assert.equal(o.result.winner, 1);
-    assert.deepEqual(o.players.map((p) => p.score), [3 * m, 14 * m, 3 * m, 3 * m]);
-    assert.equal(R.advance(o).phase, round === 5 ? 'done' : 'call');
+    assert.deepEqual(o.players.map((p) => p.score), [0, o.fire * m, 0, 0]);
+    assert.equal(R.advance(o).phase, round === 5 ? 'done' : 'pass');
   }
 });
 test('whole random nights finish, and sparks are never created or lost', () => {
@@ -78,11 +77,10 @@ test('whole random nights finish, and sparks are never created or lost', () => {
     while (s.phase !== 'done') {
       assert.ok(++steps < 20000);
       if (s.phase === 'final') { assert.equal(s.round, 5); s = R.opened(s); }
-      else if (s.phase === 'call') s = R.light(R.call(s, steps % n, Math.floor(Math.random() * n)));
       else if (s.phase === 'pass') s = R.take(s);
       else if (s.phase === 'shake') s = R.roll(s, Math.random);
       else if (s.phase === 'snuff') s = R.snuffed(s);
-      else if (s.phase === 'showdown') { assert.equal(R.alive(s), 2); s = R.clash(s, Math.random); if (R.barged(s)) { s = R.meddle(s, steps % 2, Math.random); barges++; } s = R.clashed(s); }
+      else if (s.phase === 'showdown') { assert.equal(R.alive(s), 2); while (!s.duel.done) s = R.canHold(s) && steps % 2 ? R.hold(s) : R.toss(s, Math.random); if (R.barged(s)) { s = R.meddle(s, [0, 1, null][steps % 3], Math.random); barges++; } s = R.crown(s); }
       else if (s.phase === 'wild') { const lit = R.alive(s); for (let k = 0; k < 3; k++) s = R.spin(s, Math.random); s = R.wilded(s); assert.ok(R.alive(s) >= lit, 'a wild turn never puts anyone out'); wilds++; }
       else if (s.phase === 'roar') s = R.roared(s);
       else if (s.phase === 'invaded') s = R.take(s);
@@ -155,32 +153,41 @@ test('wild turns wait for the second lap, a gap, and something for the cubes to 
   for (const no of [{ turns: 3 }, { lastWild: 4 }]) assert.equal(R.take({ ...s, ...no }, () => 0).phase, 'shake');
   const flat = { ...s, fire: 0, players: s.players.map((p) => ({ ...p, sparks: 1 })) }; assert.equal(R.take(flat, () => 0).phase, 'shake');
 });
-const duo = (a, b, stake = 1) => { const s = { ...ready(), phase: 'showdown', fire: 12 - a - b, duel: { who: [1, 3], stake, roll: null } }; [0, a, 0, b].forEach((n, i) => { s.players[i].sparks = n; }); return s; };
-const nums = (...v) => { let i = 0; return () => (v[i++] - 0.5) / 6; };
-test('two left means a showdown, with rising stakes', () => {
-  const start = ready(); start.players[2].sparks = 0; start.players[3].sparks = 0; start.fire = 6;
-  const s0 = R.settle(R.roll(start, last(K, K, F, 0.9))); assert.equal(s0.phase, 'showdown'); assert.deepEqual(s0.duel, { who: [0, 1], stake: 1, roll: null });
-  let s = R.clash(duo(4, 4), nums(5, 2)); assert.deepEqual(R.clashResult(s), { winner: 1, loser: 3, n: 1 }); assert.throws(() => R.clash(s, Math.random));
-  s = R.clashed(s); assert.deepEqual([s.players[1].sparks, s.players[3].sparks, s.duel.stake, s.duel.roll], [5, 3, 2, null]);
-  s = R.clashed(R.clash(s, nums(4, 4))); assert.deepEqual([s.players[1].sparks, s.duel.stake], [5, 3], 'a tie only raises the stakes');
-  s = R.clashed(R.clash(s, nums(6, 1))); assert.equal(s.phase, 'snuff'); assert.equal(s.out, 3); assert.equal(sum(s), 12);
-  s = R.snuffed(s); assert.equal(s.phase, 'over'); assert.equal(s.result.winner, 1); assert.deepEqual(R.grudges(s), [{ loser: 3, taker: 1, n: 4 }]);
+const duo = (a = 4, b = 4, more = {}) => { const s = { ...ready(), phase: 'showdown', fire: 12 - a - b, ...more }; [0, a, 0, b].forEach((n, i) => { s.players[i].sparks = n; }); return { ...s, duel: R.duel(s) }; };
+// Numbers on the 20-sided die, then whatever the ghosts' chance and choice should come up as
+const d20 = (list, ...rest) => { let i = 0; const v = [...list.map((n) => (n - 0.5) / 20), ...rest]; return () => v[i++] ?? 0.99; };
+const throws = (s, ...n) => n.reduce((a, x) => R.toss(a, d20([x])), s);
+test('two left means a showdown, and more sparks goes second', () => {
+  const start = ready(); start.players[2].sparks = 0; start.players[3].sparks = 0; start.fire = 6; const s = R.settle(R.roll(start, at('keep', 'keep', 'fire'))); assert.equal(s.phase, 'showdown'); assert.equal(s.duel.up, 0);
+  assert.deepEqual(duo(5, 2).duel.who, [3, 1]); assert.deepEqual(duo(2, 5).duel.who, [1, 3]); assert.deepEqual(duo(4, 4).duel.who, [1, 3], 'level: whoever was next to play goes first');
+});
+test('the first player may roll once more, but must keep it', () => {
+  let s = throws(duo(), 10); assert.equal(R.canHold(s), true); assert.equal(R.hold(s).duel.up, 1); s = throws(s, 4); assert.deepEqual([s.duel.rolls[0], s.duel.up, R.canHold(s)], [4, 1, false]); assert.throws(() => R.hold(s)); assert.throws(() => R.crown(s));
+  assert.equal(throws(duo(), 20).duel.up, 1, 'nobody rerolls a 20');
+});
+test('the second player gets two tries to beat it, and a tie is not enough', () => {
+  const s = R.hold(throws(duo(), 10)); assert.equal(throws(s, 11).duel.done, true); assert.equal(R.ahead(throws(s, 11)), 1); let t = throws(s, 10); assert.equal(t.duel.done, false); t = throws(t, 10); assert.equal(t.duel.done, true); assert.equal(R.ahead(t), 0); assert.throws(() => throws(t, 5));
+  const top = throws(duo(), 20); assert.equal(R.ahead(throws(top, 19, 20)), 1, 'only a 20 answers a 20'); assert.equal(R.ahead(throws(top, 19, 19)), 0);
+});
+test('the winner takes the fire and every spark', () => {
+  let s = R.crown(throws(R.hold(throws(duo(5, 3), 10)), 11)); assert.equal(s.phase, 'snuff'); assert.equal(s.out, 3); assert.equal(s.then, 'over'); assert.equal(sum(s), 12); s = R.snuffed(s); assert.equal(s.result.winner, 1); assert.equal(s.players[1].score, 4); assert.deepEqual(R.grudges(s), [{ loser: 3, taker: 1, n: 3 }]);
 });
 test('grudges: neighbors, wild turns and ghosts are all remembered, the fire is not blamed', () => {
   let s = R.settle(R.roll(ready(), at('left', 'left', 'fire'))); assert.deepEqual(R.grudges(s), [{ loser: 0, taker: 1, n: 2 }]);
   s = R.settle(R.roll(R.take(R.invade(R.roll(haunted(), last(K, K, F, 0, 0)))), last(F, F, K))); assert.deepEqual(R.grudges(s), [{ loser: 0, taker: 1, n: 2 }], 'the ghost is to blame');
   const w = R.wilded({ ...ready(), phase: 'wild', wild: { who: 2, what: 'steal', to: 0 } }); assert.deepEqual(R.grudges(w), [{ loser: 0, taker: 2, n: 2 }]);
 });
-test('a ghost can barge into a clash once and re-roll one number', () => {
-  const v = (n) => (n - 0.5) / 6;
-  let s = R.clash(duo(4, 4, 2), last(v(5), v(2), 0, 0.9)); assert.equal(R.barged(s), true); assert.equal(s.duel.ghost, 2); assert.throws(() => R.clashed(s));
-  const flip = R.meddle(s, 0, nums(1)); assert.deepEqual(flip.duel.roll, [1, 2]); assert.equal(flip.players[2].haunts, 1);
-  assert.deepEqual(R.grudges(R.clashed(flip)), [{ loser: 1, taker: 2, n: 2 }], 'the ghost gets the blame for a change of winner');
-  assert.deepEqual(R.grudges(R.clashed(R.meddle(s, 0, nums(6)))), [{ loser: 3, taker: 1, n: 2 }], 'and none for no change');
-  s = R.clashed(R.meddle(s, 1, nums(5))); assert.equal(s.duel.stake, 3, 'it can turn into a tie');
-  assert.equal(R.barged(R.clash(s, last(v(5), v(2), 0, 0))), false, 'once a showdown');
-  assert.equal(R.barged(R.clash(duo(4, 4), last(v(3), v(3), 0, 0))), false, 'never on a tie');
-  assert.equal(R.clash({ ...duo(4, 4), banished: [0, 2] }, last(v(5), v(2), 0, 0)).duel.ghost, null, 'sprayed ghosts stay away');
+test('a ghost can barge in at the end, back a side for points, or stay out of it', () => {
+  const end = (more, ...ghost) => R.toss(R.hold(throws(duo(4, 4, more), 9)), d20([16], ...ghost)), s = end({}, 0, 0.9); assert.equal(R.barged(s), true); assert.equal(s.duel.ghost, 2); assert.throws(() => R.crown(s));
+  const flip = R.meddle(s, 0, d20([3])); assert.deepEqual(flip.duel.rolls, [9, 3]); let o = R.crown(flip); assert.equal(o.players[2].haunts, 1); assert.deepEqual(o.result.gains[2], { fire: 0, ghost: 2 }); assert.equal(o.players[2].score, 2); assert.equal(o.result.winner, 1); assert.deepEqual(R.grudges(o), [{ loser: 3, taker: 2, n: 4 }], 'the ghost gets the blame for a change of winner');
+  o = R.crown(R.meddle(s, 1, d20([12]))); assert.equal(o.result.winner, 3); assert.equal(o.players[2].score, 2, 'backing the leader counts too'); assert.deepEqual(R.grudges(o), [{ loser: 1, taker: 3, n: 4 }]);
+  o = R.crown(R.meddle(s, 1, d20([18]))); assert.equal(o.players[2].score, 0, 'nothing for backing a loser'); assert.equal(o.players[2].misled, 1);
+  o = R.crown(R.meddle(s, null)); assert.deepEqual([o.result.winner, o.players[2].score, o.players[2].haunts], [3, 0, 0], 'staying out changes nothing');
+  assert.equal(R.crown(R.meddle(end({ round: 5 }, 0, 0.9), 0, d20([3]))).result.gains[2].ghost, 4, 'doubled in the final round');
+  assert.equal(end({}, 0.9).duel.ghost, null); assert.equal(end({ banished: [0, 2] }, 0, 0).duel.ghost, null, 'sprayed ghosts stay away'); assert.equal(end({ turn: 0 }, 0, 0).duel.ghost, 0, 'whoever went out last can haunt too');
+});
+test('the showdown is fair to whoever goes first', () => {
+  let first = 0; const N = 40000; for (let i = 0; i < N; i++) { let s = duo(4, 4, { banished: [0, 2] }); while (!s.duel.done) s = R.canHold(s) && s.duel.rolls[0] > 11 ? R.hold(s) : R.toss(s, Math.random); first += !R.ahead(s); } assert.ok(Math.abs(first / N - 0.5) < 0.03, `${first / N}`);
 });
 test('taking the phone by mistake can be undone, but not to fish for a wild turn', () => {
   const s = { ...ready(), phase: 'pass', turns: 9, fire: 9, roarAt: 99 }, on = R.take(s, () => 0.9); assert.equal(on.phase, 'shake');

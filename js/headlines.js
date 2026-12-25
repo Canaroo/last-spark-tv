@@ -33,11 +33,11 @@ export function merits(s) {
   best.forEach((i) => { out[i].champion = { score: 1000 }; });
   rate('victim', worst.map((g) => g?.n || 0), 1.25, 3, (i) => ({ rival: worst[i].taker }));
   rate('arson', of('burned'), 1, 3); rate('gambler', of('worse'), 1.2, 1); rate('first', of('firsts'), 1.15, 1); rate('ghost', of('haunts'), 1.1, 1); rate('back', of('revived'), 1, 1); rate('thief', of('stolen'), 0.95, 1);
-  rate('guess', of('called'), 0.9, Math.min(2, s.rounds)); rate('wrong', P.map((p) => s.rounds - (p.called || 0)), 0.75, 2); rate('bully', took, 0.95, 3);
+  rate('guess', of('called'), 1, 1); rate('wrong', of('misled'), 0.9, 1); rate('bully', took, 0.95, 3);
   const top = Math.max(...of('score')), rest = Math.max(-1, ...P.filter((p) => p.score < top).map((p) => p.score));
   P.forEach((p, i) => { if (p.score === rest) out[i].close = { score: top - rest <= 6 ? 11 : 7, n: top - rest }; });
   // Places gained in the last round
-  if (s.rounds > 1 && s.result) { const was = P.map((p, i) => p.score - s.result.gains[i].fire - s.result.gains[i].call), place = (v, i) => v.filter((x) => x > v[i]).length; rate('climb', P.map((_, i) => Math.max(0, place(was, i) - place(of('score'), i))), 1.2, 2); }
+  if (s.rounds > 1 && s.result) { const was = P.map((p, i) => p.score - s.result.gains[i].fire - (s.result.gains[i].ghost || 0)), place = (v, i) => v.filter((x) => x > v[i]).length; rate('climb', P.map((_, i) => Math.max(0, place(was, i) - place(of('score'), i))), 1.2, 2); }
   const busy = P.map((p, i) => lost[i] + took[i] + (p.burned || 0) + (p.haunts || 0) + (p.stolen || 0) + (p.pushes || 0)), calm = Math.min(...busy), mean = busy.reduce((a, x) => a + x, 0) / busy.length;
   busy.forEach((x, i) => { if (x === calm) out[i].quiet = { score: 5 + 8 * (mean - x) / (mean + 1) }; });
   return out;

@@ -21,8 +21,11 @@ The numbers are at the top of `js/rules.js`; run `npm run simulate` after changi
   one die, then two. Together these keep every seat's chances about equal.
 - **Invasions:** a ghost may take over a roll after everyone has seen it. All keeps scares ghosts off, and the player
   can steal a spark from the fire or spray one ghost, who is then out until the next round: sparks skip over them.
-- **The showdown:** when two are left they roll a die each. The higher takes the stake, which rises every clash. Once a showdown, a ghost may
-  barge in and choose whose number is rolled again.
+- **The showdown:** when two are left, one 20-sided die (`js/d20.js`) settles it, flicked like the wild cubes. Whoever has
+  fewer sparks goes first: one roll, and one more if they want it, but they must keep that. The other gets two tries to beat
+  it. A tie loses, except that a 20 answers a 20. Going first wins 50.7% of the time. The winner takes the fire. At the end a
+  ghost may barge in and back a side, which rolls the other side's number again: 2 points if their side wins (doubled in the
+  last round), or they can stay out of it.
 - **Wild turns** replace the dice with three cubes to flick, which make a sentence: who, does what, to whom (`js/cube.js`).
   The result is picked and saved before the cube moves, so the swipe only changes the show. They never put anyone out. The
   odds depend on the table size (`WILD`), so every size sees about one a round. After 8 seconds a cube spins itself.
