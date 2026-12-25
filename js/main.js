@@ -511,7 +511,7 @@ async function reveal() {
   if (me !== run) return;
   const o = R.outcome(s), out = o.left + o.right + o.fire;
   const victim = s.players[s.turn].name, ghost = R.possessed(s);
-  const head = R.canSpray(s) ? 'Ghost spray!' : o.steal ? 'All sparks! Steal one.' : out === 0 ? (ghost ? `${victim}'s untouchable.` : 'Untouchable.') : ghost ? `${victim} loses ${out}` : `You lose ${out}`;
+  const head = R.canSpray(s) ? 'Ghost spray!' : o.steal ? 'All sparks! Rob the fire.' : out === 0 ? (ghost ? `${victim}'s untouchable.` : 'Untouchable.') : ghost ? `${victim} loses ${out}` : `You lose ${out}`;
   $('#head').textContent = head; say(head); preview(o);
   // Halfway through aiming when the game was closed: put what was already thrown back where it landed
   if (s.aims) { for (const i of s.aims) { bump($(`#seat${s.turn}>b`), -1); bump($(`#seat${i}>b`), 1); } if (R.toAim(s)) startAim(); else if (R.outcome(s).fire) launch('fire'); else finishTurn(900); return; }
@@ -529,10 +529,10 @@ async function reveal() {
     const g = R.ghosts(s), one = g.length === 1; $('.dice').hidden = true;
     $('#acts').innerHTML = `<p class="hint">${one ? `Spray ${name(g[0])} out this round?` : "Who's out this round?"} <b>Everyone shout!</b></p>
     <div class="picks haunters" style="--n:${Math.min(g.length, g.length > 4 ? 3 : 4)}">${g.map((i) => `<button data-do="spray" data-i="${i}" aria-label="Spray ${name(i)}">${pm(i, 'out', '', true)}<em>${g.length > 2 ? '' : 'Spray '}${name(i)}</em></button>`).join('')}</div>
-    <button data-do="keep">${o.steal ? 'Steal a spark instead' : 'Spare them'}</button>`;
+    <button data-do="keep">${o.steal ? 'Rob the fire instead<small>Take 1 spark</small>' : 'Spare them'}</button>`;
     return;
   }
-  if (o.steal) { flySteal(); return; }
+  if (o.steal) { $('#acts').innerHTML = '<p class="hint">You take 1 spark from the fire.</p>'; flySteal(); return; }
   if (!out) { react(s.turn, 'joy'); finishTurn(1500); return; }
   options();
 }
