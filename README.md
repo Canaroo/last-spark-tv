@@ -34,6 +34,13 @@ The numbers are at the top of `js/rules.js`; run `npm run simulate` after changi
   win and each voter burns 1, lose and they burn 3. What they can't cover is `owes`: the next sparks they get burn. The
   debt goes when they run out of sparks or the round ends.
 
+## Learning as you go
+
+Each new thing introduces itself on a card the first time it happens (`js/tips.js`): the goal, the dice, your match, aiming,
+becoming a ghost, being haunted, coming back, spraying, wild turns, the Council and the showdown. Each shows once per phone
+(`seen` in the save), and timers and motion wait until it's closed. "Replay tips" under How to play brings them back.
+Add a card for any new mechanic; the `tips` test fails if one is never met.
+
 ## Anything special is spelled out
 
 Announce it (a full screen that waits for a tap), keep it visible (a chip at the top while it's true), then show it

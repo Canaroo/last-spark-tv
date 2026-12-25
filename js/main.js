@@ -4,6 +4,7 @@ import { createMotion } from './motion.js';
 import { ANIMALS, mask, tile, img, bonfire, fireSize, phone, arrow, icon, preload } from './art.js';
 import * as C from './council.js';
 import { lit } from './aim.js';
+import { card, IDS } from './tips.js';
 import * as F from './faces.js';
 import { makerHtml, startMaker, closeMaker, inkOld } from './maker.js';
 import { createBlow, listen } from './blow.js';
@@ -11,7 +12,7 @@ import { sfx, wake, setSound, setBuzz, fireBed } from './feel.js';
 import { headlines, words as roastOf } from './headlines.js';
 import { VERSION } from './version.js';
 
-const $ = (q) => document.querySelector(q), app = $('#app'), menu = $('#menu');
+const $ = (q) => document.querySelector(q), app = $('#app'), menu = $('#menu'), tip = $('#tip');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const wait = (ms) => new Promise((r) => setTimeout(r, calm ? ms / 3 : ms));
@@ -22,6 +23,7 @@ const KEY = 'last-spark-1';
 let save = { names: ['', '', '', ''], faces: [], mic: null, rounds: 0, sound: true, night: null };
 try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { /* start fresh */ }
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* private mode */ } };
+save.seen ??= {};   // the first-time cards already shown
 save.buzz ??= save.sound;   // one switch used to do both
 setSound(save.sound); setBuzz(save.buzz);
 
@@ -35,6 +37,23 @@ const name = (i) => esc(s.players[i].name);
 // A player's mask, whoever made it
 const pm = (i, ...a) => mask(F.look(s.players[i].face, i), a[0], a[1], a[2], i);
 const say = (t) => { $('#say').textContent = t; };
+
+// ---- first-time cards ----
+const picture = (k) => (k === 'fire' ? tile('fire', '') : k === 'match' ? img(k) : k === 'can' ? img('spray') : k === 'spark' ? img('token') : k === 'dice' ? tile('back', '') : k === 'haunt' ? img('ghost') : tile(k, ''));
+const art = { fire: () => `<div class="fire">${bonfire(14)}</div>`, wild: () => ['back', 'steal', 'back'].map((f) => `<span class="deed">${icon(f)}</span>`).join(''), duel: () => s.duel.who.map((i) => pm(i, 'angry')).join('<b>vs</b>') };
+// Shows a card the first time, and carries on when it's closed. Every time after that it carries straight on.
+let onward = null;
+function teach(id, about, then = () => {}) {
+  if (save.seen[id]) { then(); return; }
+  const me = run, c = card(id, about); onward = () => { save.seen[id] = true; store(); if (me === run) then(); };
+  tip.innerHTML = `<div class="shown">${c.mask ? pm(about.i, c.mask, '', true) : c.pic ? art[c.pic]?.() ?? img({ spark: 'token', can: 'spray' }[c.pic] || c.pic) : ''}</div><h2>${c.title}</h2><p>${c.text}</p>${c.list ? `<ul>${c.list.map(([k, t]) => `<li><span>${picture(k)}</span><p>${t}</p></li>`).join('')}</ul>` : ''}${c.after ? `<p>${c.after}</p>` : ''}<button class="go" data-do="learned">${c.go}</button>`;
+  if (!tip.open) { tip.showModal(); sfx.slap(); } tip.scrollTop = 0; say(tip.querySelector('h2').textContent);
+}
+const lesson = (id, about) => new Promise((done) => { teach(id, about, done); });
+// The back button closes a card too
+const learned = () => { const f = onward; onward = null; f?.(); };
+tip.addEventListener('close', learned);
+const paused = () => menu.open || tip.open || document.hidden;
 
 // ---- motion ----
 const flip = /iPhone|iPad/.test(navigator.userAgent) ? -1 : 1;
@@ -201,7 +220,7 @@ const screens = {
     return `${top()}${board()}<div class="panel"><div class="cue">${motionSeen ? phone('shake') : ''}<h2>${motionSeen ? 'Shake it.' : `Your roll, ${who}`}</h2></div>${note}${hidden()}<div class="row">${R.possessed(s) ? '' : `<button data-do="untake">Not ${who}?</button>`}<button class="${motionSeen ? '' : 'go'}" data-do="roll">${motionSeen ? 'Tap to roll' : 'Roll'}</button></div></div>`;
   },
   council() {
-    return `${top()}${board()}<div class="panel council"><h2>Who feeds the fire?</h2><p class="hint">Argue. Beg. Blame. Then vote in secret.</p><div class="clock" id="clock" aria-hidden="true">${C.ARGUE}</div><p class="hint">Most votes burns ${C.PAY} sparks. A tie burns nobody.</p><button class="go" data-do="argued">Vote now</button></div>`;
+    return `${top()}${board()}<div class="panel council"><h2>The Council meets!</h2><p class="hint">The fire wants feeding. Argue over who pays, then vote in secret.</p><div class="clock" id="clock" aria-hidden="true">${C.ARGUE}</div><p class="hint">Most votes: burns ${C.PAY}. A tie: nobody does.</p><button class="go" data-do="argued">Vote now</button></div>`;
   },
   ballot() {
     const v = C.voter(s), n = name(v);
@@ -250,22 +269,23 @@ function render() {
   // The panel only slides in when the screen really changes.
   app.classList.toggle('still', view === shown || (view === 'choose' && shown === 'shake')); shown = view;
   if (view === 'shake' || (view === 'wild' && !nextLot())) walkRing();
-  if (view === 'call') seatedTurn = null;
+  if (view === 'call') { seatedTurn = null; teach('start'); }
   if (view === 'showdown') {
-    if (s.duel.roll) playClash(); else { motion.arm('shake'); if (s.duel.stake === 1) { sfx.wild(); say('Showdown'); } }
+    if (s.duel.roll) playClash(); else { if (s.duel.stake === 1) { sfx.wild(); say('Showdown'); } teach('showdown', { ghosts: R.ghosts(s).length }, () => motion.arm('shake')); }
   }
   if (view === 'wild') {
     if (!nextLot()) playWild(); else { spinning = 0; document.querySelectorAll('.cube3').forEach((c) => pose(c, [1, 0], 0)); nudge(); }
     if (s.wild.who === null) { sfx.wild(); burst([innerWidth / 2, innerHeight * 0.4], 16, { up: 260, wide: 200, size: 30, ms: 1400 }); say(`Wild turn, ${s.players[s.turn].name}`); }
+    teach('wild');
   }
-  if (view === 'invaded') { sfx.boo(); say(`${s.players[s.hauntedBy].name}'s ghost takes over the roll`); }
+  if (view === 'invaded') { sfx.boo(); say(`${s.players[s.hauntedBy].name}'s ghost takes over the roll`); teach('haunt', { i: s.hauntedBy, who: name(s.hauntedBy), victim: name(s.turn) }); }
   if (view === 'roar') { sfx.roar(); say('The fire roars'); }
   if (view === 'final') { sfx.wild(); say('Final round. Every point counts double'); }
   if (duel) { sfx.heart(); heart = setInterval(() => { if (!document.hidden) sfx.heart(); }, 1200); }
-  if (view === 'shake') motion.arm('shake');
+  if (view === 'shake') teach('roll', {}, () => motion.arm('shake'));
   if (view === 'choose') reveal();
   if (view !== 'ballot') sealed = -1;
-  if (view === 'council') { say('The Council. Argue, then vote in secret'); sfx.wild(); tick(C.ARGUE, () => set(C.argued(s))); }
+  if (view === 'council') { say('The Council. Argue, then vote in secret'); sfx.wild(); tick(C.ARGUE, () => set(C.argued(s))); teach('council', { fight: s.players.length > 3 }); }
   if (view === 'ballot') { if (sealed === C.voter(s)) openBallot(); else { sfx.slide(); say(`Pass the phone to ${s.players[C.voter(s)].name}`); } }
   if (view === 'slips') readSlips();
   if (view === 'verdict') { if (s.council.die) playDare(); else if (s.council.fight) motion.arm('shake'); else { sfx.breath(); say($('#head').textContent); } }
@@ -358,7 +378,7 @@ function hurlIt(el = $('.throw')) { if (!hurl || hurl.on === null || !el) return
 // Counts down in whole seconds, and waits while the menu is open or the phone is away
 function tick(secs, end) {
   let left = secs; const me = run; clearInterval(ticking);
-  ticking = setInterval(() => { if (me !== run) return; if (menu.open || document.hidden) return; left--; const c = $('#clock'); if (c) { c.textContent = Math.max(0, left); c.classList.toggle('late', left <= 3); } if (left > 0 && left <= 3) sfx.clack(0.8); if (left <= 0) { clearInterval(ticking); end(); } }, 1000);
+  ticking = setInterval(() => { if (me !== run) return; if (paused()) return; left--; const c = $('#clock'); if (c) { c.textContent = Math.max(0, left); c.classList.toggle('late', left <= 3); } if (left > 0 && left <= 3) sfx.clack(0.8); if (left <= 0) { clearInterval(ticking); end(); } }, 1000);
 }
 
 // ---- a match, struck to aim ----
@@ -368,7 +388,7 @@ function startAim() {
   let left = R.toAim(s) || s.dice.filter((d) => d === 'left' || d === 'right').length;
   document.querySelectorAll('.die').forEach((d, i) => { if (s.dice[i] !== 'left' && s.dice[i] !== 'right') { d.classList.add('dim'); return; } if (left-- > 0) { d.classList.add('throw'); d.innerHTML = `${img('token', 'loose')}<small>Flick me</small>`; } else d.classList.add('gone'); });
   $('#acts').innerHTML = `<p class="hint" id="tell"></p><div class="row">${s.aims ? '' : '<button data-do="unaim">Never mind</button>'}<button class="go" data-do="hurl" disabled>Pick a mask</button></div>`;
-  $('#head').textContent = 'Who gets lucky?'; say('Flick each spark at a mask');
+  $('#head').textContent = 'Who gets lucky?'; say('Flick each spark at a mask'); teach('aim');
   throwing(R.aimable(s), { word: 'Throw it', blank: () => { const c = s.calls[s.turn], n = R.toAim(s) || s.dice.filter((d) => d === 'left' || d === 'right').length; return `${n} spark${n > 1 ? 's' : ''} to throw.${c !== s.turn ? ` You backed ${name(c)}.` : ''}`; },
     tell: (i) => { const f = fans(i), owes = debt[i]; return `${name(i)}?${owes ? ' It will burn.' : s.players[i].sparks || s.aims?.includes(i) ? '' : ' That brings them back.'}${f.length ? ` Backed by ${andList(f.length > 2 ? [f.includes(s.turn) ? 'you' : name(f[0]), `${f.length - 1} others`] : f.map((k) => (k === s.turn ? 'you' : name(k))))}.` : ''}`; }, done: throwSpark });
 }
@@ -424,7 +444,7 @@ const live = () => $('.lot.live .cube3');
 // Nobody flicks for 8 seconds: it goes by itself, softly
 function nudge() {
   clearTimeout(lazy); const me = run;
-  lazy = setTimeout(() => { if (me !== run || !live()) return; if (menu.open || document.hidden || finger.held) nudge(); else doFlick([1, -0.3], 0, 0.5); }, 8000);
+  lazy = setTimeout(() => { if (me !== run || !live()) return; if (paused() || finger.held) nudge(); else doFlick([1, -0.3], 0, 0.5); }, 8000);
 }
 const finger = flicker({
   drag(d, far) { const c = live(); if (c && spinning !== run) pose(c, d, Math.min(80, far * 0.5)); },
@@ -520,13 +540,13 @@ async function reveal() {
   const saved = R.tempted(s);
   if (saved) {
     const g = name(s.invader); sfx.boo(); $('#head').innerHTML = `Haunt or be saved, ${g}?`; say($('#head').textContent);
-    $('#acts').innerHTML = `<p class="hint">This roll gives ${g} ${saved} spark${saved > 1 ? 's' : ''}. Haunting rolls it again.</p><div class="row"><button data-do="haunt">Haunt it</button><button class="go" data-do="accept">Take the spark${saved > 1 ? 's' : ''}</button></div>`;
+    $('#acts').innerHTML = `<p class="hint">This roll brings ${g} back with ${saved} spark${saved > 1 ? 's' : ''}. Haunting throws that away and rolls again.</p><div class="row"><button data-do="haunt">Haunt it</button><button class="go" data-do="accept">Take the spark${saved > 1 ? 's' : ''}</button></div>`;
     return;
   }
   if (R.invaded(s)) { await wait(1300); if (me === run) set(R.invade(s)); return; }
   if (R.canSpray(s)) {
     // The dice make way for the choice: which ghost goes, or none
-    const g = R.ghosts(s), one = g.length === 1; $('.dice').hidden = true;
+    const g = R.ghosts(s), one = g.length === 1; $('.dice').hidden = true; teach('spray', { fire: s.fire });
     $('#acts').innerHTML = `<p class="hint">${one ? `Spray ${name(g[0])} out this round?` : "Who's out this round?"} <b>Everyone shout!</b></p>
     <div class="picks haunters" style="--n:${Math.min(g.length, g.length > 4 ? 3 : 4)}">${g.map((i) => `<button data-do="spray" data-i="${i}" aria-label="Spray ${name(i)}">${pm(i, 'out', '', true)}<em>${g.length > 2 ? '' : 'Spray '}${name(i)}</em></button>`).join('')}</div>
     <button data-do="keep">${o.steal ? 'Rob the fire instead<small>Take 1 spark</small>' : 'Spare them'}</button>`;
@@ -538,9 +558,11 @@ async function reveal() {
 }
 // Reroll or let go. With motion there's nothing to tap: tilting is the yes. Buttons turn up if someone gets stuck.
 function options() {
-  const me = run, push = R.canPush(s) ? '<button data-do="push">Strike a match<small>1 per round</small></button>' : '';
+  const me = run, push = R.canPush(s) ? `<button data-do="push">Strike a match<small>${R.canAim(s) ? 'Reroll or aim' : 'Reroll'}</small></button>` : '';
   $('#acts').innerHTML = motionSeen ? `<div class="row" id="help">${push}</div>` : `<div class="row">${push}<button class="go" data-do="send">Send them off</button></div>`;
-  if (motionSeen) { $('#acts').style.minHeight = 0; motion.arm('tilt'); aim(); setTimeout(() => { if (me === run) help(); }, 8000); }
+  const ready = () => { if (motionSeen) { $('#acts').style.minHeight = 0; motion.arm('tilt'); aim(); setTimeout(() => { if (me === run) help(); }, 8000); } };
+  // A moment to take the roll in before the card covers it
+  if (push && !save.seen.match) setTimeout(() => { if (me === run) teach('match', { aim: R.canAim(s), tilt: motionSeen }, ready); }, 1200); else ready();
 }
 // One match, two uses. Nobody should burn it by mistake, so it asks first.
 function askPush() {
@@ -680,7 +702,10 @@ function launch(dir) {
   if (motionSeen) aim();
   if (WAYS.every((k) => !o[k] || sent[k])) { motion.arm('off'); $('#acts').innerHTML = ''; $('#head').textContent = 'Off they go!'; finishTurn(700 + ACT + o[dir] * 130); }
 }
-async function finishTurn(ms) { const me = run; await wait(ms + (debt.some(Boolean) ? 900 : 0)); if (me === run) set(R.settle(s)); }
+async function finishTurn(ms) { const me = run; await wait(ms + (debt.some(Boolean) ? 900 : 0)); if (me !== run) return;
+  // Somebody came back from the dead
+  const next = R.settle(s), i = next.players.findIndex((p, k) => p.sparks && !s.players[k].sparks); if (i >= 0) await lesson('back', { i, who: name(i) });
+  if (me === run) set(next); }
 function flySteal() { unpreview(); sfx.steal(); fly($('#fire'), $(`#seat${s.turn}`), 0, $('#burnt'), $(`#seat${s.turn}>b`), () => s.players.forEach((p, i) => { if (i === s.turn) react(i, 'joy'); else if (p.sparks) react(i, 'angry', $(`#seat${s.turn}`)); })); finishTurn(700 + ACT); }
 
 // ---- ghosts and candles ----
@@ -723,7 +748,10 @@ async function blowOut() {
   $('.snuff h2').textContent = s.then === 'over' ? 'So close!' : R.banished(s, s.out) ? 'Good night!' : 'Boo!';
   $('#how').textContent = s.then === 'over' ? `${s.players[s.out].name} went out last` : R.banished(s, s.out) ? 'The ghost spray still hangs in the air' : 'Now go haunt someone';
   if (s.then !== 'over' && !R.banished(s, s.out)) sfx.boo();
-  await wait(2300); if (me === run) set(R.snuffed(s));
+  await wait(2300); if (me !== run) return;
+  // Straight into the showdown there's nothing left to haunt but the duel, and its own card says so
+  if (s.then !== 'over' && s.then !== 'showdown' && !R.banished(s, s.out)) await lesson('ghost', { i: s.out, who: name(s.out) });
+  if (me === run) set(R.snuffed(s));
 }
 
 // ---- choosing masks ----
@@ -778,7 +806,7 @@ const acts = {
   aim() { if (R.canAim(s)) startAim(); }, unaim() { if (!s.aims) render(); }, settle() { const { who } = C.tally(s); holder = who; $('.row').remove(); const me = run, k = burnThem(); react(who, 'sad'); $('#head').textContent = 'Very noble.'; wait(700 + k * 150 + ACT).then(() => { if (me === run) set(C.pay(s)); }); },
   fight() { holder = C.tally(s).who; set(C.fight(s)); }, dare() { doDare(); },
   how() {
-    menu.innerHTML = `<h2>How to play</h2><ul><li>Roll a die per spark, up to 3. <b>Spark:</b> keep. <b>Arrow:</b> pass. <b>Flame:</b> burn.</li><li><b>All sparks:</b> steal one from the fire, or spray a ghost out.</li><li><b>Your match:</b> one a round, to reroll or aim your arrows at anyone.</li><li><b>No sparks?</b> You're a ghost. Haunt rolls until someone revives you.</li><li><b>The fire roars</b> about two laps in. Now 3 sides burn, not 1.</li><li><b>The Council:</b> last round (and 3rd of 5). A secret vote: most votes burns 2. If everyone else picks you, fight back. Any debt burns your next sparks.</li><li><b>Wild turn:</b> flick three cubes. Who does what to whom?</li><li><b>Showdown:</b> the last two roll. High number takes sparks.</li><li>Last one lit scores the fire. A right guess scores 3. The last round counts double.</li></ul><button class="go" data-do="close">Got it</button>`;
+    menu.innerHTML = `<h2>How to play</h2><ul><li><b>Goal:</b> be the last one lit and win the fire.</li><li>Roll a die per spark, up to 3. <b>Spark:</b> keep. <b>Arrow:</b> pass. <b>Flame:</b> burn.</li><li><b>All sparks:</b> steal one from the fire, or spray a ghost out.</li><li><b>Your match:</b> one a round, to reroll or aim your arrows at anyone.</li><li><b>No sparks?</b> You're a ghost. Haunt rolls until someone revives you.</li><li><b>The fire roars</b> about two laps in. Now 3 sides burn, not 1.</li><li><b>The Council:</b> last round (and 3rd of 5). A secret vote: most votes burns 2. If everyone else picks you, fight back. Any debt burns your next sparks.</li><li><b>Wild turn:</b> flick three cubes. Who does what to whom?</li><li><b>Showdown:</b> the last two roll. High number takes sparks.</li><li>A right guess scores 3. The last round counts double.</li></ul><div class="row"><button data-do="replay">Replay tips</button><button class="go" data-do="close">Got it</button></div>`;
     if (!menu.open) menu.showModal();
   },
   menu() {
@@ -787,7 +815,9 @@ const acts = {
   },
   mute() { save.sound = !save.sound; setSound(save.sound); store(); document.querySelectorAll('.mute').forEach((b) => b.setAttribute('aria-pressed', save.sound)); say(`Sound ${save.sound ? 'on' : 'off'}`); if (save.sound) { wake(); sfx.keep(); } },
   sound() { acts.mute(); acts.menu(); }, buzz() { save.buzz = !save.buzz; setBuzz(save.buzz); store(); acts.menu(); if (save.buzz) sfx.tap(); },
-  leave() { menu.close(); go('home'); }, close() { menu.close(); },
+  leave() { menu.close(); go('home'); }, close() { menu.close(); }, learned() { tip.close(); learned(); },
+  // New faces at the table: every card shows once more
+  replay(b) { save.seen = {}; store(); b.textContent = 'Tips are back!'; b.disabled = true; },
 };
 // Buttons that make their own noise; the rest get a cardboard press
 const OWN = new Set(['mute', 'sound', 'flick', 'roll', 'clash', 'push', 'repush', 'call', 'face', 'light', 'hurl', 'unseal', 'fight', 'dare']);
@@ -795,7 +825,7 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-do]');
   // During the credits a tap only skips ahead, so nobody starts a new game by mistake
   if (roasting) { roasting(); if (!b || ['rematch', 'home'].includes(b.dataset.do)) return; }
-  if (!b || busy && !['menu', 'close', 'mute', 'sound', 'buzz', 'leave', 'how'].includes(b.dataset.do)) return;
+  if (!b || busy && !['menu', 'close', 'mute', 'sound', 'buzz', 'leave', 'how', 'learned', 'replay'].includes(b.dataset.do)) return;
   if (!OWN.has(b.dataset.do)) sfx.press(); acts[b.dataset.do](b);
 });
 document.addEventListener('input', (e) => { if (e.target.dataset.name) { save.names[+e.target.dataset.name] = e.target.value; store(); } });

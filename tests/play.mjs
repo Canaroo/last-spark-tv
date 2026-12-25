@@ -1,4 +1,4 @@
-// Browser checks in phone-sized Chromium. Parts: motion, night, fit, family, clear, sound, burn, council. `npm test` runs them all side by side;
+// Browser checks in phone-sized Chromium. Parts: motion, night, fit, family, clear, sound, burn, council, tips. `npm test` runs them all side by side;
 // `node tests/play.mjs fit` runs one.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -6,9 +6,10 @@ import { createRequire } from 'node:module';
 import { game } from './game.mjs';
 import { measure } from './listen.mjs';
 import { legible } from './legible.mjs';
+import { IDS } from '../js/tips.js';
 import { serve } from '../tools/serve.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const PARTS = ['motion', 'night', 'fit', 'family', 'clear', 'sound', 'burn', 'council'], part = process.argv[2];
+const PARTS = ['motion', 'night', 'fit', 'family', 'clear', 'sound', 'burn', 'council', 'tips'], part = process.argv[2];
 if (!part) {
   const { spawn } = await import('node:child_process');
   const codes = await Promise.all(PARTS.map((x) => new Promise((r) => spawn(process.execPath, [process.argv[1], x], { stdio: 'inherit' }).on('exit', r))));
@@ -27,9 +28,11 @@ const out = new URL('./out/', import.meta.url).pathname; fs.mkdirSync(out, { rec
 const server = await serve(port), browser = await chromium.launch(part === 'family' ? { args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${blowing()}`] } : {});
 const errors = [];
 const feel = (p) => p.evaluate(async () => (await import('/js/feel.js')).feelState());
-async function open(w, h, extra = {}) {
+async function open(w, h, extra = {}, fresh = false) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, ...extra });
   const p = await ctx.newPage(); p.setDefaultTimeout(8000);
+  // Most parts play as people who've seen the first-time cards already
+  if (!fresh) await p.addInitScript((ids) => { if (!localStorage['last-spark-1']) localStorage['last-spark-1'] = JSON.stringify({ seen: Object.fromEntries(ids.map((i) => [i, true])) }); }, IDS);
   // The full night only needs the order of events, so its timers run 10 times faster.
   if (part === 'night') await p.addInitScript(() => { const st = window.setTimeout; window.setTimeout = (f, ms, ...a) => st(f, ms / 10, ...a); });
   p.on('pageerror', (e) => errors.push(e.message)); p.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -259,7 +262,7 @@ await phase(p, 'invaded'); assert.match(await p.textContent('.poster h2'), /Sam'
 await tap(p, 'take'); assert.match(await p.textContent('.panel h2'), /Sam/); await p.screenshot({ path: `${out}n2-ghostroll.png` }); await tap(p, 'roll');
 await phase(p, 'choose'); assert.equal(await p.locator('[data-do=push]').count(), 0, 'no push on a ghost roll'); // A roll that would bring the ghost back: they can take it instead, and then nobody can reroll it
 { const rescue = { phase: 'choose', turn: 0, dice: ['left', 'left', 'keep'], invader: 1, hauntedBy: null, pushedNow: false, turns: 6, roarAt: 99, fire: 3, sparks: { 0: 4, 1: 0 } };
-  await jump(p, rescue); await p.waitForSelector('[data-do=accept]'); await p.waitForTimeout(200); await p.screenshot({ path: `${out}n4-tempted.png` }); await fits(p, 'tempted'); assert.match(await p.textContent('.hint'), /gives Sam 2 sparks/);
+  await jump(p, rescue); await p.waitForSelector('[data-do=accept]'); await p.waitForTimeout(200); await p.screenshot({ path: `${out}n4-tempted.png` }); await fits(p, 'tempted'); assert.match(await p.textContent('.hint'), /brings Sam back with 2 sparks/);
   await tap(p, 'accept'); await p.waitForSelector('[data-do=send]'); assert.equal(await p.locator('[data-do=push]').count(), 0); await p.click('[data-do=send]'); await p.waitForFunction(() => JSON.parse(localStorage['last-spark-1']).night.phase !== 'choose'); assert.equal((await night(p)).players[1].sparks, 2, 'the ghost is back');
   await jump(p, rescue); await p.waitForSelector('[data-do=haunt]'); await tap(p, 'haunt'); assert.equal((await night(p)).phase, 'invaded'); }
 console.log('ok invasion');
@@ -312,6 +315,8 @@ if (part === 'burn') {
       const g = game(n, 5); if (go === 2) { const [a, b] = g.players.map((_, i) => i).sort((x, y) => g.players[y].score - g.players[x].score); g.players[b].score = g.players[a].score; } await put(p, g); await p.reload(); await tap(p, 'results'); await p.waitForFunction(() => JSON.parse(localStorage['last-spark-1']).night.roasted);
       bad.push(...(await p.evaluate(() => { const r = [], H = innerHeight, box = document.querySelector('.burn').getBoundingClientRect(); for (const e of document.querySelectorAll('.label,.burn .row button,.crowned h2,.crowned .hero')) { const b = e.getBoundingClientRect(); if (b.top < box.top - 4 || b.bottom > H || b.left < 0 || b.right > innerWidth || (!e.matches('.hero') && e.scrollWidth > e.clientWidth + 1)) r.push(`${e.className || e.tagName} "${e.textContent}" ${Math.round(b.top)}-${Math.round(b.bottom)}`); if (e.className === 'label' && b.height > 45) r.push(`wraps: ${e.textContent}`); } return r; })).map((x) => `${w}x${h} ${n}p ${x}`));
       if (go === 1 && [3, 4, 6, 8].includes(n)) await p.screenshot({ path: `${out}burn-${h}-${n}.png` });
+      // The unluckiest draw: everyone gets the longest headline, a two-line caption and a three-figure score
+      if (go === 2) bad.push(...(await p.evaluate(() => { document.querySelectorAll('.roasts li').forEach((li) => { li.querySelector('.label').textContent = 'Encore Nobody Asked For'; li.querySelector('p').textContent = 'The business was being annoying.'; li.querySelector(':scope>b').textContent = '128'; }); const r = [], hit = (a, b) => a.right > b.left; for (const li of document.querySelectorAll('.roasts li')) { const l = li.querySelector('.label').getBoundingClientRect(); if (l.height > 45 || hit(l, li.querySelector(':scope>b').getBoundingClientRect())) r.push('longest headline does not fit'); } for (const b of document.querySelectorAll('.burn .row button')) if (b.getBoundingClientRect().bottom > innerHeight) r.push('buttons off the page'); return [...new Set(r)]; })).map((x) => `${w}x${h} ${n}p ${x}`));
     }
     await p.context().close();
   }
@@ -411,6 +416,33 @@ for (const [w, h, n] of [[360, 640, 8], [412, 839, 8], [320, 568, 3]]) {
   await p.context().close();
 }
 console.log('ok the Council fits');
+}
+
+// 9. A table that has never played: each new thing introduces itself once, and nothing runs on behind the card
+if (part === 'tips') {
+const met = new Set(), card = async (p, id, says) => {
+  await p.waitForSelector('#tip[open]'); const t = await p.textContent('#tip'); assert.match(t, says, id); await p.waitForTimeout(350); await p.screenshot({ path: `${out}t-${id}-${p.viewportSize().width}.png` });
+  const bad = await p.evaluate(() => { const b = document.querySelector('#tip').getBoundingClientRect(), g = document.querySelector('#tip .go').getBoundingClientRect(), names = JSON.parse(localStorage['last-spark-1']).night.players.map((q) => q.name); let h = document.querySelector('#tip h2').textContent; for (const n of names) h = h.replaceAll(n, ''); return [b.top < 0 || g.bottom > innerHeight || document.querySelector('#tip').scrollHeight > document.querySelector('#tip').clientHeight + 1 ? 'does not fit' : '', h.trim().split(/\s+/).filter((w) => /\w/.test(w)).length > 5 ? 'long headline' : '', [...document.querySelectorAll('#tip img')].some((i) => !i.complete || !i.naturalWidth) ? 'missing picture' : ''].filter(Boolean); }); assert.deepEqual(bad, [], id);
+  met.add(id);
+}, learn = async (p) => { await p.click('[data-do=learned]'); await p.waitForFunction(() => !document.querySelector('#tip').open); };
+const quiet = async (p, why) => { await p.waitForTimeout(250); assert.equal(await p.locator('#tip[open]').count(), 0, why); };
+for (const [w, h, n, who] of [[412, 839, 4, ['Maya', 'Sam', 'Jo', 'Al']], [360, 640, 8, Array(8).fill('Christopher')]]) {
+  met.clear(); p = await open(w, h, { deviceScaleFactor: 2, reducedMotion: 'reduce' }, true); await seats(p, n); for (let i = 0; i < n; i++) await p.fill(`#name${i}`, who[i]); await tap(p, 'begin');
+  await card(p, 'start', /last player with a spark wins/); await learn(p); await p.reload(); await tap(p, 'resume'); await quiet(p, 'once is enough'); await tap(p, 'light'); await tap(p, 'take');
+  await card(p, 'roll', /goes to that neighbor/); if (w === 412) { await move(p, 'shake', 700); await move(p, 'still', 500); assert.equal((await night(p)).phase, 'shake', 'no rolling behind the card'); } await learn(p);
+  const base = { turns: 6, roarAt: 99, fire: 4, hauntedBy: null, invader: null, pushedNow: false, turn: 0 };
+  await jump(p, { ...base, phase: 'choose', dice: ['left', 'fire', 'right'] }); await card(p, 'match', /don't have to take this roll/); if (w === 412) { await move(p, 'left', 600); assert.equal((await night(p)).phase, 'choose', 'no tilting behind the card'); } await learn(p); await p.waitForSelector('[data-do=push]');
+  await tap(p, 'push'); await tap(p, 'aim'); await card(p, 'aim', /brings a ghost back/); await learn(p); await p.click('#seat2'); await tap(p, 'hurl');
+  await jump(p, { ...base, phase: 'snuff', out: 1, then: 'pass', sparks: { 1: 0 } }); await tap(p, 'pinch'); await card(p, 'ghost', /ghosts still play/); assert.equal((await night(p)).phase, 'snuff'); await learn(p); await phase(p, 'pass');
+  await jump(p, { ...base, phase: 'invaded', hauntedBy: 1 }); await card(p, 'haunt', /throws .+'s dice again/); await learn(p); await quiet(p, 'once'); await jump(p, { ...base, turn: 0, phase: 'choose', dice: ['left'], pushedNow: true, aims: null }); await tap(p, 'send').catch(() => {}); await card(p, 'back', /lit again/); await learn(p); await phase(p, 'pass'); assert.equal((await night(p)).players[1].sparks, 1);
+  await jump(p, { ...base, phase: 'choose', dice: ['keep', 'keep'], sparks: { 1: 0 } }); await card(p, 'spray', /take back 1 spark/); await learn(p); await p.waitForSelector('[data-do=spray]');
+  await jump(p, { ...base, phase: 'wild', wild: { who: null, what: null, to: null } }); await card(p, 'wild', /three cubes/); await learn(p);
+  await jump(p, { ...base, phase: 'council', wild: null, roaring: true, round: 3, rounds: 3, council: { votes: Array(n).fill(null), fight: false, die: null }, sparks: { 0: 3, 1: 3, 2: 3 } }); await card(p, 'council', /vote in secret/); await p.waitForTimeout(1500); assert.equal(await p.textContent('#clock'), '20', 'the clock waits'); await learn(p); await p.waitForFunction(() => +document.querySelector('#clock').textContent < 20);
+  await jump(p, { phase: 'verdict', council: { votes: Array.from({ length: n }, (_, i) => (i ? 0 : 1)), fight: false, die: null } }); await p.waitForSelector('[data-do=fight]'); await quiet(p, 'that screen explains itself');
+  await jump(p, { ...base, council: null, phase: 'showdown', duel: { who: [0, 1], stake: 1, roll: null }, sparks: Object.fromEntries(Array.from({ length: n }, (_, i) => [i, i < 2 ? 3 : 0])) }); await card(p, 'showdown', /high number takes sparks/); await learn(p); await p.reload(); await tap(p, 'resume'); await quiet(p, 'once');
+  assert.deepEqual([...met].sort(), [...IDS].sort(), 'every card was met'); await tap(p, 'menu'); await p.click('dialog [data-do=how]'); await p.click('[data-do=replay]'); assert.equal(await p.isDisabled('[data-do=replay]'), true); await p.click('dialog [data-do=close]'); await p.reload(); await tap(p, 'resume'); await p.waitForSelector('#tip[open]'); await p.keyboard.press('Escape'); await p.waitForFunction(() => JSON.parse(localStorage['last-spark-1']).seen.showdown); await p.context().close();
+}
+console.log('ok every card shows once, waits, and fits');
 }
 assert.deepEqual(errors, []);
 await browser.close(); server.close();

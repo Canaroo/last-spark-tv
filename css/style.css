@@ -289,3 +289,16 @@ li:nth-child(4n+2) .label{background:#b9d8f0;rotate:.9deg}li:nth-child(4n+3) .la
 .seat:has(>.iou){z-index:4}.iou i{font-style:normal}.now .iou{top:-17px}.crowd .iou{left:auto;right:-3px;top:27px;padding:5px 7px}.crowd .now .iou{top:42px;right:-2px}.crowd .iou i{display:none}.crowd .iou::before{content:'\2212'}
 @media(max-height:680px){#tell{min-height:0}.council{gap:6px}.council .dice{min-height:88px}.clock{font-size:36px}.throw .loose{width:60px;height:60px}}
 #acts [data-do=send]{white-space:nowrap;padding-inline:4px;font-size:18px}
+
+/* First-time cards */
+#tip{text-align:center;width:min(92vw,400px)}#tip>p{margin:8px 0;text-wrap:balance;line-height:1.35}#tip ul{list-style:none;padding:0;margin:10px 0;display:grid;gap:8px;text-align:left}#tip li{display:grid;grid-template-columns:48px 1fr;gap:10px;align-items:center;margin:0}
+#tip li>span{display:grid;place-items:center;height:46px}#tip li p{margin:0;line-height:1.25}#tip li .cube{width:44px;height:44px}#tip li small{display:none}#tip li img{width:auto;height:44px;max-width:46px;object-fit:contain}
+.shown{display:flex;align-items:center;justify-content:center;gap:12px}.shown:empty{display:none}.shown .mask{width:104px;height:104px}.shown>img{height:84px;width:auto}.shown .deed{display:grid;place-items:center;width:58px;height:58px;border-radius:12px;border:3px solid var(--char)}.shown .fire{position:relative;left:auto;top:auto;transform:none;width:104px}.shown .glow{display:none}.shown>b{font:900 30px/1 Londrina,Impact,sans-serif}
+#tip[open]{animation:pop .3s steps(4)}
+@media(max-height:680px){#tip ul{margin:6px 0;gap:4px}#tip>p{margin:5px 0}.shown .mask{width:80px;height:80px}.shown .fire{width:80px}.shown>img{height:64px}}
+/* Six or more: the buttons come before the grudge, so long captions can never push them off the page */
+.many .roasts~.row{order:1}.many .roasts~.grudges{order:2}.many .grudges small{display:none}
+@media(max-width:400px){.roasts .label{font-size:19px;padding-inline:7px;white-space:nowrap}}
+@media(min-width:401px){.roasts .label{white-space:nowrap}body .roasts .label{font-size:22px;padding-inline:9px}}
+@media(max-height:680px){.burn:has(.roasts>:nth-child(5)){gap:4px;padding-top:4px}.burn:has(.roasts>:nth-child(5)) .crowned .champs .hero{width:42px;margin-top:4px}.burn:has(.roasts>:nth-child(5)) .crowned h2{font-size:28px}.burn:has(.roasts>:nth-child(5)) .roasts li{padding-block:1px}}
+@media(max-height:760px){.many .roasts~.grudges{margin-top:7px}}
