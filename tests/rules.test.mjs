@@ -83,7 +83,7 @@ test('whole random nights finish, and sparks are never created or lost', () => {
       else if (s.phase === 'shake') s = R.roll(s, Math.random);
       else if (s.phase === 'snuff') s = R.snuffed(s);
       else if (s.phase === 'showdown') { assert.equal(R.alive(s), 2); s = R.clash(s, Math.random); if (R.barged(s)) { s = R.meddle(s, steps % 2, Math.random); barges++; } s = R.clashed(s); }
-      else if (s.phase === 'wild') { const lit = R.alive(s); s = R.wilded(R.spin(R.spin(s, Math.random), Math.random)); assert.equal(R.alive(s), lit, 'a wild turn never puts anyone out'); wilds++; }
+      else if (s.phase === 'wild') { const lit = R.alive(s); for (let k = 0; k < 3; k++) s = R.spin(s, Math.random); s = R.wilded(s); assert.ok(R.alive(s) >= lit, 'a wild turn never puts anyone out'); wilds++; }
       else if (s.phase === 'roar') s = R.roared(s);
       else if (s.phase === 'invaded') s = R.take(s);
       else if (s.phase === 'choose' && R.invaded(s)) { s = R.invade(s); invasions++; }
@@ -135,23 +135,25 @@ test('the fire roars once, in lap two or so, and then keeps are rare', () => {
   s = R.roared(s); assert.equal(s.phase, 'pass');
   assert.equal(R.settle(R.roll(R.take(s), last(3.5 / 6, 3.5 / 6, 3.5 / 6))).phase, 'pass');
 });
-test('wild turns: what each one does, and to whom', () => {
+test('wild turns: who does what to whom', () => {
   const base = { ...ready(), phase: 'wild', fire: 5, turns: 6 }; [3, 1, 0, 6].forEach((n, i) => { base.players[i].sparks = n; });
-  const after = (what, who) => { const s = R.wilded({ ...base, wild: { what, who } }); assert.equal(sum(s), sum(base)); return [...s.players.map((p) => p.sparks), s.fire]; };
-  assert.deepEqual(after('jackpot', 1), [3, 6, 0, 6, 0]);
-  assert.deepEqual(after('double', 0), [6, 1, 0, 6, 2]);
-  assert.deepEqual(after('double', 3), [3, 1, 0, 11, 0], 'only as much as the fire holds');
-  assert.deepEqual(after('payup', 1), [2, 3, 0, 5, 5]);
-  assert.deepEqual(after('swap', 3), [6, 1, 0, 3, 5]);
-  assert.deepEqual(after('gust', 0), [2, 1, 0, 6, 6]);
-  assert.deepEqual(after('shelter', 0), [3, 1, 0, 5, 6], 'nobody drops below one');
-  assert.deepEqual(R.targets(base, 'gust'), [0, 3]); assert.deepEqual(R.targets(base, 'swap'), [1, 3]);
-  assert.deepEqual(R.targets(base, 'jackpot'), [0, 1, 3], 'ghosts are left out, the player is not');
+  const after = (who, what, to) => { const s = R.wilded({ ...base, wild: { who, what, to } }); assert.equal(sum(s), sum(base)); return [...s.players.map((p) => p.sparks), s.fire]; };
+  assert.deepEqual(after(1, 'steal', 3), [3, 3, 0, 4, 5]);
+  assert.deepEqual(after(3, 'give', 2), [3, 1, 2, 4, 5], 'a gift brings a ghost back');
+  assert.deepEqual(after(0, 'swap', 3), [6, 1, 0, 3, 5]);
+  assert.deepEqual(after(1, 'burn', 0), [1, 1, 0, 6, 7]);
+  assert.deepEqual(after(0, 'split', 3), [4, 1, 0, 5, 5], 'the odd one stays with whoever had more');
+  assert.deepEqual(after(0, 'raid', 1), [5, 3, 0, 6, 1]);
+  assert.deepEqual(R.wildTo(base, 0, 'steal'), [3], 'only from someone who has two to lose and one to keep'); assert.deepEqual(R.wildTo(base, 3, 'burn'), [0]);
+  assert.deepEqual(R.wildTo(base, 0, 'give'), [1, 2, 3], 'never to themselves'); assert.deepEqual(R.wildTo({ ...base, banished: [2] }, 0, 'give'), [1, 3], 'sprayed ghosts stay out');
+  assert.deepEqual(R.wildWhat(base, 1), ['steal', 'swap', 'burn', 'split', 'raid']); assert.ok(!R.wildWhat({ ...base, fire: 3 }, 1).includes('raid')); assert.deepEqual(R.wildWho(base), [0, 1, 3], 'ghosts never go first');
+  let s = { ...base, wild: { who: null, what: null, to: null } }; for (const k of ['who', 'what', 'to']) { s = R.spin(s, () => 0); assert.notEqual(s.wild[k], null); } assert.deepEqual(s.wild, { who: 0, what: 'steal', to: 3 }); assert.throws(() => R.spin(s, Math.random));
 });
-test('wild turns wait for the second lap and a fire worth taking', () => {
-  const s = { ...ready(), phase: 'pass', turns: 6, fire: 3 };
+test('wild turns wait for the second lap, a gap, and something for the cubes to do', () => {
+  const s = { ...ready(), phase: 'pass', turns: 6 };
   assert.equal(R.take(s, () => 0).phase, 'wild'); assert.equal(R.take(s, () => 0.9).phase, 'shake');
-  for (const no of [{ turns: 3 }, { fire: 2 }, { lastWild: 4 }]) assert.equal(R.take({ ...s, ...no }, () => 0).phase, 'shake');
+  for (const no of [{ turns: 3 }, { lastWild: 4 }]) assert.equal(R.take({ ...s, ...no }, () => 0).phase, 'shake');
+  const flat = { ...s, fire: 0, players: s.players.map((p) => ({ ...p, sparks: 1 })) }; assert.equal(R.take(flat, () => 0).phase, 'shake');
 });
 const duo = (a, b, stake = 1) => { const s = { ...ready(), phase: 'showdown', fire: 12 - a - b, duel: { who: [1, 3], stake, roll: null } }; [0, a, 0, b].forEach((n, i) => { s.players[i].sparks = n; }); return s; };
 const nums = (...v) => { let i = 0; return () => (v[i++] - 0.5) / 6; };
@@ -167,7 +169,7 @@ test('two left means a showdown, with rising stakes', () => {
 test('grudges: neighbors, wild turns and ghosts are all remembered, the fire is not blamed', () => {
   let s = R.settle(R.roll(ready(), at('left', 'left', 'fire'))); assert.deepEqual(R.grudges(s), [{ loser: 0, taker: 1, n: 2 }]);
   s = R.settle(R.roll(R.take(R.invade(R.roll(haunted(), last(K, K, F, 0, 0)))), last(F, F, K))); assert.deepEqual(R.grudges(s), [{ loser: 0, taker: 1, n: 2 }], 'the ghost is to blame');
-  const w = R.wilded({ ...ready(), phase: 'wild', fire: 0, wild: { what: 'payup', who: 2 } }); assert.deepEqual(R.grudges(w).map((g) => [g.loser, g.taker, g.n]), [[0, 2, 1], [1, 2, 1], [3, 2, 1]]);
+  const w = R.wilded({ ...ready(), phase: 'wild', wild: { who: 2, what: 'steal', to: 0 } }); assert.deepEqual(R.grudges(w), [{ loser: 0, taker: 2, n: 2 }]);
 });
 test('a ghost can barge into a clash once and re-roll one number', () => {
   const v = (n) => (n - 0.5) / 6;

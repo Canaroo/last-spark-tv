@@ -20,7 +20,9 @@ The numbers are at the top of `js/rules.js`; run `npm run simulate` after changi
   can steal a spark from the fire or spray one ghost, who is then out until the next round: sparks skip over them.
 - **The showdown:** when two are left they roll a die each. The higher takes the stake, which rises every clash. Once a showdown, a ghost may
   barge in and choose whose number is rolled again.
-- **Wild turns** replace the dice: one spin picks one of six events, a second picks who. They never put anyone out.
+- **Wild turns** replace the dice with three cubes to flick, which make a sentence: who, does what, to whom (`js/cube.js`).
+  The result is picked and saved before the cube moves, so the swipe only changes the show. They never put anyone out. The
+  odds depend on the table size (`WILD`), so every size sees about one a round. After 8 seconds a cube spins itself.
 
 ## Anything special is spelled out
 

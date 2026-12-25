@@ -153,11 +153,25 @@ button:active::after{opacity:0}button small{display:block;font-size:16px;font-we
 .swoop{animation:swoop 1.5s steps(14)}
 .nope .phone{animation:rattle .3s steps(1) 2}
 
-/* Wild turns: purple means anything can happen */
-.reel{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.reel>div{padding:7px 2px 5px;border-radius:var(--cut);border:4px solid transparent}.reel i{display:grid;place-items:center;width:62px;height:62px;margin:auto}.reel small{display:block;margin-top:4px;font-size:16px;font-weight:700}
-.reel .on{background:var(--yellow);border-color:var(--ink)}
-.big{display:flex;align-items:center;justify-content:center;gap:16px;text-align:left;min-height:88px}.big i{flex:none;display:grid;place-items:center;width:92px;height:92px;animation:drop .42s cubic-bezier(.3,1.6,.5,1)}.big small{display:none}.big p{font-size:18px;max-width:240px}.big p:empty{display:none}
-.wild #acts{min-height:62px}#acts{display:grid;gap:13px;align-content:start}.board:has(+.wild) .fire{top:44%;width:min(27%,16vh)}
+/* Wild turns: purple means anything can happen. Three cubes to flick, read top to bottom as a sentence. */
+.flick{--c:min(15vh,33vw);flex:1;min-height:0;position:relative;display:flex;flex-direction:column;align-items:center;padding:4px 18px calc(18px + env(safe-area-inset-bottom));touch-action:none}
+.flick>h2{padding:9px 24px 10px;border-radius:var(--cut);background:var(--paper);font-size:clamp(34px,11vw,50px)}.flick>button{width:100%;min-height:52px}
+.trio{flex:1;width:100%;max-width:440px;display:flex;flex-direction:column;justify-content:space-evenly}
+.lot{display:flex;align-items:center;gap:24px;padding-left:20px}.lot p{flex:1;margin:0;padding:8px 14px 10px;border-radius:var(--cut);background:var(--paper);text-align:left}
+.lot b{display:block;font:900 clamp(28px,8.4vw,38px)/1.02 Londrina,Impact,sans-serif;overflow-wrap:anywhere}.lot span{font-size:17px;font-weight:700}.lot p span{display:none}.live p span{display:block}.live.going p span{visibility:hidden}
+.lot.done p{background:var(--yellow)}
+.cube3{position:relative;flex:none;width:var(--c);height:var(--c);perspective:calc(var(--c)*5);will-change:transform}.lot.going{z-index:3}
+.lot:not(.live):not(.done) .cube3{scale:.8}
+.live .cube3::before{content:'';position:absolute;inset:-26%;border-radius:50%;background:radial-gradient(circle,#ffc93c 38%,#ffc93c00 70%);animation:halo 1.1s ease-in-out infinite alternate}
+.live:not(.going) .cube3::after{content:'';position:absolute;z-index:2;left:36%;top:52%;width:34px;height:34px;border-radius:50%;background:#fffaf0;border:4px solid var(--ink);animation:finger 1.5s ease-in-out infinite;pointer-events:none}
+.rest,.turn{position:absolute;inset:0;transform-style:preserve-3d}.rest{transform:rotateX(-15deg) rotateY(-20deg)}
+.side{position:absolute;inset:0;border-radius:9%;overflow:hidden;backface-visibility:hidden;background:#5b2a86}.side>i{position:absolute;inset:0;background:#1d1426;opacity:0}
+.print,.print>span{position:absolute;inset:0;display:grid;place-items:center}
+.deed{background:url(../art/grain.webp) 0 0/190px,#a263dc;background-blend-mode:multiply;color:#fff;box-shadow:inset 0 0 0 4px #ffffff30}.deed svg{width:62%;height:62%;fill:currentColor}.deed.ask{color:var(--yellow)}
+.print .who{background:url(../art/grain.webp) 0 0/190px,var(--w);background-blend-mode:multiply;box-shadow:inset 0 0 0 4px #ffffff55}.print .mask{width:84%;height:84%}.print .face{animation:none}
+@keyframes halo{from{transform:scale(.94);opacity:.75}to{transform:scale(1.06)}}
+@keyframes finger{0%{transform:translate(-70%,30%) scale(1.15);opacity:0}20%{opacity:1}70%{transform:translate(120%,-60%) scale(1);opacity:1}90%,100%{transform:translate(170%,-85%) scale(1.1);opacity:0}}
+#acts{display:grid;gap:13px;align-content:start}
 .seat.chosen{z-index:4}.seat.chosen .mask::before{box-shadow:0 0 0 7px #fff,0 0 0 14px #5b2a86!important}
 
 .haunters button{flex-direction:row;justify-content:center;gap:6px;min-height:58px;background:var(--teal);border-color:var(--teal);color:#fff}.haunters .mask{width:44px;height:44px;flex:none}.haunters em{font-weight:800;white-space:normal;overflow-wrap:anywhere;line-height:1.1}
@@ -204,7 +218,7 @@ dialog::backdrop{background:#141022c8}dialog>button{width:100%;margin-top:10px}d
 dialog ul{padding-left:20px;margin:12px 0}dialog li{margin:8px 0}
 
 /* Short phones */
-@media(max-height:680px){.arena+.panel{min-height:0}.haunters{gap:6px}.haunters:has(:nth-child(3)) .mask{width:32px;height:32px}.haunters em{font-size:16px}.rows{gap:4px}.bet{grid-template-columns:58px repeat(var(--n),minmax(0,1fr));gap:3px}.reel{gap:0 6px}.reel i{width:44px;height:44px}.reel>div{padding:1px 2px;border-width:3px}.reel small{margin-top:0}#acts{gap:8px}.poster .swoop{width:29vh;height:29vh}dialog{padding:8px 10px;font-size:16px}dialog li{margin:3px 0;line-height:1.22}dialog ul{margin:4px 0;padding-left:16px}dialog h2{font-size:32px}.big{min-height:66px}.big i{width:68px;height:68px}.board:not(.crowd) .fire{top:40%;width:19vh}.seat .mask{width:52px;height:52px}.seat.now .mask{width:64px;height:64px}.seat.now{width:116px}.seat.now>b{min-width:54px;height:54px;font-size:40px;top:4px}.phone{height:58px;width:52px}.phone i{height:56px;width:34px}.panel{gap:8px;padding-top:12px;padding-bottom:12px}.panel h2{font-size:31px}
+@media(max-height:680px){.arena+.panel{min-height:0}.haunters{gap:6px}.haunters:has(:nth-child(3)) .mask{width:32px;height:32px}.haunters em{font-size:16px}.rows{gap:4px}.bet{grid-template-columns:58px repeat(var(--n),minmax(0,1fr));gap:3px}#acts{gap:8px}.poster .swoop{width:29vh;height:29vh}dialog{padding:8px 10px;font-size:16px}dialog li{margin:3px 0;line-height:1.22}dialog ul{margin:4px 0;padding-left:16px}dialog h2{font-size:32px}.board:not(.crowd) .fire{top:40%;width:19vh}.seat .mask{width:52px;height:52px}.seat.now .mask{width:64px;height:64px}.seat.now{width:116px}.seat.now>b{min-width:54px;height:54px;font-size:40px;top:4px}.phone{height:58px;width:52px}.phone i{height:56px;width:34px}.panel{gap:8px;padding-top:12px;padding-bottom:12px}.panel h2{font-size:31px}
 .dice{min-height:100px;padding:6px 8px 3px}.die{width:88px}.die i{width:66px;height:66px}.die small{margin-top:0;line-height:1.2}.go{min-height:54px}.row button{font-size:17px;padding:6px 8px}.top{padding-top:6px}}
 
 /* Stop-motion: everything holds a pose, then snaps to the next */

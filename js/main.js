@@ -1,6 +1,7 @@
+import { cube, pose, plan, spinCube, flicker } from './cube.js';
 import * as R from './rules.js';
 import { createMotion } from './motion.js';
-import { ANIMALS, mask, tile, img, bonfire, fireSize, phone, arrow, preload } from './art.js';
+import { ANIMALS, mask, tile, img, bonfire, fireSize, phone, arrow, icon, preload } from './art.js';
 import * as F from './faces.js';
 import { makerHtml, startMaker, closeMaker } from './maker.js';
 import { createBlow, listen } from './blow.js';
@@ -19,6 +20,8 @@ try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { /*
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* private mode */ } };
 setSound(save.sound);
 
+// A wild turn saved by an older version starts over
+if (save.night?.wild && !('to' in save.night.wild)) save.night.wild = { who: null, what: null, to: null };
 let s = save.night;       // the night being played
 if (s?.phase === 'call') s.calls = s.calls.map((c, i) => c ?? i);   // a night saved by an older version
 let atHome = true, busy = false, sent = {}, motionSeen = false, asked = false, askable = false, run = 0;
@@ -41,13 +44,13 @@ const motion = createMotion({
   onCount: countdown,
   // Every real jolt makes the dice jump in the tray
   onJolt: () => { if (!counting) sfx.rattle(); if (!calm) document.querySelectorAll('.die.hid,.fighter .num').forEach((d) => d.animate([{ transform: `translate(${Math.random() * 16 - 8}px,${-8 - Math.random() * 18}px) rotate(${Math.random() * 40 - 20}deg)` }, { transform: 'none' }], { duration: 150, easing: 'ease-out' })); },
-  onShake: () => ({ wild: doSpin, showdown: doClash }[s.phase] || doRoll)(),
+  onShake: () => (s.phase === 'showdown' ? doClash : doRoll)(),
   onTilt: (dir) => tilted(dir),
 });
 addEventListener('devicemotion', (e) => {
   const a = e.accelerationIncludingGravity;
   if (!a || a.x === null) return;
-  if (!motionSeen) { motionSeen = true; if (s && !atHome && (s.phase === 'shake' || (s.phase === 'wild' && s.wild.who === null) || (s.phase === 'showdown' && !s.duel.roll)) && !busy) render(); }
+  if (!motionSeen) { motionSeen = true; if (s && !atHome && (s.phase === 'shake' || (s.phase === 'showdown' && !s.duel.roll)) && !busy) render(); }
   motion.feed(a.x * flip, a.y * flip, a.z * flip, e.timeStamp);
 });
 // Only iPhones hold the sensors back until asked. Others are already sending by the time this runs.
@@ -110,14 +113,16 @@ const hidden = () => `<div class="dice">${`<div class="die hid">${tile('back')}<
 const minutes = (n, r) => Math.max(5, Math.round((n * 5.3 - 7) * 15 * r / 60 / 5) * 5);
 const rounds = () => save.rounds || (save.names.length > 4 ? 3 : 5);
 
-const WILD = {
-  jackpot: ['Jackpot!', 'Someone takes the whole fire.', 'takes the whole fire!'],
-  double: ['Double up', "The fire doubles someone's sparks.", 'doubles up!'],
-  payup: ['Pay up', 'Everyone gives someone a spark.', 'collects from everyone!'],
-  swap: ['Switcheroo', 'You swap sparks with someone.', 'swaps with you!'],
-  gust: ['Big gust', "Half someone's sparks burn.", 'loses half to the fire!'],
-  shelter: ['Umbrella', "One's safe. Everyone else burns one.", 'is safe!'],
-};
+// The wild cubes make a sentence: Maya / steals 2 from / Sam
+const DOES = { steal: 'steals 2 from', give: 'gives 2 to', swap: 'swaps with', burn: 'burns 2 from', split: 'splits with', raid: 'raids the fire with' };
+const LOTS = ['who', 'what', 'to'], ASKS = { who: 'Who?', what: 'Does what?', to: 'To whom?' };
+const words = (k, v) => (k === 'what' ? DOES[v] : name(v));
+const print = (k, v) => (k === 'what' ? `<span class="deed">${icon(v === 'burn' ? 'fire' : v)}</span>` : `<span class="who" style="--w:${F.washOf(s.players[v].face, v)}">${pm(v, mood(s.players[v]))}</span>`);
+const nextLot = () => LOTS.find((k) => s.wild[k] === null);
+function lot(k) {
+  const v = s.wild[k], P = s.players.map((_, i) => i).filter((i) => !R.banished(s, i)), all = k === 'what' ? R.EVENTS : P;
+  return `<div class="lot ${v !== null ? 'done' : k === nextLot() ? 'live' : ''}" id="lot-${k}">${cube(v === null ? `<span class="deed ask">${icon('back')}</span>` : print(k, v), all.map((x) => print(k, x)))}<p><b>${v === null ? ASKS[k] : words(k, v)}</b><span>Flick the cube!</span></p></div>`;
+}
 // Which way the phone travels: from whoever last held it, the short way round the table.
 let holder = null;
 function wayTo(i) {
@@ -143,12 +148,10 @@ const screens = {
     <div class="rows" style="--n:${s.players.length}">${s.players.map((p, w) => `<div class="bet"><b>${esc(p.name)}</b>${s.players.map((q, i) => `<button data-do="call" data-w="${w}" data-i="${i}" aria-pressed="${s.calls[w] === i}" aria-label="${esc(p.name)} picks ${esc(q.name)}">${pm(i)}</button>`).join('')}</div>`).join('')}</div>
     <button class="go" data-do="light">Lock it in</button></div>`;
   },
-  // Two spins: what happens, then who to
+  // Three cubes to flick, then the table shows what they said
   wild() {
-    const { what, who } = s.wild;
-    return `${top()}${board()}<div class="panel wild"><div class="cue" id="cue">${motionSeen && who === null ? phone('shake') : ''}<h2 id="head">${what ? WILD[what][0] : 'Wild turn!'}</h2></div>
-    ${what ? `<div class="big">${tile(what, '')}<p id="does">${WILD[what][1]}</p></div>` : `<div class="reel">${R.EVENTS.map((e) => `<div data-e="${e}">${tile(e, WILD[e][0])}</div>`).join('')}</div>`}
-    <div id="acts">${who === null ? `<button class="go" style="width:100%" data-do="spin">${what ? 'Who is it?' : 'Spin it'}</button>` : ''}</div></div>`;
+    if (!nextLot()) return `${top()}${board()}<div class="panel wild"><h2 id="head">${name(s.wild.who)} ${DOES[s.wild.what]} ${name(s.wild.to)}!</h2></div>`;
+    return `<div class="wash" style="--c:#3b2060"></div>${top()}<div class="flick" id="flick"><h2 id="head">Wild turn!</h2><div class="trio">${LOTS.map(lot).join('')}</div><button data-do="flick">Tap to spin</button></div>`;
   },
   // The final two hold the phone together and shake
   showdown() {
@@ -212,20 +215,20 @@ const screens = {
 let page = 'home', heart, shown, editing = 0, hush = null;
 function render() {
   if (!screens[page]) page = 'home';
-  run++; motion.arm('off'); hush?.(); hush = null; closeMaker(); clearInterval(heart); sent = {}; $('#fly').replaceChildren();
+  run++; motion.arm('off'); hush?.(); hush = null; closeMaker(); clearInterval(heart); clearTimeout(lazy); sent = {}; $('#fly').replaceChildren();
   const view = atHome ? page : s.phase, duel = !atHome && view === 'showdown';
   document.body.classList.toggle('duel', duel); document.body.classList.toggle('roaring', !atHome && !!s.roaring && view !== 'done');
   app.innerHTML = screens[view]();
   // The panel only slides in when the screen really changes.
-  app.classList.toggle('still', view === shown || (view === 'choose' && shown === 'shake') || (view === 'wild' && s.wild.what)); shown = view;
-  if (view === 'shake' || view === 'wild') walkRing();
+  app.classList.toggle('still', view === shown || (view === 'choose' && shown === 'shake')); shown = view;
+  if (view === 'shake' || (view === 'wild' && !nextLot())) walkRing();
   if (view === 'call') seatedTurn = null;
   if (view === 'showdown') {
     if (s.duel.roll) playClash(); else { motion.arm('shake'); if (s.duel.stake === 1) { sfx.wild(); say('Showdown'); } }
   }
   if (view === 'wild') {
-    if (!s.wild.what) { sfx.wild(); burst([innerWidth / 2, innerHeight * 0.6], 16, { up: 260, wide: 200, size: 30, ms: 1400 }); say(`Wild turn, ${s.players[s.turn].name}`); }
-    if (s.wild.who === null) motion.arm('shake'); else playWild();
+    if (!nextLot()) playWild(); else { spinning = 0; document.querySelectorAll('.cube3').forEach((c) => pose(c, [1, 0], 0)); nudge(); }
+    if (s.wild.who === null) { sfx.wild(); burst([innerWidth / 2, innerHeight * 0.4], 16, { up: 260, wide: 200, size: 30, ms: 1400 }); say(`Wild turn, ${s.players[s.turn].name}`); }
   }
   if (view === 'invaded') { sfx.boo(); say(`${s.players[s.hauntedBy].name}'s ghost takes over the roll`); }
   if (view === 'roar') { sfx.roar(); say('The fire roars'); }
@@ -260,39 +263,43 @@ async function doRoll(again) {
   set(again ? R.push(s, rng) : R.roll(s, rng));
 }
 
-// Hops a highlight along `list` (slowing down) and stops on the last one.
-async function hop(list, cls) {
-  const me = run;
-  for (const [k, e] of list.entries()) {
-    list.forEach((x) => x.classList.remove(cls)); e.classList.add(cls); sfx.tick();
-    await wait(70 + 260 * (k / list.length) ** 3); if (me !== run) return false;
-  }
-  return true;
+// ---- wild turns ----
+let spinning = 0, lazy = 0;
+const live = () => $('.lot.live .cube3');
+// Nobody flicks for 8 seconds: it goes by itself, softly
+function nudge() {
+  clearTimeout(lazy); const me = run;
+  lazy = setTimeout(() => { if (me !== run || !live()) return; if (menu.open || document.hidden || finger.held) nudge(); else doFlick([1, -0.3], 0, 0.5); }, 8000);
 }
-const laps = (els, end, n) => Array.from({ length: Math.ceil(n / els.length) * els.length + end + 1 }, (_, k) => els[k % els.length]);
-async function doSpin() {
-  if (busy || s.phase !== 'wild' || s.wild.who !== null) return;
-  motion.arm('off');
-  const next = R.spin(s, rng);
-  if (next.wild.who !== null) { set(next); return; }
-  // Decided and saved first, then shown, so reloading can't change it
-  const me = run, reel = [...document.querySelectorAll('.reel>div')]; s = save.night = next; store(); $('#acts').innerHTML = ''; clearCue();
-  if (!await hop(laps(reel, R.EVENTS.indexOf(s.wild.what), 14), 'on')) return;
-  sfx.keep(); await wait(800); if (me === run) render();
+const finger = flicker({
+  drag(d, far) { const c = live(); if (c && spinning !== run) pose(c, d, Math.min(80, far * 0.5)); },
+  drop() { const c = live(); if (c && spinning !== run) { pose(c, [1, 0], 0); nudge(); } },
+  flick(d, far, speed) { doFlick(d, Math.min(80, far * 0.5), speed); },
+});
+app.addEventListener('pointerdown', (e) => { if (!$('#flick') || e.target.closest('button')) return; wake(); app.setPointerCapture(e.pointerId); finger.down(e.clientX, e.clientY, e.timeStamp); });
+app.addEventListener('pointermove', (e) => finger.move(e.clientX, e.clientY, e.timeStamp));
+app.addEventListener('pointerup', (e) => finger.up(e.clientX, e.clientY, e.timeStamp));
+app.addEventListener('pointercancel', () => finger.cancel());
+async function doFlick(dir, deg, speed) {
+  const me = run, k = s.phase === 'wild' && nextLot(), el = live(); if (!k || !el || spinning === run) return;
+  spinning = run; clearTimeout(lazy);
+  // Decided and saved first, then shown, so neither the swipe nor a reload can change it
+  s = save.night = R.spin(s, rng); store();
+  const box = $(`#lot-${k}`), v = s.wild[k], last = k === 'to', front = print(k, v); box.classList.add('going'); sfx.whoosh(plan(speed).power);
+  if (calm) { el.querySelector('.print').innerHTML = front; await wait(120); } else if (!await spinCube(el, { dir, deg, speed, last, front, clack: sfx.clack })) return;
+  if (me !== run) return;
+  thud(); sfx.keep(); box.className = 'lot done'; $(`#lot-${k} b`).innerHTML = words(k, v); say(k === 'what' ? DOES[v] : s.players[v].name); burst(middle(el), 7, { up: 90, wide: 110, size: 22 });
+  if (last) { sfx.wild(); $('[data-do=flick]').style.visibility = 'hidden'; await wait(1400); if (me === run) render(); return; }
+  spinning = 0; $(`#lot-${nextLot()}`).classList.add('live'); nudge();
 }
 async function playWild() {
-  const me = run, { what, who } = s.wild, able = R.targets(s, what), seats = able.map((i) => $(`#seat${i}`));
-  if (!await hop(able.length > 1 ? laps(seats, able.indexOf(who), 13) : seats, 'chosen')) return;
-  sfx.wild(); await wait(300); if (me !== run) return;
-  const mine = who === s.turn, line = mine ? { jackpot: 'You take the whole fire!', double: 'You double up!', payup: 'You collect from everyone!', gust: 'You lose half to the fire!', shelter: 'You are safe!' }[what] : `${s.players[who].name} ${WILD[what][2]}`;
-  $('#head').textContent = line; say(line); $('#does').textContent = '';
-  await wait(500); if (me !== run) return;
+  const me = run, { who, what, to: whom } = s.wild; for (const i of [who, whom]) $(`#seat${i}`).classList.add('chosen');
+  say($('#head').textContent); await wait(700); if (me !== run) return;
   const moves = R.wildMoves(s), place = (x) => (x === 'fire' ? $('#fire') : $(`#seat${x}`)), count = (x) => (x === 'fire' ? $('#burnt') : $(`#seat${x}>b`)); let k = 0;
   const felt = new Set(), feel = (i, f, at) => { if (i !== 'fire' && !felt.has(i)) { felt.add(i); react(i, f, at); } };
-  const gap = Math.min(110, 900 / moves.reduce((a, m) => a + m[2], 0));
+  const gap = Math.min(140, 900 / moves.reduce((a, m) => a + m[2], 0));
   for (const [from, to, n] of moves) for (let j = 0; j < n; j++) fly(place(from), place(to), k++ * gap, count(from), count(to), () => {
-    if (to === 'fire') { if (j === n - 1) flare(); feel(from, 'sad'); } else { feel(to, 'joy'); feel(from, 'angry', place(to)); }
-    if (what === 'shelter') feel(who, 'joy');
+    if (to === 'fire') { if (j === n - 1) flare(); feel(from, 'sad'); feel(who, 'joy'); } else { feel(to, 'joy'); feel(from, 'angry', place(to)); }
   });
   await wait(700 + k * gap + ACT); if (me === run) set(R.wilded(s));
 }
@@ -581,7 +588,7 @@ const acts = {
   },
   bin(b) { const f = b.dataset.f; if (b.textContent !== 'Really?') { picker(f); return; } F.remove(f); save.faces = F.fill(save.faces, save.names.length); store(); render(); picker(); },
   spray(b) { doSpray(+b.dataset.i); }, mic() { $('#how').textContent = 'Say yes to the microphone'; hear(); }, pinch() { blowOut(); },
-  take() { holder = s.phase === 'invaded' ? s.hauntedBy : s.turn; set(R.take(s, rng)); }, untake() { if (s.phase === 'shake') set(R.untake(s)); }, spin() { doSpin(); }, clash() { doClash(); }, meddle(b) { doMeddle(+b.dataset.i); }, roll() { doRoll(); }, push() { askPush(); }, unpush() { $('#head').textContent = `You lose ${s.dice.filter((d) => d !== 'keep').length}`; options(); }, repush() { doRoll(true); },
+  take() { holder = s.phase === 'invaded' ? s.hauntedBy : s.turn; set(R.take(s, rng)); }, untake() { if (s.phase === 'shake') set(R.untake(s)); }, flick() { doFlick([1, -0.25], 0, 0.9 + Math.random() * 1.3); }, clash() { doClash(); }, meddle(b) { doMeddle(+b.dataset.i); }, roll() { doRoll(); }, push() { askPush(); }, unpush() { $('#head').textContent = `You lose ${s.dice.filter((d) => d !== 'keep').length}`; options(); }, repush() { doRoll(true); },
   keep() { $('#acts').innerHTML = ''; if (R.outcome(s).steal) flySteal(); else { unpreview(); react(s.turn, 'joy'); finishTurn(1500); } }, async send() {
     // One at a time, so everyone gets their moment
     const me = run, o = R.outcome(s); motion.arm('off'); $('#acts').innerHTML = '';
@@ -589,7 +596,7 @@ const acts = {
   },
   next() { set(R.advance(s)); }, opened() { set(R.opened(s)); }, roared() { set(R.roared(s)); },
   how() {
-    menu.innerHTML = `<h2>How to play</h2><ul><li>Roll a die for each spark, up to 3.</li><li><b>Spark:</b> keep it. <b>Arrow:</b> pass it. <b>Flame:</b> burn it.</li><li><b>All sparks:</b> steal one from the fire, or spray a ghost out.</li><li><b>Feeling lucky?</b> Reroll, once a round.</li><li><b>No sparks?</b> You're a ghost. Haunt rolls until a neighbor revives you.</li><li><b>The fire roars</b> about two laps in. Now 3 sides of each die burn, not 1. Sparks go fast and the round wraps up.</li><li><b>Wild turn:</b> spin for a surprise. It can't put you out.</li><li><b>Showdown:</b> the last two roll. High number takes sparks.</li><li>Last one lit scores the fire. A right guess scores 3. The last round counts double.</li></ul><button class="go" data-do="close">Got it</button>`;
+    menu.innerHTML = `<h2>How to play</h2><ul><li>Roll a die for each spark, up to 3.</li><li><b>Spark:</b> keep it. <b>Arrow:</b> pass it. <b>Flame:</b> burn it.</li><li><b>All sparks:</b> steal one from the fire, or spray a ghost out.</li><li><b>Feeling lucky?</b> Reroll, once a round.</li><li><b>No sparks?</b> You're a ghost. Haunt rolls until a neighbor revives you.</li><li><b>The fire roars</b> about two laps in. Now 3 sides of each die burn, not 1. Sparks go fast and the round wraps up.</li><li><b>Wild turn:</b> flick three cubes. Who does what, and to whom? It can't put anyone out.</li><li><b>Showdown:</b> the last two roll. High number takes sparks.</li><li>Last one lit scores the fire. A right guess scores 3. The last round counts double.</li></ul><button class="go" data-do="close">Got it</button>`;
     if (!menu.open) menu.showModal();
   },
   menu() {

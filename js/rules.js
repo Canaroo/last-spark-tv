@@ -5,9 +5,10 @@ export const FACES = ['left', 'fire', 'right', 'keep', 'keep', 'keep'];
 export const ROARING = ['left', 'fire', 'right', 'keep', 'fire', 'fire'];
 // How often a ghost takes over a roll, and the fewest turns between two invasions.
 export const INVADE = 0.4, INVADE_GAP = 3;
-// Wild turns replace the dice: one spin says what happens, a second says to whom. None of them can put anyone out.
-export const WILD = 0.15, WILD_GAP = 4, WILD_FIRE = 3;   // chance a turn, turns between two, sparks the fire must hold
-export const EVENTS = ['jackpot', 'double', 'payup', 'swap', 'gust', 'shelter'];
+// Wild turns replace the dice with three cubes that make a sentence: who, does what, to whom. None can put anyone out.
+// The chance a turn depends on the table size, so every size sees about one a round (see tools/simulate.mjs).
+export const WILD = { 3: 0.5, 4: 0.17, 5: 0.1, 6: 0.07, 7: 0.055, 8: 0.045 }, WILD_GAP = 4;   // and the fewest turns between two
+export const EVENTS = ['steal', 'give', 'swap', 'burn', 'split', 'raid'];
 export const MEDDLE = 0.4;   // how often a ghost barges into a clash, once a showdown at most
 export const START = 3, MAX_DICE = 3, CALL_POINTS = 3, ROUNDS = 5;
 export const MIN_PLAYERS = 3, MAX_PLAYERS = 8;
@@ -52,8 +53,8 @@ export function light(s) { need(s, 'call'); return { ...s, phase: 'pass' }; }
 export function take(s, rng = Math.random) {
   if (s.phase === 'invaded') return { ...s, phase: 'shake' };
   need(s, 'pass');
-  const t = s.turns || 0, ready = s.took !== t && t >= s.players.length && t - (s.lastWild || 0) >= WILD_GAP && s.fire >= WILD_FIRE;
-  return ready && rng() < WILD ? { ...s, phase: 'wild', wild: { what: null, who: null }, lastWild: t } : { ...s, phase: 'shake' };
+  const t = s.turns || 0, ready = s.took !== t && t >= s.players.length && t - (s.lastWild || 0) >= WILD_GAP && wildWho(s).length;
+  return ready && rng() < WILD[s.players.length] ? { ...s, phase: 'wild', wild: { who: null, what: null, to: null }, lastWild: t } : { ...s, phase: 'shake' };
 }
 // Wrong person tapped: back to the hand-over. Taking the phone again can't be used to fish for a wild turn.
 export function untake(s) {
@@ -61,26 +62,31 @@ export function untake(s) {
   return { ...s, phase: 'pass', took: s.turns || 0 };
 }
 const pickOne = (list, rng) => list[Math.floor(rng() * list.length)];
-// Who an event could land on: anyone still lit, the player included, as long as it would do something.
-export const targets = (s, what) => s.players.map((_, i) => i).filter((i) => s.players[i].sparks && wildMoves({ ...s, wild: { what, who: i } }).length);
-export function spin(s, rng) {
-  need(s, 'wild');
-  if (!s.wild.what) return { ...s, wild: { what: pickOne(EVENTS.filter((e) => targets(s, e).length), rng), who: null } };
-  if (s.wild.who !== null) throw new Error('Already spun');
-  return { ...s, wild: { ...s.wild, who: pickOne(targets(s, s.wild.what), rng) } };
-}
-// What the event moves, as [from, to, how many], where a place is a player's number or 'fire'.
-export function wildMoves(s) {
-  const { what, who } = s.wild, P = s.players, others = P.map((_, i) => i).filter((i) => i !== who && P[i].sparks > 1), have = P[who].sparks;
-  const moves = {
-    jackpot: () => [['fire', who, s.fire]],
-    double: () => [['fire', who, Math.min(have, s.fire)]],
-    payup: () => others.map((i) => [i, who, 1]),
-    swap: () => { const d = P[s.turn].sparks - have; return [d > 0 ? [s.turn, who, d] : [who, s.turn, -d]]; },
-    gust: () => [[who, 'fire', Math.floor(have / 2)]],
-    shelter: () => others.map((i) => [i, 'fire', 1]),
+// What `who` doing `what` to `to` moves, as [from, to, how many], where a place is a player's number or 'fire'.
+// Empty when it can't happen as it says on the cube, or would cost someone their last spark.
+export function wildMoves(s, { who, what, to } = s.wild) {
+  const a = s.players[who].sparks, b = s.players[to].sparks, d = a - b, even = (n) => (n ? [d > 0 ? [who, to, n] : [to, who, n]] : []);
+  if (who === to || !a || banished(s, to) || (!b && what !== 'give')) return [];   // a gift can bring a ghost back
+  return {
+    steal: () => (b > 2 ? [[to, who, 2]] : []),
+    give: () => (a > 2 ? [[who, to, 2]] : []),
+    swap: () => even(Math.abs(d)),
+    burn: () => (b > 2 ? [[to, 'fire', 2]] : []),
+    split: () => even(Math.floor(Math.abs(d) / 2)),   // an odd one stays with whoever had more
+    raid: () => (s.fire > 3 ? [['fire', who, 2], ['fire', to, 2]] : []),
   }[what]();
-  return moves.filter((m) => m[2] > 0);
+}
+// What each cube could still land on, given the ones before it.
+export const wildTo = (s, who, what) => s.players.map((_, to) => to).filter((to) => wildMoves(s, { who, what, to }).length);
+export const wildWhat = (s, who) => EVENTS.filter((what) => wildTo(s, who, what).length);
+export const wildWho = (s) => s.players.map((_, i) => i).filter((i) => s.players[i].sparks && wildWhat(s, i).length);
+// Spins the next cube: who, then what, then to whom.
+export function spin(s, rng) {
+  need(s, 'wild'); const { who, what, to } = s.wild;
+  if (who === null) return { ...s, wild: { ...s.wild, who: pickOne(wildWho(s), rng) } };
+  if (what === null) return { ...s, wild: { ...s.wild, what: pickOne(wildWhat(s, who), rng) } };
+  if (to !== null) throw new Error('Already spun');
+  return { ...s, wild: { ...s.wild, to: pickOne(wildTo(s, who, what), rng) } };
 }
 export function wilded(s) {
   need(s, 'wild'); let { grudges } = s; const players = s.players.map((p) => ({ ...p })); let fire = s.fire;

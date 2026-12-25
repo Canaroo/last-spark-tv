@@ -51,7 +51,7 @@ const move = (p, kind, ms) => p.evaluate(([kind, ms]) => new Promise((done) => {
 const seats = async (p, n) => { while (await p.locator('.camp .seat').count() < n) await tap(p, 'add'); while (await p.locator('.camp .seat').count() > n) await tap(p, 'less'); };
 // Buttons and headlines are five words at most, not counting names
 const wordy = (p) => p.evaluate(() => { const names = [...new Set([...document.querySelectorAll('[data-name]')].map((i) => i.value).concat((JSON.parse(localStorage.getItem('last-spark-1'))?.night?.players || []).map((q) => q.name)))].filter(Boolean);
-  return [...document.querySelectorAll('#app button,#app h2')].map((e) => { let t = [...e.childNodes].filter((n) => n.nodeName !== 'SMALL').map((n) => n.textContent).join(' '); for (const n of names) t = t.replaceAll(n, 'Name'); return t.trim(); }).filter((t) => t.split(/\s+/).length > 5); });
+  return [...document.querySelectorAll('#app button,#app h2')].map((e) => { let t = [...e.childNodes].filter((n) => n.nodeName !== 'SMALL').map((n) => n.textContent).join(' '); for (const n of names) t = t.replaceAll(n, ''); return t.trim(); }).filter((t) => t.split(/\s+/).length > 5); });
 const fits = async (p, what) => {
   const bad = await p.evaluate(() => {
     const W = innerWidth, H = innerHeight, r = [];
@@ -118,11 +118,18 @@ assert.equal((await night(p)).phase, 'shake', 'moving the phone across the table
 const long = move(p, 'shake', 11600); await p.waitForSelector('#time', { timeout: 9500 }); await p.waitForTimeout(450); assert.equal(await p.textContent('#time b'), '3'); await p.screenshot({ path: `${out}6i-count.png` });
 await p.waitForFunction(() => document.querySelector('#time b')?.textContent === '1'); assert.equal((await night(p)).phase, 'shake'); await p.waitForFunction(() => JSON.parse(localStorage.getItem('last-spark-1')).night.phase !== 'shake', null, { timeout: 2500 });
 assert.equal(await p.locator('#time').count(), 0); await long;
-// A wild turn by shaking twice
-await jump(p, { phase: 'wild', turn: 0, wild: { what: null, who: null }, fire: 6 }); await move(p, 'still', 200);
-await move(p, 'shake', 700); await move(p, 'still', 900); const what = (await night(p)).wild.what; assert.ok(what);
-await p.waitForSelector('.big'); await p.reload(); await tap(p, 'resume'); assert.equal((await night(p)).wild.what, what, 'reloading keeps what was spun');
-await move(p, 'shake', 700); await move(p, 'still', 900); assert.notEqual((await night(p)).wild.who, null); await phase(p, 'wild', true);
+// A wild turn: three cubes, flicked. Shaking does nothing, a tiny nudge does nothing, a hard swipe spins longer than a soft one
+const swipe = async (dx, dy, ms) => { const b = await p.locator('.live .cube3').boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2, n = Math.max(2, Math.round(ms / 16)); await p.mouse.move(x, y); await p.mouse.down(); for (let k = 1; k <= n; k++) { await p.mouse.move(x + dx * k / n, y + dy * k / n); await p.waitForTimeout(ms / n); } await p.mouse.up(); };
+const landed = async (k) => { const t = Date.now(); await p.waitForSelector(`#lot-${k}.done`, { timeout: 6000 }); return Date.now() - t; };
+await jump(p, { phase: 'wild', turn: 0, wild: { who: null, what: null, to: null }, fire: 6, sparks: { 0: 3, 1: 4, 2: 5, 3: 1 } }); await p.waitForTimeout(500); await p.screenshot({ path: `${out}w1-ready.png` });
+await move(p, 'shake', 700); await move(p, 'still', 700); await swipe(8, 0, 60); assert.equal((await night(p)).wild.who, null, 'only a real flick counts');
+await swipe(60, 0, 700); const who = (await night(p)).wild.who; assert.notEqual(who, null); const soft = await landed('who');
+await p.reload(); await tap(p, 'resume'); await p.waitForSelector('#lot-what.live'); assert.equal((await night(p)).wild.who, who, 'reloading keeps what was spun'); await p.waitForTimeout(400);
+await swipe(190, -120, 45); await p.waitForTimeout(260); await p.screenshot({ path: `${out}w2-spinning.png` }); const hard = await landed('what') + 260; assert.ok(hard > soft, `soft ${soft}, hard ${hard}`); await p.screenshot({ path: `${out}w3-landed.png` });
+await swipe(20, -150, 120); await landed('to'); await p.waitForTimeout(500); await p.screenshot({ path: `${out}w4-sentence.png` });
+await p.waitForSelector('.panel.wild'); await p.waitForTimeout(1500); await p.screenshot({ path: `${out}w5-table.png` }); await phase(p, 'wild', true);
+// Nobody flicks: it goes by itself
+await jump(p, { phase: 'wild', turn: 0, wild: { who: 1, what: 'steal', to: null }, sparks: { 0: 3, 1: 4, 2: 5, 3: 3 } }); await p.waitForTimeout(7000); assert.equal((await night(p)).wild.to, null); await p.waitForFunction(() => JSON.parse(localStorage.getItem('last-spark-1')).night.wild?.to !== null, null, { timeout: 3000 }); await phase(p, 'wild', true);
 // The showdown, shaken: Sam has one spark left and someone wins it, or a tie raises the stakes
 await jump(p, { phase: 'showdown', fire: 5, banished: [2, 3], duel: { who: [0, 1], stake: 1, roll: null }, sparks: { 0: 4, 1: 3, 2: 0, 3: 0 } }); await move(p, 'still', 200); await p.screenshot({ path: `${out}6d-showdown.png` });
 await move(p, 'shake', 700); await move(p, 'still', 700); await p.waitForFunction(() => JSON.parse(localStorage.getItem('last-spark-1')).night.duel.roll); const duel = (await night(p)).duel; assert.equal(duel.roll.length, 2);
@@ -154,7 +161,7 @@ for (;;) {
   else if (st.phase === 'snuff') { await tap(p, 'pinch'); await phase(p, 'snuff', true); }
   else if (st.phase === 'roar') await tap(p, 'roared');
   else if (st.phase === 'final') { await p.screenshot({ path: `${out}7b-final.png` }); assert.equal(st.round, 3); await tap(p, 'opened'); }
-  else if (st.phase === 'wild') { await tap(p, 'spin'); await p.waitForSelector('.big'); await tap(p, 'spin'); await phase(p, 'wild', true); }
+  else if (st.phase === 'wild') { for (const k of ['who', 'what', 'to']) if (st.wild[k] === null) { await p.click('[data-do=flick]'); await p.waitForSelector(`#lot-${k}.done`); } await phase(p, 'wild', true); }
   else if (st.phase === 'showdown') {
     if (!duel) { duel = true; await p.screenshot({ path: `${out}7-duel.png` }); }
     if (!st.duel.roll) { await tap(p, 'clash'); await p.waitForFunction((k) => { const n = JSON.parse(localStorage.getItem('last-spark-1')).night; return n.phase !== 'showdown' || n.duel.roll || n.duel.stake > k; }, st.duel.stake); continue; }
@@ -191,7 +198,7 @@ for (const [w, h] of [[360, 640], [412, 839], [720, 900]]) for (const n of [3, 8
   await tap(p, 'light');
   await fits(p, `pass ${w}x${h} ${n}`); if (n === 8) await p.screenshot({ path: `${out}fit-pass-${w}.png` });
   for (const [what, patch, wait] of [['choose', { phase: 'choose', dice: ['left', 'fire', 'right'], turns: 3, fire: 4 }, '[data-do=send]'], ['spray', { phase: 'choose', dice: ['keep', 'keep', 'keep'], turns: 3, fire: 4, sparks: n === 8 ? { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 } : { 1: 0 } }, '[data-do=spray]'],
-    ['roarshake', { phase: 'shake', roaring: true, round: 3, dice: null, fire: 12 }, '.note'], ['final', { phase: 'final' }, '.times'], ['roar', { phase: 'roar' }, '.six'], ['wild', { phase: 'wild', wild: { what: null, who: null } }, '.reel'], ['wild2', { phase: 'wild', wild: { what: 'shelter', who: null } }, '.big'], ['invaded', { phase: 'invaded', hauntedBy: 1 }, '.swoop'], ['showdown', { phase: 'showdown', duel: { who: [0, 2], stake: 1, roll: null } }, '.arena'], ['barge', { phase: 'showdown', duel: { who: [0, 2], stake: 1, roll: [2, 6], ghost: 1, blame: null } }, '[data-do=meddle]']]) {
+    ['roarshake', { phase: 'shake', roaring: true, round: 3, dice: null, fire: 12 }, '.note'], ['final', { phase: 'final' }, '.times'], ['roar', { phase: 'roar' }, '.six'], ['wild', { phase: 'wild', wild: { who: null, what: null, to: null } }, '.lot.live'], ['wild2', { phase: 'wild', wild: { who: 0, what: 'raid', to: null } }, '#lot-to.live'], ['invaded', { phase: 'invaded', hauntedBy: 1 }, '.swoop'], ['showdown', { phase: 'showdown', duel: { who: [0, 2], stake: 1, roll: null } }, '.arena'], ['barge', { phase: 'showdown', duel: { who: [0, 2], stake: 1, roll: [2, 6], ghost: 1, blame: null } }, '[data-do=meddle]']]) {
     await jump(p, patch); await p.waitForSelector(wait); await fits(p, `${what} ${w}x${h} ${n}`); if (n === 8) await p.screenshot({ path: `${out}fit-${what}-${w}.png` });
   }
   // The tilt guide, with the longest names
@@ -266,7 +273,7 @@ for (const [w, h, n] of [[412, 839, 4], [412, 839, 8], [360, 640, 8]]) {
   await tap(p, 'light'); await look('pass'); await tap(p, 'take'); await look('shake');
   await jump(p, { phase: 'choose', turns: 3, dice: ['left', 'fire', 'right'], fire: 3 }); await p.waitForSelector('[data-do=send]'); await look('choose');
   await jump(p, { roaring: true, phase: 'choose', dice: ['keep', 'keep', 'keep'], sparks: { 2: 0, 3: 0 } }); await p.waitForSelector('[data-do=spray]'); await look('spray');
-  await jump(p, { phase: 'wild', wild: { what: null, who: null } }); await look('wild'); await jump(p, { phase: 'wild', wild: { what: 'double', who: null } }); await look('wild2');
+  await jump(p, { phase: 'wild', wild: { who: null, what: null, to: null } }); await look('wild'); await jump(p, { phase: 'wild', wild: { who: 0, what: 'raid', to: null } }); await look('wild2');
   await jump(p, { phase: 'invaded', hauntedBy: 2 }); await look('invaded'); await jump(p, { phase: 'roar' }); await look('roar'); await jump(p, { phase: 'final', round: 5 }); await look('final'); await jump(p, { phase: 'shake', hauntedBy: null, round: 5, rounds: 5, turns: 20, fire: 9, banished: [2] }); await look('double');
   await jump(p, { phase: 'snuff', then: 'pass', out: 2 }); await look('snuff');
   await jump(p, { phase: 'over', result: { winner: 1, gains: Array.from({ length: n }, (_, i) => ({ fire: i === 1 ? 18 : 0, call: i === 1 ? 6 : 0 })) } }); await look('over');
