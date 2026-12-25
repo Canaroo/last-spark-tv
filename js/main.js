@@ -197,7 +197,7 @@ const screens = {
   shake() {
     const who = name(R.possessed(s) ? s.hauntedBy : s.turn), few = R.diceCount(s) < Math.min(R.MAX_DICE, s.players[s.turn].sparks);
     const owes = R.possessed(s) ? 0 : s.players[s.turn].owes;
-    const note = owes ? `<p class="note hot">You owe ${owes}. Next spark${owes > 1 ? 's burn' : ' burns'}.</p>` : R.possessed(s) ? `<p class="note">Rolling for ${name(s.turn)}</p>` : few ? `<p class="note">${s.turns ? 'Second turn: two dice' : 'First turn: one die'}</p>` : s.roaring ? '<p class="note hot">Roaring: 3 sides burn</p>' : '';
+    const note = owes ? `<p class="note hot">You owe ${owes}. Next spark${owes > 1 ? 's burn' : ' burns'}.</p>` : R.possessed(s) ? `<p class="note">Rolling for ${name(s.turn)}</p>` : few ? `<p class="note">${s.turns ? 'Second turn: two dice' : 'Going first? Risk just one'}</p>` : s.roaring ? '<p class="note hot">Roaring: 3 sides burn</p>' : '';
     return `${top()}${board()}<div class="panel"><div class="cue">${motionSeen ? phone('shake') : ''}<h2>${motionSeen ? 'Shake it.' : `Your roll, ${who}`}</h2></div>${note}${hidden()}<div class="row">${R.possessed(s) ? '' : `<button data-do="untake">Not ${who}?</button>`}<button class="${motionSeen ? '' : 'go'}" data-do="roll">${motionSeen ? 'Tap to roll' : 'Roll'}</button></div></div>`;
   },
   council() {
