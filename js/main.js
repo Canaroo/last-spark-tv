@@ -1,6 +1,6 @@
 import * as R from './rules.js';
 import { createMotion } from './motion.js';
-import { ANIMALS, mask, img, bonfire, fireSize, preload } from './art.js';
+import { ANIMALS, mask, tile, img, bonfire, fireSize, preload } from './art.js';
 import * as F from './faces.js';
 import { makerHtml, startMaker, closeMaker } from './maker.js';
 import { createBlow, listen } from './blow.js';
@@ -56,15 +56,17 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && s 
 
 // ---- pieces ----
 const mood = (p) => (p.sparks === 0 ? 'out' : p.sparks === 1 ? 'worried' : 'happy');
-const spot = (i, turn) => {
-  // The current player sits at the bottom, so their left is the left of the screen.
-  const n = s.players.length, a = ((i - turn + n) % n) / n * Math.PI * 2;
-  return { left: `${50 - 37 * Math.sin(a)}%`, top: `${49 + 34 * Math.cos(a)}%` };
+// Where someone sits, `steps` seats round to the left from the current player at the bottom of the ring.
+// The current player's left is the left of the screen.
+const spot = (steps) => {
+  const n = s.players.length, a = steps / n * Math.PI * 2;
+  return { left: `${50 - 37 * Math.sin(a)}%`, top: `${48 + (n > 5 ? 38 : 34) * Math.cos(a)}%` };
 };
+const seatsRound = (i, turn) => (i - turn + s.players.length) % s.players.length;
 function board() {
-  return `<div class="board"><div class="fire" id="fire">${bonfire(s.fire)}<b><span id="burnt">${s.fire}</span> in the fire</b></div>${s.players.map((p, i) => {
-    const at = spot(i, s.turn);
-    return `<div class="seat ${i === s.turn ? 'now' : ''}" id="seat${i}" style="left:${at.left};top:${at.top}">${pm(i, mood(p), '', true)}<b>${p.sparks}</b>${R.ghosts(s).includes(i) ? `<button class="plain boo" data-do="haunt" data-i="${i}" aria-label="${esc(p.name)}, haunt this roll">Boo!</button>` : ''}<div class="tag"><span>${esc(p.name)}</span></div></div>`;
+  return `<div class="board ${s.players.length > 5 ? 'crowd' : ''}"><div class="fire" id="fire">${bonfire(s.fire)}<b><span id="burnt">${s.fire}</span><span class="words"> in the fire</span></b></div>${s.players.map((p, i) => {
+    const at = spot(seatsRound(i, s.turn));
+    return `<div class="seat ${i === s.turn ? 'now' : ''}" id="seat${i}" style="left:${at.left};top:${at.top}">${pm(i, mood(p), '', true)}<b>${p.sparks}</b>${R.ghosts(s).includes(i) ? `<button class="plain boo" data-do="haunt" data-i="${i}" aria-label="${esc(p.name)}, haunt this roll"><span>Boo!</span></button>` : ''}<div class="tag"><span>${esc(p.name)}</span></div></div>`;
   }).join('')}</div>`;
 }
 // Walk the ring round to the new player in stop-motion steps, so nobody seems to teleport.
@@ -75,20 +77,19 @@ function walkRing() {
   const shift = (s.turn - from + n) % n;
   s.players.forEach((_, i) => {
     const frames = Array.from({ length: 9 }, (_, k) => {
-      const a = (((i - from + n) % n) - shift * k / 8) / n * Math.PI * 2;
-      return { left: `${50 - 37 * Math.sin(a)}%`, top: `${49 + 34 * Math.cos(a)}%`, easing: 'steps(1)' };
+      return { ...spot(seatsRound(i, from) - shift * k / 8), easing: 'steps(1)' };
     });
     $(`#seat${i}`).animate(frames, { duration: 640 });
   });
 }
 const top = () => `<div class="top"><span><b>Round ${s.round} of ${s.rounds}</b>${R.worth(s) === 2 ? ', double points' : ''}</span><button data-do="menu">Menu</button></div>`;
-const label = { keep: () => 'Keep', left: () => `To ${name(R.leftOf(s))}`, right: () => `To ${name(R.rightOf(s))}`, fire: () => 'To the fire' };
+const label = { keep: () => 'Keep', left: () => `To ${name(R.leftOf(s))}`, right: () => `To ${name(R.rightOf(s))}`, fire: () => 'Burns' };
 // In the final two, remind everyone who they called.
 const riding = () => (R.alive(s) !== 2 ? '' : `<p class="hint">${s.players.map((p, i) => {
   const fans = s.calls.map((c, k) => (c === i && k !== i ? name(k) : 0)).filter(Boolean);
   return p.sparks && fans.length ? `${fans.join(', ')} called ${esc(p.name)}.` : '';
 }).filter(Boolean).join(' ')}</p>`);
-const hidden = () => `<div class="dice">${`<div class="die hid">${img('die-back')}<small>&nbsp;</small></div>`.repeat(R.diceCount(s))}</div>`;
+const hidden = () => `<div class="dice">${`<div class="die hid">${tile('back')}</div>`.repeat(R.diceCount(s))}</div>`;
 const minutes = (n, r) => Math.max(5, Math.round((n * 10.4 - 13) * 12 * r / 60 / 5) * 5);
 const rounds = () => save.rounds || (save.names.length > 4 ? 3 : 5);
 
@@ -127,7 +128,7 @@ const screens = {
     return `${top()}${board()}<div class="panel"><h2>${motionSeen ? `Shake it, ${name(s.turn)}!` : `Your roll, ${name(s.turn)}`}</h2>${riding()}${hidden()}<button class="${motionSeen ? '' : 'go'}" data-do="roll">${motionSeen ? 'Tap to roll instead' : 'Roll'}</button></div>`;
   },
   choose() {
-    return `${top()}${board()}<div class="panel"><h2 id="head">Here they come</h2><div class="dice">${s.dice.map(() => `<div class="die hid">${img('die-back')}<small>&nbsp;</small></div>`).join('')}</div><div id="acts" style="min-height:92px"></div></div>`;
+    return `${top()}${board()}<div class="panel"><h2 id="head">Here they come</h2><div class="dice">${s.dice.map(() => `<div class="die hid">${tile('back')}</div>`).join('')}</div><div id="acts" style="min-height:92px"></div></div>`;
   },
   over() {
     const { winner, gains } = s.result, order = s.players.map((_, i) => i).sort((a, b) => s.players[b].score - s.players[a].score);
@@ -169,6 +170,7 @@ function render() {
 // ---- a turn ----
 async function doRoll(again) {
   if (busy) return;
+  unpreview();
   if (!again && s.phase !== 'shake') return;
   busy = true; motion.arm('off');
   document.querySelectorAll('.die.hid').forEach((d) => d.classList.add('shake'));
@@ -187,18 +189,18 @@ async function reveal() {
     if (me !== run) return;
     const f = s.dice[i];
     dice[i].className = 'die pop';
-    dice[i].innerHTML = `${img(`die-${f}`)}<small>${label[f]()}</small>`;
+    dice[i].innerHTML = tile(f, label[f]());
     sfx[f === 'keep' ? 'keep' : f === 'fire' ? 'fire' : 'pass']();
   }
   await wait(350);
   if (me !== run) return;
   const o = R.outcome(s), out = o.left + o.right + o.fire;
-  const head = o.steal ? 'All sparks! Steal one back' : out === 0 ? 'You keep them all' : `${out} ${out === 1 ? 'spark' : 'sparks'} leaving`;
-  $('#head').textContent = head; say(head);
+  const head = o.steal ? 'All sparks! Steal one back' : out === 0 ? 'You keep them all' : `You lose ${out}`;
+  $('#head').textContent = head; say(head); preview(o);
   const spooks = R.ghosts(s);
   if (R.canPush(s) || spooks.length) {
     const n = s.dice.length, can = R.canPush(s);
-    $('#acts').innerHTML = `<div class="row">${can ? '<button class="blue" data-do="push">Push your luck</button>' : ''}<button class="go" data-do="keep" ${spooks.length ? 'disabled' : ''}>${out ? 'Accept' : 'Keep them'}</button></div><p class="hint" style="margin-top:12px">${spooks.length ? 'Ghosts, tap yourself to force a new roll!' : `Push once a round: roll again and live with it.${s.fire ? ` ${n === 1 ? 'Roll a spark' : 'All sparks'} steals one from the fire.` : ''}`}</p>`;
+    $('#acts').innerHTML = `<div class="row">${can ? '<button class="blue" data-do="push">Push your luck</button>' : ''}<button class="go" data-do="keep" ${spooks.length ? 'disabled' : ''}>${out ? 'Accept' : 'Keep them'}</button></div><p class="hint" style="margin-top:12px">${spooks.length ? 'Ghosts, tap yourself for a new roll!' : `Push once a round: roll again.${s.fire ? ` ${n === 1 ? 'A spark' : 'All sparks'} steals 1!` : ''}`}</p>`;
     // Ghosts get two seconds before the roll can be accepted.
     if (spooks.length) { app.classList.add('spooky'); await wait(2000); if (me === run && $('[data-do=keep]')) $('[data-do=keep]').disabled = false; }
   } else sending();
@@ -220,6 +222,12 @@ function bump(el, by) {
   el.textContent = +el.textContent + by; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
   if (el.id === 'burnt') $('.flames').style.setProperty('--k', fireSize(+el.textContent));
 }
+// Shows on the table what this roll will do, before anyone accepts it.
+function preview(o) {
+  const out = o.left + o.right + o.fire, put = (el, n, dir) => { if (n) el.insertAdjacentHTML('beforeend', `<em class="delta ${n > 0 && dir !== 'fire' ? 'up' : 'down'}" data-dir="${dir}">${n > 0 ? '+' : '\u2212'}${Math.abs(n)}</em>`); };
+  put($(`#seat${s.turn}`), o.steal || -out, 'me'); put($(`#seat${R.leftOf(s)}`), o.left, 'left'); put($(`#seat${R.rightOf(s)}`), o.right, 'right'); put($('#fire'), o.steal ? -1 : o.fire, 'fire');
+}
+const unpreview = (q = '') => document.querySelectorAll(`.delta${q}`).forEach((e) => e.remove());
 function fly(from, to, delay, leaves, lands) {
   const me = run; bump(leaves, -1);
   const a = from.getBoundingClientRect(), b = to.getBoundingClientRect(), d = document.createElement('div');
@@ -232,23 +240,23 @@ function fly(from, to, delay, leaves, lands) {
 function launch(dir) {
   const o = R.outcome(s);
   if (s.phase !== 'choose' || !o[dir] || sent[dir]) return;
-  sent[dir] = true;
+  sent[dir] = true; unpreview('[data-dir=me]'); unpreview(`[data-dir=${dir}]`);
   const to = dir === 'fire' ? $('#fire') : $(`#seat${dir === 'left' ? R.leftOf(s) : R.rightOf(s)}`);
   document.querySelectorAll('.die').forEach((d, i) => { if (s.dice[i] === dir) { fly(d, to, i * 130, $(`#seat${s.turn} b`), dir === 'fire' ? $('#burnt') : to.querySelector('b')); d.classList.add('gone'); } });
   sfx[dir === 'fire' ? 'fire' : 'pass']();
   if (['left', 'right', 'fire'].every((k) => !o[k] || sent[k])) { motion.arm('off'); $('#acts').innerHTML = ''; finishTurn(1500); }
 }
 async function finishTurn(ms) { const me = run; await wait(ms); if (me === run) set(R.settle(s)); }
-function flySteal() { sfx.steal(); fly($('#fire'), $(`#seat${s.turn}`), 0, $('#burnt'), $(`#seat${s.turn} b`)); finishTurn(1500); }
+function flySteal() { unpreview(); sfx.steal(); fly($('#fire'), $(`#seat${s.turn}`), 0, $('#burnt'), $(`#seat${s.turn} b`)); finishTurn(1500); }
 
 // ---- ghosts and candles ----
 async function haunting(i) {
   if (busy || !app.classList.contains('spooky') || !R.ghosts(s).includes(i)) return;
   busy = true; app.classList.remove('spooky'); sfx.boo(); $('#head').textContent = `${s.players[i].name} haunts your roll!`;
-  $('#acts').innerHTML = '';
+  $('#acts').innerHTML = ''; unpreview();
   const g = $(`#seat${i} .mask`), a = g.getBoundingClientRect(), b = $('.dice').getBoundingClientRect();
   if (!calm) g.animate([{ transform: 'none' }, { transform: `translate(${b.left + b.width / 2 - a.left - a.width / 2}px,${b.top + b.height / 2 - a.top - a.height / 2}px) scale(2.6) rotate(-8deg)` }], { duration: 700, easing: 'steps(7)', fill: 'forwards' });
-  document.querySelectorAll('.die').forEach((d) => { d.className = 'die hid shake'; d.innerHTML = `${img('die-back')}<small>&nbsp;</small>`; });
+  document.querySelectorAll('.die').forEach((d) => { d.className = 'die hid shake'; d.innerHTML = tile('back'); });
   $('.board').style.zIndex = 3;
   await wait(1000); busy = false;
   if (!atHome) set(R.haunt(s, i, rng));

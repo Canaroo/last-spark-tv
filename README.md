@@ -9,6 +9,15 @@ and to the center. Plain static files: no build step, no dependencies.
 
 Rules are pure functions in `js/rules.js`; shake and tilt detection is in `js/motion.js`.
 Phones only send motion readings over https, so shaking needs the hosted game, not a local address.
+## Two styles, on purpose
+
+- **Sculpted papier-mache** is for what's alive or scenery: masks, candles, ghosts, the fire, the title.
+- **Flat cut paper** is for everything you read or tap: solid colour, crisp edges, never a texture.
+- One meaning per colour: yellow is yours, blue is passed on, red burns, green means go.
+
+`tests/legible.mjs` measures the text on every main screen (part `clear` of `tests/play.mjs`). It fails if
+contrast drops under 4.5:1, the background behind a word is busy, or the letters are under 14px.
+
 ## The papier-mache look
 
 `npm run art` sculpts every picture into `art/` (about a minute; needs

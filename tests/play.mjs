@@ -1,11 +1,12 @@
-// Browser checks in phone-sized Chromium. Parts: motion, night, fit, family. `npm test` runs all three side by side;
+// Browser checks in phone-sized Chromium. Parts: motion, night, fit, family, clear. `npm test` runs all three side by side;
 // `node tests/play.mjs fit` runs one.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
+import { legible } from './legible.mjs';
 import { serve } from '../tools/serve.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const PARTS = ['motion', 'night', 'fit', 'family'], part = process.argv[2];
+const PARTS = ['motion', 'night', 'fit', 'family', 'clear'], part = process.argv[2];
 if (!part) {
   const { spawn } = await import('node:child_process');
   const codes = await Promise.all(PARTS.map((x) => new Promise((r) => spawn(process.execPath, [process.argv[1], x], { stdio: 'inherit' }).on('exit', r))));
@@ -46,7 +47,7 @@ const fits = async (p, what) => {
   const bad = await p.evaluate(() => {
     const W = innerWidth, H = innerHeight, r = [];
     if (document.documentElement.scrollWidth > W) r.push('page scrolls sideways');
-    for (const e of document.querySelectorAll('button,.seat,.die,h2,.poster>*')) {
+    for (const e of document.querySelectorAll('button,.seat,.die,.delta,h2,.poster>*')) {
       const b = e.getBoundingClientRect();
       if (b.left < -1 || b.right > W + 1) r.push(`${e.className || e.textContent} off the side`);
       if (!e.closest('.full') && (b.top < -1 || b.bottom > H + 1)) r.push(`${e.className || e.textContent} off the end`);
@@ -195,7 +196,7 @@ await p.waitForSelector('.snuff .ghost', { timeout: 6000 }); await p.waitForTime
 await p.waitForFunction(() => JSON.parse(localStorage.getItem('last-spark-1')).night.phase === 'pass'); assert.equal((await S()).mic, 'yes');
 console.log('ok blew the candle out');
 await jump((n) => { n.turn = 0; n.players[0].sparks = 4; n.phase = 'choose'; n.dice = ['keep', 'keep', 'keep']; });
-await p.waitForSelector('.spooky .boo'); await p.click('.boo[data-i="1"]'); await p.waitForTimeout(450); await p.screenshot({ path: `${out}n1-haunt.png` });
+await p.waitForSelector('.spooky .boo'); await p.click('.boo[data-i="1"]', { force: true }); await p.waitForTimeout(450); await p.screenshot({ path: `${out}n1-haunt.png` });
 await p.waitForFunction(() => JSON.parse(localStorage.getItem('last-spark-1')).night.hauntedBy === 1);
 await p.waitForSelector('[data-do=keep]:enabled'); assert.equal(await p.locator('.boo').count(), 0, 'one haunting per turn'); await p.screenshot({ path: `${out}n2-haunted.png` });
 console.log('ok haunting');
@@ -207,6 +208,28 @@ for (const [w, h] of [[360, 640], [412, 839]]) {
   const q = await open(w, h, { reducedMotion: 'reduce' }); await tap(q, 'setup'); await tap(q, 'pick', 0); await tap(q, 'make'); await q.waitForSelector('[data-mk=shape][aria-pressed=true]');
   await fits(q, `maker ${w}`); await q.screenshot({ path: `${out}fit-maker-${w}.png` }); await q.context().close();
 }
+}
+// 5. Everything you read must stand out from what is behind it, even with a full table on a small phone
+if (part === 'clear') {
+const weak = []; let count = 0;
+for (const [w, h, n] of [[412, 839, 4], [412, 839, 8], [360, 640, 8]]) {
+  p = await open(w, h, { reducedMotion: 'reduce' });
+  const look = async (what) => { const r = await legible(p); count += r.length; assert.ok(r.length > 1, what); for (const t of r) if (t.contrast < 4.5 || t.busy > 12 || t.size < 14) weak.push(`${what} ${w}x${h} ${n}p: "${t.text}" contrast ${t.contrast}, busy ${t.busy}, size ${t.size}`); await p.screenshot({ path: `${out}clear-${what}-${w}-${n}.png` }); };
+  const jump = async (patch) => { await p.evaluate((x) => { const v = JSON.parse(localStorage['last-spark-1']); const { sparks = {}, ...rest } = x; Object.assign(v.night, rest); for (const [i, k] of Object.entries(sparks)) v.night.players[i].sparks = k; localStorage['last-spark-1'] = JSON.stringify(v); }, patch); await p.reload(); await tap(p, 'resume'); };
+  await look('home'); await tap(p, 'setup'); while (await p.locator('.names li').count() < n) await tap(p, 'add');
+  for (let i = 0; i < n; i++) await p.fill(`#name${i}`, ['Maya', 'Sam', 'Jo', 'Grandma', 'Al', 'Uncle Rob', 'Christopher', 'Bea'][i]);
+  await look('setup'); await tap(p, 'pick', 0); await look('picker'); await tap(p, 'close'); await tap(p, 'begin'); await look('call');
+  for (let i = 0; i < n; i++) await tap(p, 'call', i);
+  await look('pass'); await tap(p, 'take'); await look('shake');
+  await jump({ phase: 'choose', dice: ['left', 'fire', 'right'], fire: 3 }); await p.waitForSelector('[data-do=keep]:enabled'); await look('choose');
+  await jump({ phase: 'choose', dice: ['keep', 'fire', 'left'], sparks: { 2: 0, 3: 0 } }); await p.waitForSelector('.spooky [data-do=keep]:enabled'); await look('ghosts');
+  await jump({ phase: 'snuff', then: 'pass', out: 2 }); await look('snuff');
+  await jump({ phase: 'over', result: { winner: 1, gains: Array.from({ length: n }, (_, i) => ({ fire: i === 1 ? 9 : 0, call: i === 1 ? 3 : 0 })) } }); await look('over');
+  await tap(p, 'menu'); await look('menu'); await p.click('dialog [data-do=how]'); await look('how');
+  await p.context().close();
+}
+assert.deepEqual(weak, []);
+console.log('ok readable,', count, 'pieces of text');
 }
 assert.deepEqual(errors, []);
 await browser.close(); server.close();

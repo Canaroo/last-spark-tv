@@ -60,10 +60,6 @@ def flamey(i, big):
     inn = ['M104 104C108 122 126 128 122 148C120 162 110 168 98 168S78 160 78 146C78 130 98 124 104 104Z', 'M96 102C98 118 124 128 120 148C118 162 110 168 98 168S76 160 78 144C80 128 94 120 96 102Z', 'M108 106C106 124 124 132 120 150C118 162 108 168 98 168S76 158 80 142C84 130 104 124 108 106Z'][i]
     return [L(f'<path d="{outer}"/>', '#d63a1c', 12, 22), L(f'<path d="{mid}"/>', '#f08a1d', 10, 18, cast=3), L(f'<path d="{inn}"/>', '#ffe07a', 9, 14, cast=2.5)]
 STAR = '<path d="M100 14Q112 74 134 66Q126 88 186 100Q126 112 134 134Q112 126 100 186Q88 126 66 134Q74 112 14 100Q74 88 66 66Q88 74 100 14Z"/>'
-ARROW = '<path d="M88 34L22 100L88 166V126H176V74H88Z"/>'
-def die(sym): return [L('<rect x="14" y="14" width="172" height="168" rx="34"/>', '#f4e7c9' if sym else '#2f4f78', 16, 24), *(sym or [L(line('M76 80Q78 54 102 54Q128 56 126 80Q124 98 102 106V118', 15) + el(102, 144, 10, 10), '#f0b429', 8, 9, cast=2)])]
-def small(svg, c, cast=2.5): return L(f'<g transform="translate(26 24) scale(.74)">{svg}</g>', c, 9, 14, cast=cast)
-def slab(c, w=360, h=84): return ([L(f'<rect x="7" y="6" width="{w-18}" height="{h-18}" rx="20"/>', c, 8, 13)], w * 2, h * 2, dict(box=f'0 0 {w} {h}', strip=80, wear=.45, relief=1.2, lump=2.6))
 
 def jobs():
     J = {}
@@ -77,23 +73,14 @@ def jobs():
     J['ghost'] = ([L('<path d="M100 6C154 6 170 52 170 92C184 84 200 92 202 108C194 118 178 122 172 126C172 152 176 176 184 198Q164 204 154 186Q138 212 122 190Q104 214 86 190Q68 212 52 188Q38 206 18 198C26 176 28 152 28 126C22 122 6 118 -2 108C0 92 16 84 30 92C30 52 46 6 100 6Z"/>', '#dfe9ee', 16, 30)], 400, 400, dict(box='-8 -4 216 216', seed=91, strip=72, wear=.5, lump=3))
     for i in range(3):
         J[f'_fire{i}'] = (flamey(i, 1), 400, 400, dict(box='10 0 184 184', seed=60 + i, strip=58, shadow=False, wear=.3))
-        J[f'_wick{i}'] = (flamey(i, 0), 64, 64, dict(box='10 0 184 184', seed=70 + i, strip=16, shadow=False, wear=0, relief=.6, lump=1))
+        J[f'_wick{i}'] = (flamey(i, 0), 160, 160, dict(box='10 0 184 184', seed=70 + i, strip=40, shadow=False, wear=0, relief=.6, lump=1))
     J['logs'] = ([L(line('M44 74L256 34', 34), '#5a3a28', 16, 17), L(line('M44 34L256 74', 34), '#7b4f32', 16, 17, cast=4), L(el(48, 35, 11, 14), '#dcb27c', 2, 8), L(el(48, 35, 5, 7), '#a87446', 1, 4),
         L(el(26, 88, 20, 13) + el(276, 90, 19, 13) + el(150, 94, 26, 13) + el(88, 96, 20, 11) + el(212, 97, 20, 11), '#8d8a86', 13, 14, cast=3)], 300, 116, dict(seed=5, strip=34))
-    J['candle'] = ([L('<path d="M18 30Q32 24 46 30V96H18Z"/>', '#f4e3b8', 9, 13), L('<path d="M18 30Q32 24 46 30V44Q41 58 38 42Q32 40 29 52Q23 60 18 40Z"/>', WHITE, 5, 7, cast=1), L(line('M32 30V20', 3.4), INK, 2, 2, False), L(el(32, 98, 27, 9), '#3d7f86', 7, 8, cast=2)], 64, 112, dict(seed=8, strip=20, wear=.3, relief=.8))
-    J['smoke'] = ([L(line('M34 60C14 46 52 36 32 22C22 12 34 6 42 8', 8), '#b9b4b0', 5, 5)], 64, 64, dict(seed=8, strip=14, wear=0, shadow=False, relief=.6, lump=1))
+    J['candle'] = ([L('<path d="M18 30Q32 24 46 30V96H18Z"/>', '#f4e3b8', 9, 13), L('<path d="M18 30Q32 24 46 30V44Q41 58 38 42Q32 40 29 52Q23 60 18 40Z"/>', WHITE, 5, 7, cast=1), L(line('M32 30V20', 3.4), INK, 2, 2, False), L(el(32, 98, 27, 9), '#3d7f86', 7, 8, cast=2)], 216, 354, dict(box='0 0 72 118', seed=8, strip=60, wear=.3, relief=.8))
+    J['smoke'] = ([L(line('M34 60C14 46 52 36 32 22C22 12 34 6 42 8', 8), '#b9b4b0', 5, 5)], 160, 160, dict(box='0 0 64 64', seed=8, strip=14, wear=0, shadow=False, relief=.6, lump=1))
     J['crown'] = ([L('<path d="M24 104L12 26L58 62L100 10L142 62L188 26L176 104Q100 122 24 104Z"/>', '#eeb02a', 11, 14), L(el(100, 74, 11, 13) + el(56, 84, 8, 9) + el(144, 84, 8, 9), '#c93a22', 7, 9, False, 2)], 200, 124, dict(seed=3, strip=34, wear=.4))
     J['spark'] = ([L(STAR, '#f2ab1e', 14, 18)], 120, 120, dict(box='0 0 200 200', seed=6, strip=24, wear=.35))
-    for n, s in dict(back=None, keep=[small(STAR, '#f2ab1e')], left=[small(ARROW, '#2c7f8c')], right=[small(f'<g transform="matrix(-1 0 0 1 200 0)">{ARROW}</g>', '#7553a0')],
-                     fire=[small(f'<path d="{x}"/>', c) for x, c in zip([l.svg.split('"')[1] for l in flamey(0, 1)], ['#d63a1c', '#f08a1d', '#ffe07a'])]).items():
-        J[f'die-{n}'] = (die(s), 240, 240, dict(box='0 0 200 200', seed=40 + len(n), strip=40, wear=.5))
-    J['btn-red'], J['btn-sand'], J['btn-blue'] = slab('#c93a22'), slab('#dfb873'), slab('#2f4f78')
-    for c, x in (('red', '#c93a22'), ('sand', '#dfb873'), ('blue', '#2f4f78')): J[f'btn-{c}-s'] = slab(x, 150)
-    J['card-s'] = ([L('<rect x="6" y="5" width="106" height="128" rx="14"/>', '#f7edd6', 6, 10)], 240, 280, dict(box='0 0 120 140', strip=70, wear=.4, relief=.9, lump=3, seed=18))
-    J['card'] = ([L('<rect x="7" y="6" width="342" height="342" rx="16"/>', '#f7edd6', 5, 9)], 720, 720, dict(box='0 0 360 360', strip=120, wear=.4, relief=.8, lump=3, seed=12))
-    J['tag'] = ([L('<path d="M6 8L12 5H146L154 9L151 20L155 31L148 37H11L5 31L9 20Z"/>', '#f7edd6', 3, 5)], 328, 92, dict(box='0 0 164 46', strip=50, wear=.3, relief=.6, lump=1.6, seed=13))
     J['paper'] = ([L('<rect width="800" height="800"/>', '#ecd9b0', 0, 1)], 800, 800, dict(strip=110, wear=.6, relief=.7, shadow=False, tile=True, seed=14))
-    J['torn'] = ([L('<path d="M0 60V26L30 20 62 28 98 16 150 25 190 14 236 24 280 18 320 29 372 17 420 26 470 15 520 27 566 19 610 25 660 16 700 26L740 18 770 28 800 20V60Z"/>', '#fbf3df', 3, 7)], 800, 44, dict(strip=50, wear=.1, relief=.6, lump=3, seed=15, shadow=False))
     J.update(scenery()); return J
 
 def scenery():
@@ -106,8 +93,8 @@ def scenery():
     lay = [L('<rect width="500" height="1000"/>', '#23466f', 0, 1), L('<path d="M0 150Q120 110 260 156T500 140V1000H0Z"/>', '#2f6485', 5, 9, cast=5), L('<path d="M0 226Q150 190 300 226T500 212V1000H0Z"/>', '#4a8794', 5, 9, cast=5),
            L(star, '#f3c94f', 4, 5, cast=2), L('<path d="M112 70A44 44 0 1 0 150 128A38 38 0 0 1 112 70Z"/>', '#f5d98a', 11, 14, cast=5), L(cloud(395, 118, 1), '#e6dcc4', 9, 14, cast=6), 
            L('<path d="M0 262Q110 196 230 250T500 222V1000H0Z"/>', '#3d7a62', 8, 16, cast=7), L(far, '#2b5d50', 5, 9, cast=5), L(near, '#1f4a45', 8, 13, cast=7),
-           L('<path d="M0 326Q250 262 500 326V1000H0Z"/>', '#b98146', 9, 18, cast=8), L(el(250, 455, 205, 112), '#c9965a', 5, 20, cast=3)]
-    return {'scene': (lay, 900, 1800, dict(box='0 0 500 1000', seed=30, strip=100, wear=.4, relief=1.3, lump=3, shadow=False, ss=1))}
+           L('<path d="M0 326Q250 262 500 326V1000H0Z"/>', '#6d4a3c', 9, 18, cast=8), L(el(250, 455, 205, 112), '#80594a', 5, 20, cast=3)]
+    return {'scene': (lay, 900, 1800, dict(box='0 0 500 1000', seed=30, strip=120, wear=.12, relief=.75, lump=3, shadow=False, ss=1))}
 
 def title():
     from fontTools.ttLib import TTFont
@@ -122,29 +109,21 @@ def title():
             lay.append(L(f'<g transform="translate({x} {y}) rotate({rot} {g.width*s/2} -110) scale({s} {-s})"><path d="{p.getCommands()}" stroke="#fff" stroke-width="{16/s}"/></g>', cols[i], 20, 26, cast=6)); x += g.width * s; i += 1
     return {'title': (lay, 760, 560, dict(seed=17, strip=56, wear=.6, lump=2.6))}
 
-def seamless(im, o, both):
-    a = np.asarray(im, float)
-    for ax in ((1, 0) if both else (1,)):
-        a = np.moveaxis(a, ax, 0); t = np.linspace(0, 1, o).reshape(-1, 1, 1)
-        b = a[:-o].copy(); b[:o] = a[:o] * t + a[-o:] * (1 - t); a = np.moveaxis(b, 0, ax)
-    return Image.fromarray(a.astype('uint8'), 'RGBA')
-
 def make(job):
     n, (lay, w, h, kw) = job
     im = sculpt(lay, w, h, **kw)
-    if n in ('paper', 'torn'): im = seamless(im, 100, n == 'paper')
-    im.save(f'{OUT}/{n}.webp' if n[0] != '_' else f'{tempfile.gettempdir()}/{n}.png', quality=84, method=6); return n
+    im.save(f'{OUT}/{n}.webp' if n[0] != '_' and n != 'paper' else f'{tempfile.gettempdir()}/{n}.png', quality=84, method=6); return n
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True); J = {**jobs(), **title()}
     if len(sys.argv) > 1: J = {k: v for k, v in J.items() if sys.argv[1] in k}
     if len(sys.argv) < 2 or 'tex' in sys.argv[1]: texture().save(f'{OUT}/tex.webp', quality=92, method=6)
     with Pool(4) as p: print(len(p.map(make, J.items(), chunksize=1)), 'made')
-    for n, s in (('fire', 400), ('wick', 64)):   # three poses side by side
+    for n, s in (('fire', 400), ('wick', 160)):   # three poses side by side
         if f'_{n}0' in J:
             o = Image.new('RGBA', (s * 3, s))
             for i in range(3): o.paste(Image.open(f'{tempfile.gettempdir()}/_{n}{i}.png'), (i * s, 0))
             o.save(f'{OUT}/{n}.webp', quality=86, method=6)
     if len(sys.argv) < 2:
-        bg = Image.open(f'{OUT}/paper.webp').convert('RGB').resize((512, 512)); f = Image.open(f'{OUT}/fire.webp').crop((0, 0, 400, 400)).resize((330, 330), Image.LANCZOS)
+        bg = Image.open(f'{tempfile.gettempdir()}/paper.png').convert('RGB').resize((512, 512)); f = Image.open(f'{OUT}/fire.webp').crop((0, 0, 400, 400)).resize((330, 330), Image.LANCZOS)
         ic = Image.fromarray((np.asarray(bg, float) * rgb('#3f6ea0')).astype('uint8')); ic.paste(f, (91, 84), f); os.makedirs(f'{ROOT}/icons', exist_ok=True)
         for n in (512, 192): ic.resize((n, n), Image.LANCZOS).save(f'{ROOT}/icons/icon-{n}.png')
