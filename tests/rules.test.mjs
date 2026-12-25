@@ -6,7 +6,7 @@ const at = (...faces) => { const v = { left: 0, fire: 1, right: 2, keep: 3 }; le
 const ready = (n = 4, pick = 0) => {
   let s = R.newNight(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].slice(0, n));
   for (let i = 0; i < n; i++) s = R.call(s, i, pick);
-  return R.take(s);
+  return { ...R.take(R.light(s)), turns: 2, roarAt: 99 };   // past the warm-up rolls, before the fire roars
 };
 const sum = (s) => s.fire + s.players.reduce((a, p) => a + p.sparks, 0);
 
@@ -35,9 +35,12 @@ test('push replaces the roll, works once a round, and steals on all keeps', () =
   assert.throws(() => R.push(p, Math.random));
   p = R.settle(p);
   assert.equal(p.players[0].sparks, 4); assert.equal(p.fire, 1);
-  const again = R.roll({ ...p, turn: 0, phase: 'shake' }, at('keep', 'keep', 'keep'));
+  p.players[0].sparks = 2;
+  const again = R.roll({ ...p, turn: 0, phase: 'shake' }, at('keep', 'keep'));
   assert.equal(R.canPush(again), false);
-  assert.equal(R.outcome(again).steal, 0, 'no steal without a push');
+  assert.equal(R.outcome(again).steal, 0, 'two keeps steal nothing without a push');
+  p.players[0].sparks = 3;
+  assert.equal(R.outcome(R.roll({ ...p, turn: 0, phase: 'shake' }, at('keep', 'keep', 'keep'))).steal, 1, 'three keeps always do');
 });
 test('no steal from an empty fire', () => {
   const p = R.push(R.roll(ready(), at('fire', 'fire', 'fire')), at('keep', 'keep', 'keep'));
@@ -54,16 +57,21 @@ test('last one with sparks scores the fire, correct calls score 3, final round d
   }
 });
 test('whole random nights finish, and sparks are never created or lost', () => {
+  let invasions = 0, sprays = 0, wilds = 0;
   for (let k = 0; k < 600; k++) {
     const n = 3 + (k % 6);
     let s = R.newNight(Array(n).fill('x')), steps = 0;
     while (s.phase !== 'done') {
       assert.ok(++steps < 20000);
-      if (s.phase === 'call') s = R.call(s, s.calls.indexOf(null), Math.floor(Math.random() * n));
+      if (s.phase === 'call') s = R.light(R.call(s, steps % n, Math.floor(Math.random() * n)));
       else if (s.phase === 'pass') s = R.take(s);
       else if (s.phase === 'shake') s = R.roll(s, Math.random);
       else if (s.phase === 'snuff') s = R.snuffed(s);
-      else if (s.phase === 'choose' && R.ghosts(s).length && Math.random() < 0.3) s = R.haunt(s, R.ghosts(s)[0], Math.random);
+      else if (s.phase === 'wild') { const lit = R.alive(s); s = R.wilded(R.spin(R.spin(s, Math.random), Math.random)); assert.equal(R.alive(s), lit, 'a wild turn never puts anyone out'); wilds++; }
+      else if (s.phase === 'roar') s = R.roared(s);
+      else if (s.phase === 'invaded') s = R.take(s);
+      else if (s.phase === 'choose' && R.invaded(s)) { s = R.invade(s); invasions++; }
+      else if (s.phase === 'choose' && R.canSpray(s) && Math.random() < 0.5) { s = R.spray(s, R.ghosts(s)[0]); sprays++; }
       else if (s.phase === 'choose') s = R.canPush(s) && Math.random() < 0.3 ? R.push(s, Math.random) : R.settle(s);
       else s = R.advance(s);
       assert.equal(sum(s), n * 3);
@@ -71,22 +79,61 @@ test('whole random nights finish, and sparks are never created or lost', () => {
     }
     assert.ok(R.champions(s).length >= 1);
   }
+  assert.ok(invasions && sprays && wilds);
 });
-test('a ghost forces one reroll a round, one haunting per turn', () => {
-  let s = ready(); s.players[1].sparks = 0; s.players[2].sparks = 0;
-  assert.deepEqual(R.ghosts(s), [], 'only once the dice are showing');
-  s = R.roll(s, at('keep', 'keep', 'keep'));
-  assert.deepEqual(R.ghosts(s), [1, 2]);
-  assert.throws(() => R.haunt(s, 3, Math.random), 'the living cannot haunt');
-  s = R.haunt(s, 1, at('fire', 'keep', 'keep'));
-  assert.deepEqual(s.dice, ['fire', 'keep', 'keep']); assert.deepEqual(R.ghosts(s), []);
-  assert.equal(R.canPush(s), true, 'you can still push after a haunting');
-  s = R.settle(s); assert.equal(s.turn, 3);
-  s = R.roll(R.take(s), at('keep', 'keep', 'keep')); assert.deepEqual(R.ghosts(s), [2]);
+const last = (...v) => { let i = 0; return () => v[i++]; };   // plain numbers for the ghost's chance
+const K = 3.5 / 6, F = 1.5 / 6;
+const haunted = () => { const s = ready(); s.players[1].sparks = 0; s.players[2].sparks = 0; s.fire = 6; return s; };
+test('a ghost can take over a roll, and what they roll is final', () => {
+  let s = R.roll(haunted(), last(K, K, F, 0.1, 0.9));
+  assert.equal(R.invaded(s), true); assert.equal(s.invader, 2); assert.equal(R.canPush(s), false);
+  s = R.invade(s); assert.equal(s.phase, 'invaded'); assert.equal(s.players[2].haunts, 1);
+  s = R.roll(R.take(s), last(F, F, K));
+  assert.equal(R.possessed(s), true); assert.equal(R.canPush(s), false); assert.equal(R.invaded(s), false);
+  s = R.settle(s); assert.equal(s.players[0].sparks, 1); assert.equal(s.hauntedBy, null); assert.equal(s.turn, 3);
+  // Not again straight away
+  assert.equal(R.invaded(R.roll(R.take(s), last(K, K, F, 0, 0))), false);
 });
-test('a haunting cancels a steal', () => {
-  const s = ready(); s.fire = 3; s.players[1].sparks = 0;
-  const p = R.push(R.roll(s, Math.random), at('keep', 'keep', 'keep'));
-  assert.equal(R.outcome(p).steal, 1);
-  assert.equal(R.outcome(R.haunt(p, 1, at('keep', 'keep', 'keep'))).steal, 0);
+test('no invasion without ghosts or luck, and a ghost never steals', () => {
+  assert.equal(R.invaded(R.roll(ready(), last(K, K, F, 0, 0))), false);
+  assert.equal(R.invaded(R.roll(haunted(), last(K, K, F, 0.9))), false);
+  const s = R.roll(R.take(R.invade(R.roll(haunted(), last(K, K, F, 0, 0)))), last(K, K, K));
+  assert.equal(R.outcome(s).steal, 0); assert.equal(R.canSpray(s), false);
+});
+test('three keeps scare ghosts off, and the spray banishes the one you pick for the round', () => {
+  let s = R.roll(haunted(), last(K, K, K, 0, 0));
+  assert.equal(R.invaded(s), false); assert.equal(R.canSpray(s), true); assert.equal(R.outcome(s).steal, 1);
+  assert.throws(() => R.spray(s, 3), 'the living cannot be sprayed');
+  s = R.spray(s, 1); assert.equal(R.outcome(s).steal, 0, 'spraying costs the spark'); assert.equal(R.canSpray(s), false);
+  s = R.settle(s); assert.equal(s.players[0].sparks, 3); assert.deepEqual(R.ghosts(s), [2], 'the other ghost is still about');
+  assert.equal(R.roll({ ...R.take(s), turns: 9 }, last(K, K, F, 0, 0)).invader, 2);
+  assert.throws(() => R.spray(R.roll(ready(), last(K, K, K)), 1), 'nobody to spray');
+});
+test('the opening rolls are one die, then two', () => {
+  const s = ready(); assert.deepEqual([0, 1, 2, 9].map((turns) => R.diceCount({ ...s, turns })), [1, 2, 3, 3]);
+});
+test('the fire roars once, in lap two or so, and then keeps are rare', () => {
+  for (const [x, at] of [[0, 6], [0.99, 9]]) assert.equal(R.newNight(['a', 'b', 'c', 'd'], 3, () => x).roarAt, at);
+  let s = R.settle(R.roll({ ...ready(), turns: 5, roarAt: 6 }, at('keep', 'keep', 'fire')));
+  assert.equal(s.phase, 'roar'); assert.equal(s.roaring, true); assert.equal(R.faces(s).filter((f) => f === 'fire').length, 3);
+  s = R.roared(s); assert.equal(s.phase, 'pass');
+  assert.equal(R.settle(R.roll(R.take(s), last(3.5 / 6, 3.5 / 6, 3.5 / 6))).phase, 'pass');
+});
+test('wild turns: what each one does, and to whom', () => {
+  const base = { ...ready(), phase: 'wild', fire: 5, turns: 6 }; [3, 1, 0, 6].forEach((n, i) => { base.players[i].sparks = n; });
+  const after = (what, who) => { const s = R.wilded({ ...base, wild: { what, who } }); assert.equal(sum(s), sum(base)); return [...s.players.map((p) => p.sparks), s.fire]; };
+  assert.deepEqual(after('jackpot', 1), [3, 6, 0, 6, 0]);
+  assert.deepEqual(after('double', 0), [6, 1, 0, 6, 2]);
+  assert.deepEqual(after('double', 3), [3, 1, 0, 11, 0], 'only as much as the fire holds');
+  assert.deepEqual(after('payup', 1), [2, 3, 0, 5, 5]);
+  assert.deepEqual(after('swap', 3), [6, 1, 0, 3, 5]);
+  assert.deepEqual(after('gust', 0), [2, 1, 0, 6, 6]);
+  assert.deepEqual(after('shelter', 0), [3, 1, 0, 5, 6], 'nobody drops below one');
+  assert.deepEqual(R.targets(base, 'gust'), [0, 3]); assert.deepEqual(R.targets(base, 'swap'), [1, 3]);
+  assert.deepEqual(R.targets(base, 'jackpot'), [0, 1, 3], 'ghosts are left out, the player is not');
+});
+test('wild turns wait for the second lap and a fire worth taking', () => {
+  const s = { ...ready(), phase: 'pass', turns: 6, fire: 3 };
+  assert.equal(R.take(s, () => 0).phase, 'wild'); assert.equal(R.take(s, () => 0.9).phase, 'shake');
+  for (const no of [{ turns: 3 }, { fire: 2 }, { lastWild: 4 }]) assert.equal(R.take({ ...s, ...no }, () => 0).phase, 'shake');
 });

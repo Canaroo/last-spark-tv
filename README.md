@@ -9,6 +9,16 @@ and to the center. Plain static files: no build step, no dependencies.
 
 Rules are pure functions in `js/rules.js`; shake and tilt detection is in `js/motion.js`.
 Phones only send motion readings over https, so shaking needs the hosted game, not a local address.
+## What keeps rounds short and lively
+
+The numbers are at the top of `js/rules.js`; run `npm run simulate` after changing any of them.
+
+- **The fire roars** at a random turn around lap two, and half of every die burns. The first two turns roll one die,
+  then two. Together these keep every seat's chances about equal.
+- **Invasions:** a ghost may take over a roll after everyone has seen it. Three keeps scare ghosts off, and the player
+  can spray one ghost away for the round or steal a spark from the fire.
+- **Wild turns** replace the dice: one spin picks one of six events, a second picks who. They never put anyone out.
+
 ## Two styles, on purpose
 
 - **Sculpted papier-mache** is for what's alive or scenery: masks, candles, ghosts, the fire, the title.
