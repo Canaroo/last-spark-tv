@@ -318,3 +318,22 @@ li:nth-child(4n+2) .label{background:#b9d8f0;rotate:.9deg}li:nth-child(4n+3) .la
 .heist .seat:not(.now):not(.acting) .mask{opacity:.45}.loot{z-index:9;filter:drop-shadow(0 0 14px #ffb52e)}
 .delta.loud{font-size:28px!important;min-width:54px!important;z-index:4}.die.bow i{animation:bow .55s steps(7)}@keyframes bow{25%{transform:scale(1.12,.85)}55%{transform:translateY(-26%) rotate(9deg) scale(1.08)}80%{transform:scale(1.1,.9)}}
 .heist .seat.now .delta.loud{right:auto;left:-6px;top:-34px}.heist .fire .delta.loud{white-space:nowrap}.heist~.panel .hint{font-size:21px}
+/* A wild turn, spelled out: both sides, their numbers, before and after */
+.heist.two .seat.chosen .mask{opacity:1!important}.deal{display:flex;align-items:center;justify-content:center;gap:10px;padding:10px 8px 8px;border-radius:20px 23px 19px 22px;background:#e2c497;border:5px solid var(--card)}
+.pal{flex:1;min-width:0;display:grid;justify-items:center;gap:3px}.pal .mask,.pal .deed{width:min(15vw,62px);height:min(15vw,62px)}.pal .deed{display:grid;place-items:center;border-radius:var(--cut);background:var(--red);color:#fff}.pal .deed svg{width:70%;height:70%;fill:currentColor}
+.pal b{display:flex;align-items:center;justify-content:center;gap:4px;min-width:54px;padding:1px 9px;border-radius:var(--wob);background:var(--yellow);border:3px solid var(--char);font:900 34px/1.15 Grandstander,sans-serif;white-space:nowrap}.pal b s{font-size:21px;font-weight:700;text-decoration-thickness:3px}.pal b i{font:700 20px/1 sans-serif}.pal.done b{background:#fff}
+.pal small{max-width:100%;font-size:17px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.way{flex:none;font:700 30px/1 sans-serif;margin-bottom:22px}.wild .hint{font-size:20px;line-height:1.25;min-height:50px;text-wrap:balance}
+.pile{position:absolute;left:0;top:0;width:64px;height:64px;display:grid;place-items:center;border-radius:32px;background:var(--yellow);border:3px solid var(--char);font:900 38px/1 Grandstander,sans-serif;box-shadow:0 0 0 5px #fff,0 10px 12px #0006;z-index:9}
+/* The Council's reveal */
+.gather h2{font-size:clamp(38px,12vw,60px);color:#fff}.gather p{color:#fff;text-wrap:balance}.pit{position:relative;width:min(72vw,40vh);aspect-ratio:1}.pit .fire{position:absolute;left:50%;top:50%;width:62%;transform:translate(-50%,-50%)}
+.folded{position:absolute;left:calc(50% - 21px);top:calc(50% - 15px);width:42px;height:30px;background:linear-gradient(90deg,#fffaf0 49%,#cdbfa6 50%,#f3e9d6 52%);border:2px solid var(--char);border-radius:4px 7px 4px 6px;transform:rotate(var(--a)) translateY(calc(min(72vw,40vh)*-.46)) rotate(8deg);animation:tossin .7s steps(8) var(--t) backwards}
+@keyframes tossin{0%{transform:rotate(var(--a)) translateY(-90vh) rotate(260deg)}}
+.pulse{font-size:26px;min-height:76px;animation:pulse 1.3s ease-in-out infinite}@keyframes pulse{0%,100%{scale:1;box-shadow:0 6px 0 var(--card),0 0 0 0 #ffd45acc}50%{scale:1.05;box-shadow:0 6px 0 var(--card),0 0 0 14px #ffd45a55,0 0 44px 12px #ffd45a88}}
+.reading .slip{min-width:170px;min-height:92px;font-size:38px}.reading .slip .mask{width:72px;height:72px}.reading .slip .q{font-size:52px;color:#7d5730}.reading .hint{font-size:19px}
+@media(max-height:680px){.deal{padding:6px 6px 4px;border-width:4px}.pal .mask,.pal .deed{width:44px;height:44px}.pal b{font-size:27px}.wild .hint{font-size:17px;min-height:42px}.panel.wild{gap:7px;padding-top:8px;padding-bottom:10px}.reading .slip{min-height:72px;font-size:30px}.reading .slip .mask{width:52px;height:52px}.pulse{min-height:62px}}
+/* A mask lunging at its neighbour may lean past the edge, but the page must not scroll after it */
+html,body,#app{overflow-x:clip}
+.wash.hush{--c:#2c1c46}
+@media(max-height:680px){.pit{width:32vh}.folded{transform:rotate(var(--a)) translateY(-14.5vh) rotate(8deg)}.gather p{font-size:19px}.gather h2{font-size:36px}}
+.wild #tell,.reading #tell{display:block}.deal .way{font-size:44px;font-weight:900;-webkit-text-stroke:1.5px var(--ink)}@media(max-height:680px){.deal{gap:4px}.deal .way{font-size:32px}}
+.crowd .seat.chosen .mask::before{box-shadow:0 0 0 3px #fff,0 0 0 7px #5b2a86!important}.crowd .seat:not(.now)>b:not(.gone){font-size:31px}.crowd.two .seat:not(.chosen){z-index:5}

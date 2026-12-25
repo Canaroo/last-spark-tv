@@ -138,10 +138,25 @@ const minutes = (n, r) => Math.max(5, Math.round((n * 5.3 - 7) * 15 * r / 60 / 5
 const rounds = () => save.rounds || (save.names.length > 4 ? 3 : 5);
 
 // The wild cubes make a sentence: Maya / steals 2 from / Sam
-const DOES = { steal: 'steals 2 from', give: 'gives 2 to', swap: 'swaps with', burn: 'burns 2 from', split: 'splits with', raid: 'raids the fire with' };
+const DOES = { steal: 'steals 2 from', give: 'gives 2 to', swap: 'swaps all sparks with', burn: 'burns 2 from', split: 'evens up with', raid: 'raids the fire with' };
 const LOTS = ['who', 'what', 'to'], ASKS = { who: 'Who?', what: 'Does what?', to: 'To whom?' };
 const words = (k, v) => (k === 'what' ? DOES[v] : name(v));
 const print = (k, v) => (k === 'what' ? `<span class="deed">${icon(v === 'burn' ? 'fire' : v)}</span>` : `<span class="who" style="--w:${F.washOf(s.players[v].face, v)}">${pm(v, mood(s.players[v]))}</span>`);
+// Both sides of a wild turn with their numbers, and what is about to happen in plain words
+function deal() {
+  const { who, what, to } = s.wild, side = (i) => `<div class="pal" id="side-${i}">${pm(i, mood(s.players[i]))}<b>${s.players[i].sparks}</b><small>${name(i)}</small></div>`, fire = `<div class="pal" id="side-fire"><span class="deed">${icon('fire')}</span><b>${s.fire}</b><small>Fire</small></div>`, way = (d) => `<i class="way">${d}</i>`;
+  return `<div class="deal">${what === 'raid' ? side(who) + way('\u2190') + fire + way('\u2192') + side(to) : what === 'burn' ? side(to) + way('\u2192') + fire : side(who) + way({ steal: '\u2190', give: '\u2192', swap: '\u21C4', split: '=' }[what]) + side(to)}</div>`;
+}
+const sparks = (n) => `${n} spark${n === 1 ? '' : 's'}`;
+function dealt() {
+  const { who, what, to } = s.wild, a = name(who), b = name(to), x = s.players[who].sparks, y = s.players[to].sparks, low = Math.floor((x + y) / 2);
+  return {
+    steal: `${a} takes 2 sparks from ${b}.`, give: `${a} hands 2 sparks to ${b}.`, burn: `${b} loses 2 sparks to the fire.`,
+    swap: `${a}'s ${x} for ${b}'s ${y}. They trade everything!`,
+    split: `They have ${x + y} between them. ${(x + y) % 2 ? `One gets ${low + 1}, the other ${low}.` : `Now it's ${low} each.`}`,
+    raid: `They grab <b>2 sparks each</b>. The rest stays for the winner.`,
+  }[what];
+}
 const nextLot = () => LOTS.find((k) => s.wild[k] === null);
 function lot(k) {
   const v = s.wild[k], P = s.players.map((_, i) => i).filter((i) => !R.banished(s, i)), all = k === 'what' ? R.EVENTS : P;
@@ -169,7 +184,7 @@ const screens = {
   },
   // Three cubes to flick, then the table shows what they said
   wild() {
-    if (!nextLot()) return `${top()}${board()}<div class="panel wild"><h2 id="head">${name(s.wild.who)} ${DOES[s.wild.what]} ${name(s.wild.to)}!</h2></div>`;
+    if (!nextLot()) return `${top()}${board()}<div class="panel wild"><h2 id="head">${name(s.wild.who)} ${DOES[s.wild.what]} ${name(s.wild.to)}!</h2>${deal()}<p class="hint" id="tell">${dealt()}</p></div>`;
     return `<div class="wash" style="--c:#3b2060"></div>${top()}<div class="flick" id="flick"><h2 id="head">Wild turn!</h2><div class="trio">${LOTS.map(lot).join('')}</div><button data-do="flick">Tap to spin</button></div>`;
   },
   // The final two take turns with the 20-sided die
@@ -217,8 +232,11 @@ const screens = {
     if (sealed !== v) return `<div class="wash night"></div>${top()}<div class="poster pass"><div class="sheet"><p>Pass to</p><h2>${n}</h2><p>Vote in secret</p></div>${handed(v, pm(v, mood(s.players[v]), 'arrive', true))}<button class="go" data-do="unseal">I'm ${n}</button></div>`;
     return `${top()}${board(v)}<div class="panel council"><div class="asks"><h2 id="head">Who burns, ${n}?</h2><div class="clock small" id="clock" aria-hidden="true">${C.BALLOT}</div></div><div class="dice"><div class="slip throw" id="slip"><span>?</span></div></div><p class="hint" id="tell">Flick your slip at a mask.</p><div id="acts"><button class="go" data-do="hurl" disabled>Pick a mask</button></div></div>`;
   },
+  // The last voter puts the phone down, and nothing is read until somebody presses the button
   slips() {
-    return `${top()}${board()}<div class="panel council"><h2 id="head">The fire reads your slips</h2><div class="dice"><div class="slip" id="slip" style="visibility:hidden"></div></div><p class="hint" id="tell">Who voted for whom? The fire never tells.</p></div>`;
+    const n = s.council.votes.length;
+    if (!s.council.ready) return `<div class="wash hush"></div>${top()}<div class="poster gather"><h2>Phone down, ${name(s.turn)}!</h2><div class="pit"><div class="fire">${bonfire(12)}</div>${s.council.votes.map((_, i) => `<i class="folded" style="--a:${(360 * i / n).toFixed(0)}deg;--t:${(i * 0.13).toFixed(2)}s"></i>`).join('')}</div><p>All ${n} votes are in. Put the phone in the middle of the table, and everyone lean in.</p><button class="go pulse" data-do="read">Reveal the votes</button></div>`;
+    return `${top()}${board()}<div class="panel council reading"><h2 id="head">Silence, please...</h2><div class="dice"><div class="slip" id="slip" style="visibility:hidden"></div></div><p class="hint" id="tell">Who voted for whom? The fire never tells.</p></div>`;
   },
   verdict() {
     const { who } = C.tally(s), n = name(who), have = s.players[who].sparks, short = C.LOSE - (have - 1);
@@ -254,7 +272,7 @@ function render() {
   if (!screens[page]) page = 'home';
   run++; motion.arm('off'); hush?.(); hush = null; closeMaker(); clearInterval(heart); clearInterval(ticking); hurl = null; debt = s ? s.players.map((p) => p.owes || 0) : []; clearTimeout(lazy); sent = {}; $('#fly').replaceChildren();
   const view = atHome ? page : s.phase, duel = !atHome && view === 'showdown';
-  document.body.classList.toggle('duel', duel); document.body.classList.toggle('roaring', !atHome && !!s.roaring && view !== 'done');
+  document.body.classList.toggle('duel', duel || (view === 'slips' && !atHome && !!s.council.ready)); document.body.classList.toggle('roaring', !atHome && !!s.roaring && view !== 'done');
   app.innerHTML = screens[view](); tend();
   // The panel only slides in when the screen really changes.
   app.classList.toggle('still', view === shown || (view === 'choose' && shown === 'shake')); shown = view;
@@ -278,7 +296,7 @@ function render() {
   if (view !== 'ballot') sealed = -1;
   if (view === 'council') { say('The Council. Argue, then vote in secret'); sfx.wild(); tick(C.ARGUE, () => set(C.argued(s))); teach('council', { fight: s.players.length > 3 }); }
   if (view === 'ballot') { if (sealed === C.voter(s)) openBallot(); else { sfx.slide(); say(`Pass the phone to ${s.players[C.voter(s)].name}`); } }
-  if (view === 'slips') readSlips();
+  if (view === 'slips') { if (s.council.ready) readSlips(); else { holder = null; say($('.gather').textContent); drums(); } }
   if (view === 'verdict') { if (s.council.die) playDare(); else if (s.council.fight) motion.arm('shake'); else { sfx.breath(); say($('#head').textContent); } }
   if (view === 'snuff' && save.mic === 'yes') hear();
   if (view === 'maker') startMaker({ onSave: wear, rustle: sfx.slap });
@@ -402,19 +420,32 @@ function openBallot() {
   throwing(C.targets(s, v), { word: 'Burn them', blank: () => 'Flick your slip at a mask.', tell: (i) => `${name(i)} has ${s.players[i].sparks}. Sure?`, done: cast });
   tick(C.BALLOT, () => { if (hurl?.on != null) hurlIt(); else cast(-1); });
 }
+// A slow heartbeat while the table settles
+async function drums() { const me = run; for (let k = 0; k < 12; k++) { if (!paused()) sfx.heart(); if (!await pause(k < 3 ? 1500 : 2600, me)) return; } }
 async function readSlips() {
-  const me = run, list = C.slips(s), { who, all } = C.tally(s), got = s.players.map(() => 0), box = $('#slip'); say('The votes are in'); await wait(1300);
+  const me = run, list = C.slips(s), { who, all } = C.tally(s), got = s.players.map(() => 0), box = $('#slip'), n = who === null ? '' : s.players[who].name, slow = list.length > 5 ? 0.8 : 1;
+  const land = (html) => { box.style.visibility = ''; box.innerHTML = html; box.classList.remove('land'); void box.offsetWidth; box.classList.add('land'); };
+  sfx.roar(); say('Silence, please'); if (!await pause(2200, me)) return;
+  // Each slip lands folded, waits a moment, then opens. The last one takes its time.
   for (const [k, i] of list.entries()) {
-    if (me !== run) return; const end = k === list.length - 1; if (end) { sfx.heart(); await wait(900); if (me !== run) return; }
-    box.style.visibility = ''; box.innerHTML = i < 0 ? '<span>Blank</span>' : `${pm(i, mood(s.players[i]))}<span>${name(i)}</span>`; box.classList.remove('land'); void box.offsetWidth; box.classList.add('land'); sfx.stamp(); say(i < 0 ? 'Blank' : s.players[i].name);
+    const end = k === list.length - 1; $('#head').textContent = end ? 'The last slip...' : `Slip ${k + 1} of ${list.length}`;
+    land('<span class="q">?</span>'); sfx.slide(); if (!await pause(end ? 700 : 750 * slow, me)) return;
+    if (end) for (let j = 0; j < 2; j++) { sfx.heart(); if (!await pause(950, me)) return; }
+    land(i < 0 ? '<span>Blank!</span>' : `${pm(i, mood(s.players[i]))}<span>${name(i)}</span>`); sfx.stamp(); say(i < 0 ? 'Blank' : s.players[i].name);
     if (i >= 0) { got[i]++; const seat = $(`#seat${i}`); seat.querySelector('.votes')?.remove(); seat.insertAdjacentHTML('beforeend', `<em class="votes">${got[i]}</em>`); }
-    await wait(end ? 1100 : Math.max(650, 1000 - 50 * list.length));
+    if (!await pause(end ? 1500 : 1250 * slow, me)) return;
   }
-  if (me !== run) return; const n = who === null ? '' : s.players[who].name;
+  $('#head').textContent = 'The fire has decided...'; $('#tell').textContent = ''; box.style.visibility = 'hidden'; sfx.breath(); if (!await pause(1700, me)) return;
   $('#head').textContent = who === null ? (list.every((i) => i < 0) ? 'Nobody voted? Cowards.' : 'A tie! Nobody burns.') : all ? `Everyone picked ${n}!` : `${n} feeds the fire!`; say($('#head').textContent);
-  $('#tell').textContent = who === null ? 'The fire shrugs.' : all ? 'Now they get a say.' : 'The fire never tells who voted.';
-  if (who === null) sfx.pfft(); else if (!all) { const k = burnThem(); react(who, 'angry'); await wait(k * 150); } else { sfx.boo(); react(who, 'sad'); }
-  await wait(700 + ACT); if (me === run) set(C.opened(s));
+  if (who !== null) { land(`${pm(who, all ? 'sad' : 'worried')}<span>${got[who]} vote${got[who] === 1 ? '' : 's'}</span>`); $(`#seat${who}`).classList.add('chosen'); }
+  if (who === null) { $('#tell').textContent = 'The fire shrugs.'; sfx.pfft(); }
+  else if (all) { $('#tell').textContent = 'Now they get a say.'; sfx.boo(); react(who, 'sad'); }
+  else {
+    const [[, cost]] = C.costs(s), had = s.players[who].sparks; $('#tell').innerHTML = `${name(who)} burns <b>${sparks(cost)}</b>.`; if (!await pause(1500, me)) return;
+    for (let j = 0; j < cost; j++) { fly($(`#seat${who}`), $('#fire'), 0, $(`#seat${who}>b`), $('#burnt'), () => flare(Math.min(3, j + 2)), { size: 76, ms: 800 }); if (!await pause(1000, me)) return; }
+    react(who, 'angry'); $('#tell').innerHTML = `${name(who)} had ${had}. Now <b>${had - cost}</b>. The fire never tells who voted.`;
+  }
+  if (await pause(3000, me)) set(C.opened(s));
 }
 // Sends everything this step costs into the fire
 function burnThem() { let k = 0, hits = 0; for (const [i, n] of C.costs(s)) for (let j = 0; j < n; j++) fly($(`#seat${i}`), $('#fire'), k++ * 150, $(`#seat${i}>b`), $('#burnt'), () => flare(Math.min(3, ++hits))); return k; }
@@ -458,16 +489,39 @@ async function doFlick(dir, deg, speed) {
   if (last) { $('[data-do=flick]').style.visibility = 'hidden'; await wait(1400); if (me === run) render(); return; }
   spinning = 0; $(`#lot-${nextLot()}`).classList.add('live'); nudge();
 }
+// One thing at a time: read what's coming, watch it happen spark by spark, then see where everyone ended up.
+// Like the heist, these beats keep their length when motion is turned down.
+const pause = async (ms, me) => { await new Promise((r) => setTimeout(r, ms)); return me === run; };
 async function playWild() {
-  const me = run, { who, what, to: whom } = s.wild; for (const i of [who, whom]) $(`#seat${i}`).classList.add('chosen');
-  say($('#head').textContent); await wait(700); if (me !== run) return;
-  const moves = R.wildMoves(s), place = (x) => (x === 'fire' ? $('#fire') : $(`#seat${x}`)), count = (x) => (x === 'fire' ? $('#burnt') : $(`#seat${x}>b`)); let k = 0;
-  const felt = new Set(), feel = (i, f, at) => { if (i !== 'fire' && !felt.has(i)) { felt.add(i); react(i, f, at); } };
-  const gap = Math.min(140, 900 / moves.reduce((a, m) => a + m[2], 0));
-  for (const [from, to, n] of moves) for (let j = 0; j < n; j++) fly(place(from), place(to), k++ * gap, count(from), count(to), () => {
-    if (to === 'fire') { if (j === n - 1) flare(n); feel(from, 'sad'); feel(who, 'joy'); } else { feel(to, 'joy'); feel(from, 'angry', place(to)); }
-  });
-  await wait(700 + k * gap + ACT + (debt.some(Boolean) ? 900 : 0)); if (me === run) set(R.wilded(s));
+  const me = run, { who, what, to: whom } = s.wild, after = R.wilded(s), two = [who, whom], tell = (t) => { $('#tell').innerHTML = t; say($('#tell').textContent); };
+  for (const i of two) $(`#seat${i}`).classList.add('chosen');
+  $('.board').classList.add('heist', 'two'); say(`${$('#head').textContent} ${$('#tell').textContent}`); if (!await pause(2800, me)) return;
+  const moves = R.wildMoves(s), place = (x) => (x === 'fire' ? $('#fire') : $(`#seat${x}`)), count = (x) => (x === 'fire' ? $('#burnt') : $(`#seat${x}>b`)), has = (x) => (x === 'fire' ? s.fire : s.players[x].sparks), ends = (x) => (x === 'fire' ? after.fire : after.players[x].sparks);
+  const show = (x, n) => { const e = $(`#side-${x}>b`); if (!e) return; e.textContent = n; e.classList.remove('bump'); void e.offsetWidth; e.classList.add('bump'); }, now = {}; for (const x of [who, whom, 'fire']) now[x] = has(x);
+  if (what === 'swap') {
+    // Both piles change places whole, so it can't be mistaken for a steal
+    const cross = (x, y) => two.map((i, k) => { const from = middle(x(i)), to = middle(x(two[1 - k])), e = document.createElement('b'); e.className = 'pile'; e.textContent = has(i); $('#fly').append(e); const w = 32, bow = 34, dx = to[0] - from[0], dy = to[1] - from[1], len = Math.hypot(dx, dy) || 1;
+      return e.animate(calm ? [{ transform: `translate(${to[0] - w}px,${to[1] - w}px)` }, { transform: `translate(${to[0] - w}px,${to[1] - w}px)` }] : Array.from({ length: 13 }, (_, j) => { const t = j / 12, up = Math.sin(t * Math.PI); return { transform: `translate(${from[0] + dx * t - dy / len * bow * up - w}px,${from[1] + dy * t + dx / len * bow * up - w}px) scale(${1 + 0.45 * up})` }; }), { duration: 1900, easing: 'ease-in-out', fill: 'both' }).finished.catch(() => {}).then(() => e.remove()); });
+    for (const i of two) { show(i, '?'); $(`#seat${i}>b`).textContent = '?'; }
+    sfx.whoosh(0.6); await Promise.all(cross((i) => $(`#side-${i}>b`))); if (me !== run) return;
+    thud('drop'); two.forEach((i, k) => { const n = has(two[1 - k]); $(`#seat${i}>b`).textContent = n; bump($(`#seat${i}>b`), 0); show(i, n); });
+    // Whoever gained but owes the fire pays it out of the new pile
+    const up = has(who) < has(whom) ? who : whom, owed = Math.min(debt[up], Math.abs(has(who) - has(whom)));
+    for (let j = 0; j < owed; j++) { if (!await pause(500, me)) return; debt[up]--; if (!debt[up]) $(`#seat${up} .iou`)?.remove(); fly(place(up), $('#fire'), 0, count(up), $('#burnt'), () => flare()); }
+    if (owed && !await pause(700, me)) return;
+  } else {
+    if (what === 'raid') { flare(3); if (!await pause(900, me)) return; }
+    const order = []; for (let j = 0; j < Math.max(...moves.map((x) => x[2])); j++) for (const [from, to, n] of moves) if (j < n) order.push([from, to]);
+    const gap = Math.max(420, Math.min(900, 5200 / order.length));
+    for (const [from, to] of order) { now[from]--; show(from, now[from]); fly(place(from), place(to), 0, count(from), count(to), () => { if (to === 'fire') flare(); show(to, ++now[to]); }, { size: 76, ms: 800 }); if (!await pause(gap, me)) return; }
+    if (!await pause(700 + (two.some((i) => s.players[i].owes) ? 900 : 0), me)) return;
+  }
+  // Before and after, side by side
+  for (const x of [who, whom, 'fire']) { const e = $(`#side-${x}>b`); if (e && has(x) !== ends(x)) { e.innerHTML = `<s>${has(x)}</s><i>\u2192</i>${ends(x)}`; e.closest('.pal').classList.add('done'); } }
+  for (const i of two) { const d = ends(i) - has(i); if (d > 0) react(i, 'joy'); else if (d < 0) react(i, what === 'burn' ? 'sad' : 'angry', what === 'burn' ? null : $(`#seat${two.find((k) => k !== i)}`)); }
+  const paid = two.filter((i) => s.players[i].owes > after.players[i].owes), left = after.fire;
+  tell(paid.length ? `${name(paid[0])} owed the fire, so some of it burned.` : { raid: left ? `2 each! The other <b>${left}</b> stay${left === 1 ? 's' : ''} in the fire for the round's winner.` : '2 each! The fire is empty now.', swap: `All swapped! ${name(who)} has ${ends(who)}, ${name(whom)} has ${ends(whom)}.`, split: `Evened up: ${ends(who)} and ${ends(whom)}.`, steal: `${name(who)} is 2 richer. Sorry, ${name(whom)}.`, give: `${name(whom)} is 2 richer. How generous.`, burn: `The fire is 2 bigger. Lucky winner.` }[what]);
+  if (await pause(3600, me)) set(after);
 }
 
 // ---- the showdown ----
@@ -648,7 +702,7 @@ function react(i, feeling, at) {
     const way = at && middle(at)[0] < here[0] ? -1 : 1;
     m.animate(POSES[feeling].map(([x, y, r, w, h]) => ({ transform: `translate(${x * way}%,${y}%) rotate(${r * way}deg) scale(${w},${h})`, easing: 'steps(2)' })), { duration: ACT });
     // Swell (gx and gy undo how scaling moves the seat's own centring), nudged inwards so nobody leaves the table or the screen
-    const r = seat.getBoundingClientRect(), b = $('.board,.duelling').getBoundingClientRect(), big = s.phase === 'showdown' ? 1 : (i === s.turn ? 1.32 : 1.7) - (s.players.length > 5 ? 0.12 : 0), gx = r.width * (big - 1) / 2, gy = r.height * (big - 1) / 2;
+    const r = seat.getBoundingClientRect(), b = $('.board,.duelling').getBoundingClientRect(), big = s.phase === 'showdown' ? 1 : s.phase === 'wild' ? 1.2 : (i === s.turn ? 1.32 : 1.7) - (s.players.length > 5 ? 0.12 : 0), gx = r.width * (big - 1) / 2, gy = r.height * (big - 1) / 2;
     const nudge = (lo, hi) => Math.max(0, lo) - Math.max(0, hi), dx = nudge(b.left + 6 - r.left + gx, r.right + gx - b.right + 6), dy = nudge(b.top - r.top + gy + 20, r.bottom + gy - b.bottom);
     const on = { scale: big, translate: `${dx + gx}px ${dy + gy}px` }, off = { scale: 1, translate: '0px 0px' };
     seat.animate([{ ...off }, { ...on, offset: 0.12 }, { ...on, offset: 0.86 }, { ...off }].map((k) => ({ ...k, easing: 'steps(3)' })), { duration: ACT });
@@ -684,12 +738,12 @@ function land(to, lands, then) {
   debt[i]--; const slip = to.querySelector('.iou'); if (slip) { if (debt[i]) slip.innerHTML = `<i>Owes </i>${debt[i]}`; else slip.remove(); }
   if ($('#fire')) fly(to, $('#fire'), 150, lands, $('#burnt'), () => { flare(); react(i, 'sad'); }); else { bump(lands, -1); sfx.fwoosh(); burst(middle(to), 6); }
 }
-function fly(from, to, delay, leaves, lands, then) {
+function fly(from, to, delay, leaves, lands, then, { size = 54, ms = 550 } = {}) {
   const me = run; bump(leaves, -1); if (to.id !== 'fire') sfx.flick(middle(to)[0] < middle(from)[0] ? 'left' : 'right', 0.9, delay / 1000);
-  const a = from.getBoundingClientRect(), b = to.getBoundingClientRect(), el = sparkAt('', 54, 'token');
+  const a = from.getBoundingClientRect(), b = to.getBoundingClientRect(), el = sparkAt('', size, 'token'), half = size / 2;
   // Thrown in an arc, so the whole table sees who it's going to
-  const c = (r) => [r.left + r.width / 2 - 27, r.top + r.height / 2 - 27], [x0, y0] = c(a), [x1, y1] = c(b), up = 50 + Math.hypot(x1 - x0, y1 - y0) * 0.22, N = 10;
-  const an = el.animate(Array.from({ length: N + 1 }, (_, k) => { const t = k / N; return { transform: `translate(${x0 + (x1 - x0) * t}px,${y0 + (y1 - y0) * t - up * 4 * t * (1 - t)}px) rotate(${300 * t}deg) scale(${1 + Math.sin(t * Math.PI) * 0.35 - t * 0.3})` }; }), { duration: calm ? 150 : 550, delay, easing: 'cubic-bezier(.3,0,.6,1)', fill: 'both' });
+  const c = (r) => [r.left + r.width / 2 - half, r.top + r.height / 2 - half], [x0, y0] = c(a), [x1, y1] = c(b), up = 50 + Math.hypot(x1 - x0, y1 - y0) * 0.22, N = 10;
+  const an = el.animate(Array.from({ length: N + 1 }, (_, k) => { const t = k / N; return { transform: `translate(${x0 + (x1 - x0) * t}px,${y0 + (y1 - y0) * t - up * 4 * t * (1 - t)}px) rotate(${300 * t}deg) scale(${1 + Math.sin(t * Math.PI) * 0.35 - t * 0.3})` }; }), { duration: calm ? 150 : ms, delay, easing: 'cubic-bezier(.3,0,.6,1)', fill: 'both' });
   an.onfinish = () => {
     el.remove(); if (me === run) land(to, lands, then);
   };
@@ -837,7 +891,7 @@ const acts = {
     const me = run, o = R.outcome(s); motion.arm('off'); $('#acts').innerHTML = '';
     for (const d of WAYS) if (o[d] && !sent[d]) { launch(d); await wait(1300); if (me !== run) return; }
   },
-  next() { set(R.advance(s)); }, opened() { set(R.opened(s)); }, roared() { set(C.summon(R.roared(s))); }, argued() { set(C.argued(s)); }, unseal() { holder = sealed = C.voter(s); render(); }, hurl() { hurlIt(); },
+  next() { set(R.advance(s)); }, opened() { set(R.opened(s)); }, roared() { set(C.summon(R.roared(s))); }, argued() { set(C.argued(s)); }, read() { set({ ...s, council: { ...s.council, ready: true } }); }, unseal() { holder = sealed = C.voter(s); render(); }, hurl() { hurlIt(); },
   aim() { if (R.canAim(s)) startAim(); }, unaim() { if (!s.aims) render(); }, settle() { const { who } = C.tally(s); holder = who; $('.row').remove(); const me = run, k = burnThem(); react(who, 'sad'); $('#head').textContent = 'Very noble.'; wait(700 + k * 150 + ACT).then(() => { if (me === run) set(C.pay(s)); }); },
   fight() { holder = C.tally(s).who; set(C.fight(s)); }, dare() { doDare(); },
   how() {

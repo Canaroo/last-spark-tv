@@ -21,6 +21,9 @@ The numbers are at the top of `js/rules.js`; run `npm run simulate` after changi
   one die, then two. Together these keep every seat's chances about equal.
 - **Invasions:** a ghost may take over a roll after everyone has seen it. All keeps scares ghosts off, and the player
   can steal a spark from the fire or spray one ghost, who is then out until the next round: sparks skip over them.
+- **Wild turns** say what will happen, show it slowly spark by spark (a swap sends both whole piles across), then show before and after
+  (`playWild`). A raid gives 2 sparks each and the rest stays for the winner.
+- **The Council's votes** wait until the last voter has put the phone down and someone presses "Reveal the votes" (`readSlips`).
 - **Robbing the fire** plays out one beat at a time (`heist` in `js/main.js`): the dice bow, the fire puffs up, a spark pops out,
   it swoops to the player, and only then does their number go up. About 8 seconds, on purpose.
 - **The showdown:** when two are left, one 20-sided die (`js/d20.js`) settles it, flicked like the wild cubes. Whoever has

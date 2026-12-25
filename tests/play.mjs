@@ -1,4 +1,4 @@
-// Browser checks in phone-sized Chromium. Parts: motion, night, fit, family, clear, sound, burn, council, tips, duel, heist. `npm test` runs them all side by side;
+// Browser checks in phone-sized Chromium. Parts: motion, night, fit, family, clear, sound, burn, council, tips, duel, heist, wild. `npm test` runs them all side by side;
 // `node tests/play.mjs fit` runs one.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -9,7 +9,7 @@ import { legible } from './legible.mjs';
 import { IDS } from '../js/tips.js';
 import { serve } from '../tools/serve.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const PARTS = ['motion', 'night', 'fit', 'family', 'clear', 'sound', 'burn', 'council', 'tips', 'duel', 'heist'], part = process.argv[2];
+const PARTS = ['motion', 'night', 'fit', 'family', 'clear', 'sound', 'burn', 'council', 'tips', 'duel', 'heist', 'wild'], part = process.argv[2];
 if (!part) {
   const { spawn } = await import('node:child_process');
   const codes = await Promise.all(PARTS.map((x) => new Promise((r) => spawn(process.execPath, [process.argv[1], x], { stdio: 'inherit' }).on('exit', r))));
@@ -41,7 +41,7 @@ async function open(w, h, extra = {}, fresh = false) {
 // Changes the saved night, then reopens it
 const jump = async (p, patch) => { await p.evaluate((x) => { const v = JSON.parse(localStorage['last-spark-1']); const { sparks = {}, ...rest } = x; Object.assign(v.night, rest); for (const [i, k] of Object.entries(sparks)) v.night.players[i].sparks = k; localStorage['last-spark-1'] = JSON.stringify(v); }, patch); await p.reload(); await tap(p, 'resume'); };
 const D = (who, more = {}) => ({ who, up: 0, rolls: [null, null], tries: [0, 0], done: false, ghost: null, backed: null, blame: null, ...more });
-const phase = (p, x, not) => p.waitForFunction(([x, not]) => (JSON.parse(localStorage.getItem('last-spark-1')).night.phase === x) !== !!not, [x, not]);
+const phase = (p, x, not) => p.waitForFunction(([x, not]) => (JSON.parse(localStorage.getItem('last-spark-1')).night.phase === x) !== !!not, [x, not], { timeout: 30000 });
 const night = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('last-spark-1')).night);
 // The panel slides in with pauses between its steps, which look like standing still, so wait for it to finish first.
 const settled = (p) => p.waitForFunction(() => !document.getAnimations().some((a) => a.animationName === 'slide' && a.playState === 'running'));
@@ -154,7 +154,7 @@ for (;;) {
   else if (st.phase === 'roar') await tap(p, 'roared');
   else if (st.phase === 'council') { await tap(p, 'argued'); sat = true; }
   else if (st.phase === 'ballot') { await tap(p, 'unseal'); await p.locator('.seat.open').first().click(); await tap(p, 'hurl'); const n = st.council.votes.filter((v) => v === null).length; await p.waitForFunction((k) => { const x = JSON.parse(localStorage['last-spark-1']).night; return x.phase !== 'ballot' || x.council.votes.filter((v) => v === null).length < k; }, n); }
-  else if (st.phase === 'slips') await phase(p, 'slips', true);
+  else if (st.phase === 'slips') { await p.click('[data-do=read]', { force: true }); await phase(p, 'slips', true); }
   else if (st.phase === 'verdict') { await tap(p, 'settle'); await phase(p, 'verdict', true); }
   else if (st.phase === 'final') { await p.screenshot({ path: `${out}7b-final.png` }); assert.equal(st.round, 3); await tap(p, 'opened'); }
   else if (st.phase === 'wild') { for (const k of ['who', 'what', 'to']) if (st.wild[k] === null) { await p.click('[data-do=flick]'); await p.waitForSelector(`#lot-${k}.done`); } await phase(p, 'wild', true); }
@@ -192,7 +192,7 @@ for (const [w, h] of [[360, 640], [412, 839], [720, 900]]) for (const n of [3, 8
   await fits(p, `setup ${w}`); await tap(p, 'begin');
   await fits(p, `pass ${w}x${h} ${n}`); if (n === 8) await p.screenshot({ path: `${out}fit-pass-${w}.png` });
   for (const [what, patch, wait] of [['choose', { phase: 'choose', dice: ['left', 'fire', 'right'], turns: 3, fire: 4 }, '[data-do=send]'], ['spray', { phase: 'choose', dice: ['keep', 'keep', 'keep'], turns: 3, fire: 4, sparks: n === 8 ? { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 } : { 1: 0 } }, '[data-do=spray]'],
-    ['roarshake', { phase: 'shake', roaring: true, round: 3, dice: null, fire: 12 }, '.note'], ['final', { phase: 'final' }, '.times'], ['roar', { phase: 'roar' }, '.six'], ['wild', { phase: 'wild', wild: { who: null, what: null, to: null } }, '.lot.live'], ['wild2', { phase: 'wild', wild: { who: 0, what: 'raid', to: null } }, '#lot-to.live'], ['invaded', { phase: 'invaded', hauntedBy: 1 }, '.swoop'], ['showdown', { phase: 'showdown', duel: D([0, 2]) }, '#d20'], ['barge', { phase: 'showdown', duel: D([0, 2], { up: 1, rolls: [12, 16], tries: [2, 2], done: true, ghost: 1 }) }, '[data-do=meddle]']]) {
+    ['roarshake', { phase: 'shake', roaring: true, round: 3, dice: null, fire: 12 }, '.note'], ['final', { phase: 'final' }, '.times'], ['roar', { phase: 'roar' }, '.six'], ['wild', { phase: 'wild', wild: { who: null, what: null, to: null } }, '.lot.live'], ['wild2', { phase: 'wild', wild: { who: 0, what: 'raid', to: null } }, '#lot-to.live'], ...['swap', 'raid', 'burn'].map((what) => [what, { phase: 'wild', fire: 12, wild: { who: 0, what, to: 2 }, sparks: { 0: 13, 2: 14 } }, '.deal']), ['invaded', { phase: 'invaded', hauntedBy: 1 }, '.swoop'], ['showdown', { phase: 'showdown', duel: D([0, 2]) }, '#d20'], ['barge', { phase: 'showdown', duel: D([0, 2], { up: 1, rolls: [12, 16], tries: [2, 2], done: true, ghost: 1 }) }, '[data-do=meddle]']]) {
     await jump(p, patch); await p.waitForSelector(wait); await fits(p, `${what} ${w}x${h} ${n}`); if (n === 8) await p.screenshot({ path: `${out}fit-${what}-${w}.png` });
   }
   // The tilt guide, with the longest names
@@ -340,10 +340,10 @@ for (const [w, h, n] of [[412, 839, 4], [412, 839, 8], [360, 640, 8]]) {
   await jump(p, { phase: 'choose', turns: 3, dice: ['left', 'fire', 'right'], fire: 3 }); await p.waitForSelector('[data-do=send]'); await look('choose');
   await tap(p, 'push'); await look('strike'); await tap(p, 'aim'); await p.click('#seat1 > .mask'); await p.waitForTimeout(200); await look('aim');
   { const votes = Array(n).fill(null), hot = { round: 5, rounds: 5, turns: 20, roaring: true, pushedNow: false }; await p.evaluate(() => { const v = JSON.parse(localStorage['last-spark-1']); v.night.players[2].owes = 2; localStorage['last-spark-1'] = JSON.stringify(v); }); await jump(p, { ...hot, phase: 'council', council: { votes, fight: false, die: null } }); await look('council'); await jump(p, { phase: 'ballot' }); await look('ballotpass'); await tap(p, 'unseal'); await p.waitForTimeout(150); await look('ballot');
-  await jump(p, { phase: 'verdict', council: { votes: votes.map((_, i) => (i === 2 ? 0 : 2)), fight: false, die: null } }); await look('verdict'); await tap(p, 'fight'); await look('fight'); await jump(p, { phase: 'shake', turn: 2, council: null }); await look('owing'); await jump(p, { round: 1, rounds: 3, roaring: false, turn: 0 }); await p.evaluate(() => { const v = JSON.parse(localStorage['last-spark-1']); v.night.players[2].owes = 0; localStorage['last-spark-1'] = JSON.stringify(v); }); }
+  await jump(p, { phase: 'slips', council: { votes: votes.map((_, i) => (i === 2 ? 0 : 2)), fight: false, die: null } }); await look('gather'); await p.click('[data-do=read]', { force: true }); await p.waitForTimeout(3600); await look('reading'); await jump(p, { phase: 'verdict', council: { votes: votes.map((_, i) => (i === 2 ? 0 : 2)), fight: false, die: null } }); await look('verdict'); await tap(p, 'fight'); await look('fight'); await jump(p, { phase: 'shake', turn: 2, council: null }); await look('owing'); await jump(p, { round: 1, rounds: 3, roaring: false, turn: 0 }); await p.evaluate(() => { const v = JSON.parse(localStorage['last-spark-1']); v.night.players[2].owes = 0; localStorage['last-spark-1'] = JSON.stringify(v); }); }
   await jump(p, { roaring: true, phase: 'choose', dice: ['keep', 'keep', 'keep'], sparks: { 2: 0, 3: 0 } }); await p.waitForSelector('[data-do=spray]'); await look('spray');
   await jump(p, { dice: ['keep', 'keep', 'keep'], fire: 4, sparks: { 2: 3, 3: 3 } }); await p.waitForFunction(() => /rob the fire/.test(document.querySelector('#head').textContent)); assert.match(await p.textContent('#acts'), /1 spark from the fire/); await look('rob'); await jump(p, { phase: 'choose', turn: 0, fire: 3, sparks: { 2: 0, 3: 0 } });
-  await jump(p, { phase: 'wild', wild: { who: null, what: null, to: null } }); await look('wild'); await jump(p, { phase: 'wild', wild: { who: 0, what: 'raid', to: null } }); await look('wild2');
+  await jump(p, { phase: 'wild', wild: { who: null, what: null, to: null } }); await look('wild'); await jump(p, { phase: 'wild', wild: { who: 0, what: 'raid', to: null } }); await look('wild2'); for (const what of ['swap', 'raid']) { await jump(p, { phase: 'wild', fire: 9, wild: { who: 0, what, to: 1 }, sparks: { 0: 3, 1: 6 } }); await look(what); }
   await jump(p, { phase: 'invaded', hauntedBy: 2 }); await look('invaded'); await jump(p, { phase: 'roar' }); await look('roar'); await jump(p, { phase: 'final', round: 5 }); await look('final'); await jump(p, { phase: 'shake', hauntedBy: null, round: 5, rounds: 5, turns: 20, fire: 9, banished: [2] }); await look('double');
   await jump(p, { phase: 'snuff', then: 'pass', out: 2 }); await look('snuff');
   await jump(p, { phase: 'over', result: { winner: 1, gains: Array.from({ length: n }, (_, i) => ({ fire: i === 1 ? 18 : 0, ghost: i === 2 ? 4 : 0 })) } }); await look('over');
@@ -379,7 +379,7 @@ const clock = +(await p.textContent('#clock')); await tap(p, 'menu'); await p.wa
 assert.equal((await night(p)).phase, 'ballot'); await p.waitForTimeout(900); await shot(p, 'c7-pass');
 for (const [v, to] of [[3, 0], [4, 0], [0, 1], [1, 0]]) { await tap(p, 'unseal'); await settled(p); if (v === 0) assert.equal(await p.locator('.seat.open').count(), 2); await drag(p, '#slip', to, v === 3 && 'c8-vote'); await p.waitForFunction((k) => JSON.parse(localStorage['last-spark-1']).night.council.votes[k] !== null, v); assert.equal(await p.locator('.votes').count(), 0, 'nobody sees a running count'); }
 await tap(p, 'unseal'); await p.reload(); await tap(p, 'resume'); await p.waitForSelector('[data-do=unseal]', { timeout: 3000 }); await tap(p, 'unseal'); await drag(p, '#slip', 0); await phase(p, 'slips');
-await p.waitForTimeout(3200); await shot(p, 'c9-slips'); await phase(p, 'verdict').catch(async () => p.waitForTimeout(3000)); await phase(p, 'verdict'); await p.waitForTimeout(700); await shot(p, 'c10-verdict');
+await p.waitForTimeout(1500); await shot(p, 'c9a-down'); await p.waitForTimeout(3000); assert.equal(await p.locator('#slip,.votes').count(), 0, 'nothing is read until somebody asks'); await p.click('[data-do=read]', { force: true }); await p.waitForTimeout(5200); await shot(p, 'c9-slips'); await p.waitForFunction(() => /last slip/.test(document.querySelector('#head')?.textContent), null, { timeout: 15000 }); await p.waitForTimeout(400); await shot(p, 'c9b-last'); await phase(p, 'verdict'); await p.waitForTimeout(700); await shot(p, 'c10-verdict');
 const bench = await night(p); await tap(p, 'fight'); await p.waitForTimeout(600); await shot(p, 'c11-fight'); await move(p, 'still', 300); await move(p, 'shake', 800); await move(p, 'still', 600); await p.waitForFunction(() => JSON.parse(localStorage['last-spark-1']).night.council?.die); await phase(p, 'verdict', true); st = await night(p); assert.equal(st.phase, 'pass'); assert.ok(st.players[0].sparks === 6 && st.players[1].sparks === 2 || st.players[0].sparks === 3);
 // Both endings of a fight, on the poorest player who can be picked
 for (const [die, want, owes] of [['keep', [5, 2, 1, 2, 0], 0], ['fire', [6, 3, 1, 1, 0], 2]]) { await p.evaluate(([b, die]) => { const v = JSON.parse(localStorage['last-spark-1']); v.night = { ...b, council: { votes: [3, 3, 3, 0, 3], fight: true, die } }; localStorage['last-spark-1'] = JSON.stringify(v); }, [bench, die]); await p.reload(); await tap(p, 'resume'); await p.waitForTimeout(3300); await shot(p, `c12-${die}`); await phase(p, 'verdict', true); st = await night(p); assert.deepEqual(st.players.map((q) => q.sparks), want); assert.equal(st.players[3].owes, owes); }
@@ -395,7 +395,7 @@ for (const [w, h, n] of [[360, 640, 8], [412, 839, 8], [320, 568, 3]]) {
   const see = async (k) => { await p.waitForTimeout(250); await fits(p, `${k} ${w}x${h}`); assert.deepEqual(await wordy(p), []); await shot(p, `cf-${k}-${w}x${h}-${n}`); };
   await jump(p, { ...base, phase: 'choose', dice: ['left', 'right', 'left'] }); await tap(p, 'push'); await see('strike'); await tap(p, 'aim'); await see('aim'); await p.click('#seat1 > .mask'); await see('lit');
   const votes = Array(n).fill(null); await jump(p, { ...base, phase: 'council', council: { votes, fight: false, die: null } }); await see('council'); await jump(p, { ...base, phase: 'ballot' }); await see('pass'); await tap(p, 'unseal'); await see('ballot');
-  const all = votes.map((_, i) => (i === 1 ? 0 : 1)); await jump(p, { ...base, phase: 'slips', council: { votes: all, fight: false, die: null } }); await p.waitForTimeout(1500); await see('slips'); if (n > 3) { const v = votes.map((_, i) => (i === 2 ? 0 : 2)); await jump(p, { ...base, phase: 'verdict', council: { votes: v, fight: false, die: null } }); await see('verdict'); await tap(p, 'fight'); await see('fight'); }
+  const all = votes.map((_, i) => (i === 1 ? 0 : 1)); await jump(p, { ...base, phase: 'slips', council: { votes: all, fight: false, die: null } }); await see('gather'); await p.click('[data-do=read]', { force: true }); await p.waitForTimeout(3600); await see('slips'); if (n > 3) { const v = votes.map((_, i) => (i === 2 ? 0 : 2)); await jump(p, { ...base, phase: 'verdict', council: { votes: v, fight: false, die: null } }); await see('verdict'); await tap(p, 'fight'); await see('fight'); }
   await p.context().close();
 }
 console.log('ok the Council fits');
@@ -471,6 +471,22 @@ for (const [w, h, n, more] of [[412, 839, 4, {}], [360, 640, 8, { round: 5, roun
   }
   await p.context().close(); console.log(`ok robbing the fire ${w} ${n}p`);
 }
+}
+
+// 12. Every wild turn says what it does, does it slowly, and ends on the right numbers. Three tables at once.
+if (part === 'wild') {
+const deeds = { swap: [[6, 3], 9, /3 for Lena's 6. They trade everything/], raid: [[5, 8], 5, /2 sparks each/], split: [[4, 5], 9, /9 between them/], steal: [[5, 4], 9, /takes 2 sparks from/], give: [[1, 8], 9, /hands 2 sparks to/], burn: [[3, 4], 11, /loses 2 sparks to the fire/], owing: [[5, 3], 10, /trade everything/] };
+await Promise.all([['swap', 'raid', 'owing'], ['split', 'steal'], ['give', 'burn']].map(async (jobs, k) => {
+  const p = await open(k ? 412 : 360, k ? 839 : 640, k === 2 ? { reducedMotion: 'reduce' } : {}); await seats(p, 4); for (const [i, x] of ['Dad', 'Lena', 'Jo'].entries()) await p.fill(`#name${i}`, x); await tap(p, 'begin');
+  for (const job of jobs) {
+    const [ends, fire, said] = deeds[job], what = job === 'owing' ? 'swap' : job, now = () => p.evaluate(() => [0, 1].map((i) => +document.querySelector(`#seat${i}>b`).textContent)), shot = (n) => p.screenshot({ path: `${out}x-${job}-${n}.png` });
+    await jump(p, { phase: 'wild', turn: 2, turns: 6, roarAt: 99, fire: 9, wild: { who: 0, what, to: 1 }, players: (await night(p)).players.map((q, i) => ({ ...q, sparks: [3, 6, 2, 2][i], owes: job === 'owing' && !i ? 1 : 0 })) });
+    const t = Date.now(); await p.waitForTimeout(700); assert.match(await p.textContent('#tell'), said); assert.deepEqual(await now(), [3, 6], 'read first, then it happens'); await fits(p, job); { const [l, r] = [await p.locator('.pal').first().boundingBox(), await p.locator('.pal').last().boundingBox()]; assert.ok(l.x + l.width <= r.x && Math.abs(l.y - r.y) < 2 && l.width > 60, 'both sides stand next to each other'); } await shot(1); await p.waitForTimeout(what === 'swap' ? 3100 : 3000); await shot(2);
+    await p.waitForSelector('.pal.done', { timeout: 12000 }); const t1 = Date.now(); assert.deepEqual(await now(), ends, job); await p.waitForTimeout(600); await fits(p, job); await shot(3); const fireNow = +(await p.textContent('#burnt')); assert.equal(fireNow, fire); if (job === 'raid') assert.match(await p.textContent('#tell'), /other 5 stay in the fire/);
+    await phase(p, 'wild', true); assert.ok(Date.now() - t1 > 3000, 'time to read it'); assert.ok(Date.now() - t < 15000, 'but not forever'); const st = await night(p); assert.deepEqual([st.players[0].sparks, st.players[1].sparks, st.fire], [...ends, fire], `${job} saved`);
+  }
+  await p.context().close();
+})); console.log('ok all six wild turns');
 }
 assert.deepEqual(errors, []);
 await browser.close(); server.close();
