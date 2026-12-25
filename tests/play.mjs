@@ -138,7 +138,8 @@ for (;;) {
   if (st.phase === 'done') break;
   if (st.phase === 'call') { await p.click(`[data-w="0"][data-i="${st.round - 1}"]`); await tap(p, 'light'); }
   else if (st.phase === 'snuff') { await tap(p, 'pinch'); await phase(p, 'snuff', true); }
-  else if (st.phase === 'roar') await phase(p, 'roar', true);
+  else if (st.phase === 'roar') await tap(p, 'roared');
+  else if (st.phase === 'final') { await p.screenshot({ path: `${out}7b-final.png` }); assert.equal(st.round, 3); await tap(p, 'opened'); }
   else if (st.phase === 'wild') { await tap(p, 'spin'); await p.waitForSelector('.big'); await tap(p, 'spin'); await phase(p, 'wild', true); }
   else if (st.phase === 'showdown') {
     if (!duel) { duel = true; await p.screenshot({ path: `${out}7-duel.png` }); }
@@ -155,7 +156,7 @@ for (;;) {
     if (turns % 2 && await p.locator('[data-do=push]').count()) { await tap(p, 'push'); pushed++; await p.waitForFunction(() => { const n = JSON.parse(localStorage.getItem('last-spark-1')).night; return n.pushedNow || n.phase !== 'choose'; }); continue; }
     for (const d of ['send', 'spray']) if (await p.locator(`[data-do=${d}]`).count()) { await tap(p, d); break; }
     await gone; await phase(p, 'choose', true);
-  } else { if (st.round === 1) await p.screenshot({ path: `${out}8-over.png` }); await tap(p, 'next'); }
+  } else { if (st.round === 3) await p.screenshot({ path: `${out}8b-double.png` }); if (st.round === 1) await p.screenshot({ path: `${out}8-over.png` }); await tap(p, 'next'); }
 }
 await p.screenshot({ path: `${out}9-done.png` });
 assert.ok(duel && pushed);
@@ -178,7 +179,7 @@ for (const [w, h] of [[360, 640], [412, 839], [720, 900]]) for (const n of [3, 8
   await tap(p, 'light');
   await fits(p, `pass ${w}x${h} ${n}`); if (n === 8) await p.screenshot({ path: `${out}fit-pass-${w}.png` });
   for (const [what, patch, wait] of [['choose', { phase: 'choose', dice: ['left', 'fire', 'right'], turns: 3, fire: 4 }, '[data-do=send]'], ['spray', { phase: 'choose', dice: ['keep', 'keep', 'keep'], turns: 3, fire: 4, sparks: n === 8 ? { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 } : { 1: 0 } }, '[data-do=spray]'],
-    ['wild', { phase: 'wild', wild: { what: null, who: null } }, '.reel'], ['wild2', { phase: 'wild', wild: { what: 'shelter', who: null } }, '.big'], ['invaded', { phase: 'invaded', hauntedBy: 1 }, '.swoop'], ['showdown', { phase: 'showdown', duel: { who: [0, 2], stake: 1, roll: null } }, '.arena'], ['barge', { phase: 'showdown', duel: { who: [0, 2], stake: 1, roll: [2, 6], ghost: 1, blame: null } }, '[data-do=meddle]']]) {
+    ['roarshake', { phase: 'shake', roaring: true, round: 3, dice: null, fire: 12 }, '.note'], ['final', { phase: 'final' }, '.times'], ['roar', { phase: 'roar' }, '.six'], ['wild', { phase: 'wild', wild: { what: null, who: null } }, '.reel'], ['wild2', { phase: 'wild', wild: { what: 'shelter', who: null } }, '.big'], ['invaded', { phase: 'invaded', hauntedBy: 1 }, '.swoop'], ['showdown', { phase: 'showdown', duel: { who: [0, 2], stake: 1, roll: null } }, '.arena'], ['barge', { phase: 'showdown', duel: { who: [0, 2], stake: 1, roll: [2, 6], ghost: 1, blame: null } }, '[data-do=meddle]']]) {
     await jump(p, patch); await p.waitForSelector(wait); await fits(p, `${what} ${w}x${h} ${n}`); if (n === 8) await p.screenshot({ path: `${out}fit-${what}-${w}.png` });
   }
   // The tilt guide, with the longest names
@@ -231,7 +232,7 @@ await phase(p, 'choose'); assert.equal(await p.locator('[data-do=push]').count()
 // Three keeps: spray, and the ghosts are gone from the table
 await jump(p, { phase: 'choose', turn: 0, hauntedBy: null, dice: ['keep', 'keep', 'keep'], sparks: { 0: 4, 3: 0 } });
 await p.waitForSelector('[data-do=spray]'); await p.screenshot({ path: `${out}n3-spray.png` }); assert.equal(await p.locator('[data-do=spray]').count(), 2, 'one button per ghost'); await tap(p, 'spray', 1); await p.waitForTimeout(800); await p.screenshot({ path: `${out}n4-spraying.png` });
-await phase(p, 'choose', true); assert.deepEqual((await S()).night.banished, [1]); await jump(p, { phase: 'shake', turn: 0 }); assert.equal(await p.locator('#seat1 .asleep').count(), 1); assert.equal(await p.locator('#seat3 .ghost').count(), 1, 'the other ghost stays'); console.log('ok ghost spray');
+await phase(p, 'choose', true); assert.deepEqual((await S()).night.banished, [1]); await jump(p, { phase: 'shake', turn: 0 }); assert.equal(await p.locator('#seat1 .asleep').count(), 1); assert.equal(await p.textContent('#seat1>b'), 'Out'); assert.equal(await p.locator('#seat3 .ghost').count(), 1, 'the other ghost stays'); console.log('ok ghost spray');
 // Removing a mask in use falls back to an animal
 await tap(p, 'menu'); await tap(p, 'leave'); await tap(p, 'setup'); await tap(p, 'pick', 0);
 await p.locator('[data-do=bin]').first().click(); await p.locator('text=Really?').click(); assert.equal((await masks()).length, 1);
@@ -254,9 +255,9 @@ for (const [w, h, n] of [[412, 839, 4], [412, 839, 8], [360, 640, 8]]) {
   await jump(p, { phase: 'choose', turns: 3, dice: ['left', 'fire', 'right'], fire: 3 }); await p.waitForSelector('[data-do=send]'); await look('choose');
   await jump(p, { roaring: true, phase: 'choose', dice: ['keep', 'keep', 'keep'], sparks: { 2: 0, 3: 0 } }); await p.waitForSelector('[data-do=spray]'); await look('spray');
   await jump(p, { phase: 'wild', wild: { what: null, who: null } }); await look('wild'); await jump(p, { phase: 'wild', wild: { what: 'double', who: null } }); await look('wild2');
-  await jump(p, { phase: 'invaded', hauntedBy: 2 }); await look('invaded'); await jump(p, { phase: 'roar' }); await look('roar');
+  await jump(p, { phase: 'invaded', hauntedBy: 2 }); await look('invaded'); await jump(p, { phase: 'roar' }); await look('roar'); await jump(p, { phase: 'final', round: 5 }); await look('final'); await jump(p, { phase: 'shake', hauntedBy: null, round: 5, rounds: 5, turns: 20, fire: 9, banished: [2] }); await look('double');
   await jump(p, { phase: 'snuff', then: 'pass', out: 2 }); await look('snuff');
-  await jump(p, { phase: 'over', result: { winner: 1, gains: Array.from({ length: n }, (_, i) => ({ fire: i === 1 ? 9 : 0, call: i === 1 ? 3 : 0 })) } }); await look('over');
+  await jump(p, { phase: 'over', result: { winner: 1, gains: Array.from({ length: n }, (_, i) => ({ fire: i === 1 ? 18 : 0, call: i === 1 ? 6 : 0 })) } }); await look('over');
   await jump(p, { phase: 'showdown', duel: { who: [0, 1], stake: 1, roll: null } }); await look('showdown'); await jump(p, { phase: 'showdown', duel: { who: [0, 1], stake: 1, roll: [2, 6], ghost: 2, blame: null } }); await p.waitForSelector('[data-do=meddle]'); await look('barge');
   await tap(p, 'menu'); await look('menu'); await p.click('dialog [data-do=how]'); await look('how');
   await p.evaluate(() => { const v = JSON.parse(localStorage['last-spark-1']); Object.assign(v.night, { grudges: { '0-1': 7, '2-3': 4, '1-0': 1 } }); v.night.phase = 'over'; v.night.round = v.night.rounds; localStorage['last-spark-1'] = JSON.stringify(v); });

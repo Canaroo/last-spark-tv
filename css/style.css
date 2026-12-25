@@ -141,7 +141,7 @@ button:disabled{background:#e4ddd2;border-color:#8d8577;color:#5d564b;box-shadow
 .hot{--c:#8a1c10}body::before{content:'';position:fixed;inset:0;opacity:0;z-index:0;pointer-events:none;background:radial-gradient(circle at 50% 34%,#ff6a1f55 0,#8a1c1088 75%);transition:opacity .8s steps(5)}.roaring::before{opacity:1}
 .roaring .t-back{background:var(--red)}
 .roars .fire{position:relative;left:auto;top:auto;transform:none;width:min(56vw,30vh);margin-top:12vh}.roars .flames{animation:pose .3s steps(1) infinite,leap 1.3s steps(12) infinite}
-.six{display:flex;gap:8px}.six i{display:grid;place-items:center;width:48px;height:48px;border-radius:12px;border:2px solid #fff}.six svg{width:30px;height:30px;fill:currentColor}.six small{display:none}
+.six{display:flex;gap:6px}.six i{display:grid;place-items:center;width:min(48px,12.4vw);height:min(48px,12.4vw);border-radius:12px;border:2px solid #fff}.six svg{width:30px;height:30px;fill:currentColor}.six small{display:none}
 .swoop{animation:swoop 1.5s steps(14)}
 .nope .phone{animation:rattle .3s steps(1) 2}
 
@@ -150,7 +150,7 @@ button:disabled{background:#e4ddd2;border-color:#8d8577;color:#5d564b;box-shadow
 .reel{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.reel>div{padding:7px 2px 5px;border-radius:var(--cut);border:4px solid transparent}.reel i{display:grid;place-items:center;width:58px;height:58px;margin:auto;border-radius:15px 18px 14px 17px}.reel svg{width:36px;height:36px;fill:currentColor}.reel small{display:block;margin-top:4px;font-size:16px;font-weight:700}
 .reel .on{background:var(--yellow);border-color:var(--ink)}
 .big{display:flex;align-items:center;justify-content:center;gap:16px;text-align:left;min-height:88px}.big i{flex:none;display:grid;place-items:center;width:84px;height:84px;border-radius:18px 21px 17px 20px;animation:flip .3s steps(4)}.big svg{width:54px;height:54px;fill:currentColor}.big small{display:none}.big p{font-size:18px;max-width:240px}.big p:empty{display:none}
-.wild #acts{min-height:62px}#acts{display:grid;gap:13px;align-content:start}.board:has(+.wild) .words{display:none}.board:has(+.wild) .fire{top:44%;width:min(27%,16vh)}
+.wild #acts{min-height:62px}#acts{display:grid;gap:13px;align-content:start}.board:has(+.wild) .fire{top:44%;width:min(27%,16vh)}
 .seat.chosen{z-index:4}.seat.chosen .mask::before{box-shadow:0 0 0 7px #fff,0 0 0 14px #5b2a86!important}
 
 .haunters button{flex-direction:row;justify-content:center;gap:6px;min-height:58px;background:#1b2347;border-color:#1b2347;color:#fff}.haunters .mask{width:44px;height:44px;flex:none}.haunters em{font-weight:800;white-space:normal;overflow-wrap:anywhere;line-height:1.1}
@@ -167,6 +167,15 @@ button:disabled{background:#e4ddd2;border-color:#8d8577;color:#5d564b;box-shadow
 .row [data-do=meddle]{min-width:0;flex:1 1 0;overflow-wrap:anywhere}
 /* the ghost ends up between the two numbers, covering neither */
 .versus{--g:min(22vw,11vh);position:relative}.versus .mask{position:absolute;width:var(--g);height:var(--g);left:calc(50% - var(--g)/2);top:calc(50% + min(14.5vw,8.5vh) + 28px - var(--g)/2);z-index:6}
+
+.prize{position:absolute;top:0;left:50%;transform:translateX(-50%);z-index:2;padding:3px 14px;border-radius:var(--cut);background:var(--yellow);color:var(--ink);font-size:17px;font-weight:700;white-space:nowrap}.prize b{font-size:24px;font-weight:900}
+
+/* What's special right now: chips stay up as long as it's true */
+.chips{display:flex;gap:6px;margin:0 auto}.chips em{font-style:normal;padding:5px 9px;border-radius:var(--cut);font-weight:800;font-size:16px}.chips .x2{background:var(--yellow);color:var(--ink);font-size:22px;padding:1px 9px}.chips .hot,.note.hot{background:var(--red);color:#fff}
+.note{align-self:center;padding:5px 14px;border-radius:var(--cut);background:var(--blue);color:#fff;font-size:17px;font-weight:700}
+.board .seat>b.gone{display:grid;min-width:0;height:30px;padding:0 8px;border-radius:var(--cut);background:var(--ink);color:#fff;border-color:#fff;font-size:16px}
+.poster.roars{overflow-x:clip}.score small b{font:inherit;font-weight:800}.roars p{text-wrap:balance}
+.final h2,.final p{color:var(--ink)}.times{font:900 min(46vw,24vh)/1 Grandstander,sans-serif;color:#fff;background:var(--red);padding:.06em .22em 0;border-radius:var(--cut);animation:flip .5s steps(5)}
 
 /* Grudges */
 h3{margin:0;font:900 28px/1.1 Londrina,Impact,sans-serif}.grudges{display:grid;gap:6px;text-align:left}.grudges h3{text-align:center}
@@ -188,7 +197,7 @@ dialog::backdrop{background:#141022c8}dialog>button{width:100%;margin-top:10px}d
 dialog ul{padding-left:20px;margin:12px 0}dialog li{margin:8px 0}
 
 /* Short phones */
-@media(max-height:680px){.arena+.panel{min-height:0}.haunters{gap:6px}.haunters:has(:nth-child(3)) .mask{width:32px;height:32px}.haunters em{font-size:15px}.rows{gap:4px}.bet{grid-template-columns:54px repeat(var(--n),minmax(0,1fr));gap:3px}.bet b{font-size:14px}.reel{gap:0 6px}.reel i{width:40px;height:40px}.reel svg{width:25px;height:25px}.reel>div{padding:1px 2px;border-width:3px}.reel small{margin-top:1px;font-size:15px}#acts{gap:8px}.poster .swoop{width:29vh;height:29vh}dialog{padding:14px 16px;font-size:15px}dialog li{margin:5px 0}dialog ul{margin:8px 0}.big{min-height:66px}.big i{width:62px;height:62px}.big svg{width:40px;height:40px}.words{display:none}.board:not(.crowd) .fire{top:40%;width:19vh}.seat .mask{width:52px;height:52px}.seat.now .mask{width:64px;height:64px}.seat.now{width:116px}.seat.now>b{min-width:54px;height:54px;font-size:40px;top:4px}.phone{height:58px;width:52px}.phone i{height:56px;width:34px}.panel{gap:8px;padding-top:12px;padding-bottom:12px}.panel h2{font-size:31px}.hint{font-size:15px}
+@media(max-height:680px){.arena+.panel{min-height:0}.haunters{gap:6px}.haunters:has(:nth-child(3)) .mask{width:32px;height:32px}.haunters em{font-size:15px}.rows{gap:4px}.bet{grid-template-columns:54px repeat(var(--n),minmax(0,1fr));gap:3px}.bet b{font-size:14px}.reel{gap:0 6px}.reel i{width:40px;height:40px}.reel svg{width:25px;height:25px}.reel>div{padding:1px 2px;border-width:3px}.reel small{margin-top:1px;font-size:15px}#acts{gap:8px}.poster .swoop{width:29vh;height:29vh}dialog{padding:14px 16px;font-size:15px}dialog li{margin:5px 0}dialog ul{margin:8px 0}.big{min-height:66px}.big i{width:62px;height:62px}.big svg{width:40px;height:40px}.board:not(.crowd) .fire{top:40%;width:19vh}.seat .mask{width:52px;height:52px}.seat.now .mask{width:64px;height:64px}.seat.now{width:116px}.seat.now>b{min-width:54px;height:54px;font-size:40px;top:4px}.phone{height:58px;width:52px}.phone i{height:56px;width:34px}.panel{gap:8px;padding-top:12px;padding-bottom:12px}.panel h2{font-size:31px}.hint{font-size:15px}
 .dice{min-height:92px}.die{width:84px}.die i{width:66px;height:66px}.die svg{width:42px;height:42px}.die small{margin-top:3px}.go{min-height:54px}.row button{font-size:17px;padding:6px 8px}.top{padding-top:6px}}
 
 /* Stop-motion: everything holds a pose, then snaps to the next */

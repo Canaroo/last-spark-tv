@@ -15,11 +15,16 @@ The numbers are at the top of `js/rules.js`; run `npm run simulate` after changi
 
 - **The fire roars** at a random turn around lap two, and half of every die burns. The first two turns roll one die,
   then two. Together these keep every seat's chances about equal.
-- **Invasions:** a ghost may take over a roll after everyone has seen it. Three keeps scare ghosts off, and the player
-  can spray one ghost away for the round or steal a spark from the fire.
+- **Invasions:** a ghost may take over a roll after everyone has seen it. All keeps scares ghosts off, and the player
+  can steal a spark from the fire or spray one ghost, who is then out until the next round: sparks skip over them.
 - **The showdown:** when two are left they roll a die each. The higher takes the stake, which rises every clash. Once a showdown, a ghost may
   barge in and choose whose number is rolled again.
 - **Wild turns** replace the dice: one spin picks one of six events, a second picks who. They never put anyone out.
+
+## Anything special is spelled out
+
+Announce it (a full screen that waits for a tap), keep it visible (a chip at the top while it's true), then show it
+paying off (the sum on the score screen). The fire always says what the winner gets, in points.
 
 ## Two styles, on purpose
 
@@ -46,7 +51,7 @@ Fonts: Londrina Solid and Grandstander (SIL Open Font License, see `fonts/`). Al
 
 ## Ghosts, masks and candles
 
-- **Ghosts:** a player with no sparks can force one reroll a round (one haunting per turn). Rules in `js/rules.js`.
+- **Ghosts:** a player with no sparks may take over someone's roll. Rules in `js/rules.js`.
 - **Home-made masks:** `js/maker.js` is the painting screen; `js/papier.js` turns a drawing or photo into
   papier-mache on the phone, using `art/tex.webp`. Masks are saved in the phone's browser only (`js/faces.js`).
 - **Blowing out the candle:** `js/blow.js` listens for a steady, low rush of air. Nothing is recorded or sent,

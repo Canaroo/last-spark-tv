@@ -38,9 +38,23 @@ test('push replaces the roll, works once a round, and steals on all keeps', () =
   p.players[0].sparks = 2;
   const again = R.roll({ ...p, turn: 0, phase: 'shake' }, at('keep', 'keep'));
   assert.equal(R.canPush(again), false);
-  assert.equal(R.outcome(again).steal, 0, 'two keeps steal nothing without a push');
+  assert.equal(R.outcome(again).steal, 1, 'all keeps steals without a push too');
   p.players[0].sparks = 3;
   assert.equal(R.outcome(R.roll({ ...p, turn: 0, phase: 'shake' }, at('keep', 'keep', 'keep'))).steal, 1, 'three keeps always do');
+});
+test('any roll of all keeps steals, whatever the number of dice', () => {
+  const s = { ...ready(), fire: 4 }; s.players[0].sparks = 1; assert.equal(R.outcome(R.roll(s, at('keep'))).steal, 1);
+  s.players[0].sparks = 2; assert.equal(R.outcome(R.roll(s, at('keep', 'keep'))).steal, 1);
+});
+test('sprayed means out for the round: sparks skip them, and they are back for the next one', () => {
+  const s = { ...ready(5), banished: [1, 4] }; s.players[1].sparks = 0; s.players[4].sparks = 0; s.fire = 6;
+  assert.equal(R.leftOf(s), 2); assert.equal(R.rightOf(s), 3);
+  const t = R.settle(R.roll(s, at('left', 'left', 'right'))); assert.deepEqual(t.players.map((p) => p.sparks), [0, 0, 5, 4, 0]);
+  const o = R.advance({ ...s, phase: 'over' }); assert.deepEqual(o.banished, []); assert.equal(o.players[1].sparks, 3);
+});
+test('the last round is announced and doubled, unless it is the only one', () => {
+  const s = R.advance({ ...ready(), round: 4, phase: 'over' }); assert.equal(s.phase, 'final'); assert.equal(R.worth(s), 2); assert.equal(R.opened(s).phase, 'call');
+  const one = R.newNight(['a', 'b', 'c'], 1); assert.equal(one.phase, 'call'); assert.equal(R.worth(one), 1);
 });
 test('no steal from an empty fire', () => {
   const p = R.push(R.roll(ready(), at('fire', 'fire', 'fire')), at('keep', 'keep', 'keep'));
@@ -63,7 +77,8 @@ test('whole random nights finish, and sparks are never created or lost', () => {
     let s = R.newNight(Array(n).fill('x')), steps = 0;
     while (s.phase !== 'done') {
       assert.ok(++steps < 20000);
-      if (s.phase === 'call') s = R.light(R.call(s, steps % n, Math.floor(Math.random() * n)));
+      if (s.phase === 'final') { assert.equal(s.round, 5); s = R.opened(s); }
+      else if (s.phase === 'call') s = R.light(R.call(s, steps % n, Math.floor(Math.random() * n)));
       else if (s.phase === 'pass') s = R.take(s);
       else if (s.phase === 'shake') s = R.roll(s, Math.random);
       else if (s.phase === 'snuff') s = R.snuffed(s);

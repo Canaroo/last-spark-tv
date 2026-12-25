@@ -22,24 +22,29 @@ export function newNight(names, rounds = ROUNDS, rng = Math.random) {
 
 // Players sit in list order going to the left around the table. A new player starts each round.
 function startRound(s, rng) {
-  const n = s.players.length;
+  const n = s.players.length, last = worth({ ...s, round: s.round + 1 }) > 1;
   return {
-    ...s, round: s.round + 1, fire: 0, phase: 'call', calls: s.players.map((_, i) => i),   // everyone backs themselves until they say otherwise
+    ...s, round: s.round + 1, fire: 0, phase: last ? 'final' : 'call', calls: s.players.map((_, i) => i),   // everyone backs themselves until they say otherwise
     turns: 0, roaring: false, roarAt: Math.round(n * 1.5) + Math.floor(rng() * n), invader: null, lastInvaded: -INVADE_GAP, banished: [], sprayed: false, wild: null, lastWild: 0, duel: null,
     turn: s.round % s.players.length, dice: null, pushedNow: false, hauntedBy: null, result: null,
     players: s.players.map((p) => ({ ...p, sparks: START, pushed: false })),
   };
 }
 
-export const leftOf = (s, i = s.turn) => (i + 1) % s.players.length;
-export const rightOf = (s, i = s.turn) => (i + s.players.length - 1) % s.players.length;
+// The neighbors a spark can go to. Anyone sprayed away is out for the round, so sparks skip over them.
+const neighbor = (s, i, step) => { const n = s.players.length; let k = (i + step + n) % n; while (banished(s, k) && k !== i) k = (k + step + n) % n; return k; };
+export const leftOf = (s, i = s.turn) => neighbor(s, i, 1);
+export const rightOf = (s, i = s.turn) => neighbor(s, i, -1);
 export const alive = (s) => s.players.filter((p) => p.sparks > 0).length;
-export const worth = (s) => (s.round === s.rounds ? 2 : 1);
+// The last round counts double, unless it's the only one.
+export const worth = (s) => (s.rounds > 1 && s.round === s.rounds ? 2 : 1);
 // The first turn of a round is one die and the second is two, which makes going first fair.
 export const diceCount = (s) => Math.min(MAX_DICE, s.players[s.turn].sparks, (s.turns ?? MAX_DICE) + 1);
 
 function need(s, phase) { if (s.phase !== phase) throw new Error(`Expected ${phase}, was ${s.phase}`); }
 
+// The last round is announced before anyone guesses.
+export function opened(s) { need(s, 'final'); return { ...s, phase: 'call' }; }
 export function call(s, who, pick) { need(s, 'call'); return { ...s, calls: s.calls.map((c, i) => (i === who ? pick : c)) }; }
 export function light(s) { need(s, 'call'); return { ...s, phase: 'pass' }; }
 
@@ -125,7 +130,7 @@ const throwDice = (s, rng) => Array.from({ length: diceCount(s) }, () => faces(s
 const allKeep = (s) => s.dice.every((d) => d === 'keep');
 export const possessed = (s) => Number.isInteger(s.hauntedBy);
 
-// Players with no sparks are ghosts, unless someone has sprayed them away for the round.
+// Players with no sparks are ghosts, and a neighbor's spark revives them. Once sprayed they're out until the next round.
 export const banished = (s, i) => (s.banished || []).includes(i);
 export const ghosts = (s) => s.players.map((_, i) => i).filter((i) => i !== s.turn && !s.players[i].sparks && !banished(s, i));
 
@@ -133,14 +138,14 @@ export function roll(s, rng) {
   need(s, 'shake');
   const next = { ...s, dice: throwDice(s, rng), pushedNow: false, invader: null, phase: 'choose' };
   if (possessed(s)) return next;   // the ghost's own roll
-  // A ghost may be about to snatch this roll. Three keeps scare them off.
+  // A ghost may be about to snatch this roll. All keeps scares them off.
   const g = ghosts(next), turns = s.turns || 0;
-  if (g.length && !triple(next) && turns - (s.lastInvaded ?? -INVADE_GAP) >= INVADE_GAP && rng() < INVADE) next.invader = g[Math.floor(rng() * g.length)];
+  if (g.length && !clean(next) && turns - (s.lastInvaded ?? -INVADE_GAP) >= INVADE_GAP && rng() < INVADE) next.invader = g[Math.floor(rng() * g.length)];
   return next;
 }
-// Three keeps on three dice: take a spark back from the fire, or spray one ghost away.
-export const triple = (s) => s.dice.length === 3 && allKeep(s) && !possessed(s);
-export const canSpray = (s) => s.phase === 'choose' && !s.sprayed && triple(s) && ghosts(s).length > 0;
+// All keeps, however many dice: take a spark back from the fire, or spray one ghost away.
+export const clean = (s) => allKeep(s) && !possessed(s);
+export const canSpray = (s) => s.phase === 'choose' && !s.sprayed && clean(s) && ghosts(s).length > 0;
 export function spray(s, ghost) {
   if (!canSpray(s) || !ghosts(s).includes(ghost)) throw new Error('No spray');
   return { ...s, sprayed: true, banished: [...(s.banished || []), ghost] };
@@ -171,7 +176,7 @@ export function outcome(s) {
   const count = (f) => s.dice.filter((d) => d === f).length;
   return {
     left: count('left'), right: count('right'), fire: count('fire'),
-    steal: !s.sprayed && !possessed(s) && (s.pushedNow || triple(s)) && s.fire > 0 && allKeep(s) ? 1 : 0,
+    steal: !s.sprayed && clean(s) && s.fire > 0 ? 1 : 0,
   };
 }
 
