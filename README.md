@@ -34,6 +34,9 @@ paying off (the sum on the score screen). The fire always says what the winner g
 - **Sculpted papier-mache** is for masks, candles, ghosts, the fire, the title and the dice.
 - **Paper and card** is for everything you read or tap. Torn edges and grain go on borders and backdrops only; behind a
   word it's always one plain colour. Dice carry a flat, bold symbol on their front face.
+- **Ink** goes round what you play with, and nothing else: masks, dice, flick cubes, moving sparks, spark counts, the
+  current player's ring, green buttons. It's a warm charcoal (`#2b2030`), uneven on purpose, painted into the pictures by
+  `ink` in `tools/assets.py` (`python3 tools/assets.py inked`) and by `inkEdge` in `js/papier.js` for home-made masks.
 - Characters move in held poses (`steps()`). Things you touch, throw or drop move smoothly.
 - One meaning per colour: mustard is yours and prizes, blue is passed on, red burns, orange is the fire, teal is ghosts, green means go.
 

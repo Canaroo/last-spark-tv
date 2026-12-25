@@ -6,6 +6,7 @@ try { masks = JSON.parse(localStorage.getItem(KEY)) || []; } catch { /* none yet
 export const all = () => masks;
 export const find = (id) => masks.find((m) => m.id === id);
 function keep(next) { localStorage.setItem(KEY, JSON.stringify(next)); masks = next; }   // throws when the phone is out of room
+export const saveAll = () => { try { keep(masks); } catch { /* next time */ } };
 export const add = (m) => keep([...masks, m]);
 export function remove(id) { try { keep(masks.filter((m) => m.id !== id)); } catch { /* still there */ } }
 export const isAnimal = (f) => ANIMALS.some(([n]) => n === f);

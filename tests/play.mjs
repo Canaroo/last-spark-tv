@@ -231,6 +231,9 @@ await tap(p, 'pick', 1); await tap(p, 'make'); await p.waitForSelector('[data-mk
 await mk('camera'); await p.waitForSelector('#mkSnap:not([hidden])'); await p.waitForTimeout(500); await p.screenshot({ path: `${out}m3-selfie.png` });
 await mk('snap'); await p.waitForTimeout(300); await p.screenshot({ path: `${out}m4-photo.png` }); await mk('save'); await p.waitForSelector('.camp');
 assert.equal((await masks()).length, 2); assert.equal((await masks())[1].eyes, false);
+// A mask from before the ink line gets one, once, and keeps its paint
+const before = (await masks())[0].src; await p.evaluate(() => { const m = JSON.parse(localStorage.getItem('last-spark-masks')); delete m[0].inked; localStorage.setItem('last-spark-masks', JSON.stringify(m)); }); await p.reload();
+await p.waitForFunction(() => JSON.parse(localStorage.getItem('last-spark-masks'))[0].inked); assert.notEqual((await masks())[0].src, before); assert.equal((await masks()).length, 2);
 console.log('ok masks, bytes each:', (await masks()).map((m) => m.src.length).join(' '));
 await p.screenshot({ path: `${out}m5-setup.png` });
 await tap(p, 'begin'); await tap(p, 'light');
@@ -264,6 +267,21 @@ for (const [w, h] of [[360, 640], [412, 839]]) {
 // 5. Everything you read must stand out from what is behind it, even with a full table on a small phone
 if (part === 'clear') {
 const weak = []; let count = 0;
+// The colour below is `--char` in the style sheet
+// Everything you play with has a dark edge all round, whatever it's sitting on: parchment, its own colour, the tray or the ground
+{
+  const q = await open(412, 839), poor = await q.evaluate(async () => {
+    const { ANIMALS } = await import('/js/art.js'), lin = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), lum = (r, g, b) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b), hex = (h) => lum(...[1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16))), out = [];
+    const jobs = [...ANIMALS.flatMap(([n, w]) => ['happy', 'worried', 'out', 'joy', 'sad', 'angry'].map((m) => [`${n}-${m}`, ['#fffaf0', w]])), ['ghost', ['#fffaf0', '#2c7f86', '#80594a']], ['token', ['#fffaf0', '#80594a', '#2b5d50']], ...['keep', 'send', 'fire', 'back', 'wild'].map((d) => [`die-${d}`, ['#e2c497', '#fffaf0']])];
+    for (const [n, backs] of jobs) {
+      const i = new Image(); i.src = `art/${n}.webp`; await i.decode(); const w = i.width, c = document.createElement('canvas'); c.width = c.height = w; const g = c.getContext('2d'); g.drawImage(i, 0, 0); const d = g.getImageData(0, 0, w, w).data, solid = (x, y) => x >= 0 && y >= 0 && x < w && y < w && d[(y * w + x) * 4 + 3] > 200, L = [];
+      for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) if (solid(x, y) && !(solid(x - 2, y) && solid(x + 2, y) && solid(x, y - 2) && solid(x, y + 2))) { const k = (y * w + x) * 4; L.push(lum(d[k], d[k + 1], d[k + 2])); }
+      for (const b of backs) { const B = hex(b), share = L.filter((v) => (Math.max(v, B) + 0.05) / (Math.min(v, B) + 0.05) < 1.8).length / L.length; if (share > 0.05) out.push(`${n} on ${b}: ${Math.round(share * 100)}% of its edge blends in`); }
+    }
+    return out;
+  });
+  assert.deepEqual(poor, []); console.log('ok every piece stands out'); await q.context().close();
+}
 for (const [w, h, n] of [[412, 839, 4], [412, 839, 8], [360, 640, 8]]) {
   p = await open(w, h, { reducedMotion: 'reduce' });
   const look = async (what) => { const long = await wordy(p); assert.deepEqual(long, [], `${what}: more than five words`); const r = await legible(p); count += r.length; assert.ok(r.length > 1, what); for (const t of r) if (t.contrast < 4.5 || t.busy > 12 || t.size < 16) weak.push(`${what} ${w}x${h} ${n}p: "${t.text}" contrast ${t.contrast}, busy ${t.busy}, size ${t.size}`); await p.screenshot({ path: `${out}clear-${what}-${w}-${n}.png` }); };

@@ -1,5 +1,5 @@
 // The mask maker: paint with a finger or use a photo, and it turns into papier-mache when you lift your finger.
-import { SIZE, distances, sculpt, repaint, behind } from './papier.js';
+import { SIZE, distances, sculpt, repaint, behind, inkEdge, inside } from './papier.js';
 import { img } from './art.js';
 
 const PAINTS = ['#c93a22', '#ef8a1f', '#f3c02f', '#6cae3a', '#2c8f9b', '#2f5fa8', '#7d55ad', '#ee94aa', '#8f5732', '#fbf3df', '#2b1d2e'];
@@ -21,6 +21,17 @@ async function loadTex() {
   const x = c.getContext('2d'); x.drawImage(i, 0, 0); return (tex = x.getImageData(0, 0, SIZE * 2, SIZE).data);
 }
 
+// Masks made before the ink line existed get one, once.
+export async function inkOld(masks) {
+  let done = false;
+  for (const m of masks) if (!m.inked) {
+    try {
+      const i = new Image(); i.src = m.src; await i.decode(); const c = canvas(i.width), x = c.getContext('2d'); x.drawImage(i, 0, 0);
+      const d = x.getImageData(0, 0, c.width, c.width); inkEdge(d.data, inside(d.data, c.width), c.width); x.putImageData(d, 0, 0); m.src = c.toDataURL('image/webp', 0.86); m.inked = done = true;
+    } catch { /* leave it as it is */ }
+  }
+  return done;
+}
 let live = null;
 export function closeMaker() { live?.stop(); live = null; }
 
@@ -76,7 +87,7 @@ export async function startMaker({ onSave, rustle }) {
   function render() {
     high = null;
     for (const o of ops) { if (o.fill) { fx.fillStyle = o.fill; fx.fillRect(0, 0, SIZE, SIZE); } else if (o.photo) photo(o.photo); else line(fx, o); }
-    const out = cx.createImageData(SIZE, SIZE); sculpt(fx.getImageData(0, 0, SIZE, SIZE).data, dist, data, out.data, SIZE, high); cx.putImageData(out, 0, 0);
+    const out = cx.createImageData(SIZE, SIZE); sculpt(fx.getImageData(0, 0, SIZE, SIZE).data, dist, data, out.data, SIZE, high); inkEdge(out.data, dist); cx.putImageData(out, 0, 0);
     $('#mkEyes').hidden = !eyes;
     document.querySelectorAll('[data-mk=shape]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === shape));
     document.querySelectorAll('[data-mk=paint]').forEach((b) => b.setAttribute('aria-pressed', tool === 'brush' && b.dataset.v === paint));
@@ -124,7 +135,7 @@ export async function startMaker({ onSave, rustle }) {
       const d = fx.getImageData(0, 0, SIZE, SIZE).data, sum = [0, 0, 0]; let n = 0;
       for (let i = 0; i < dist.length; i += 7) if (dist[i] > 6) { n++; for (let k = 0; k < 3; k++) sum[k] += d[i * 4 + k]; }
       const wash = `rgb(${sum.map((v) => Math.round(v / n * 0.5 + 128)).join(',')})`;
-      try { onSave({ id: `m${Date.now().toString(36)}`, src: c.toDataURL('image/webp', 0.86), eyes, wash }); } catch { say('This phone is out of room. Remove an old mask first.'); }
+      try { onSave({ id: `m${Date.now().toString(36)}`, src: c.toDataURL('image/webp', 0.86), eyes, wash, inked: true }); } catch { say('This phone is out of room. Remove an old mask first.'); }
     },
   };
   live.act = (b) => acts[b.dataset.mk]?.(b.dataset.v, b);

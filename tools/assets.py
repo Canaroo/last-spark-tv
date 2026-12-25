@@ -119,6 +119,7 @@ def jobs():
     J['puff'] = ([L(''.join(el(*c) for c in [(70, 110, 48, 40), (130, 108, 50, 42), (100, 76, 46, 42), (100, 128, 60, 36), (60, 84, 30, 28), (146, 78, 28, 26)]), '#e4f0e6', 14, 26)], 240, 240, dict(box='0 0 200 200', seed=12, strip=40, wear=.3, lump=3))
     J['crown'] = ([L('<path d="M24 104L12 26L58 62L100 10L142 62L188 26L176 104Q100 122 24 104Z"/>', '#eeb02a', 11, 14), L(el(100, 74, 11, 13) + el(56, 84, 8, 9) + el(144, 84, 8, 9), '#c93a22', 7, 9, False, 2)], 200, 124, dict(seed=3, strip=34, wear=.4))
     J['spark'] = ([L(STAR, '#f2ab1e', 14, 18)], 120, 120, dict(box='0 0 200 200', seed=6, strip=24, wear=.35))
+    J['token'] = J['spark']   # a spark on the move gets the ink line; embers and glitter don't
     J['paper'] = ([L('<rect width="800" height="800"/>', '#ecd9b0', 0, 1)], 800, 800, dict(strip=110, wear=.6, relief=.7, shadow=False, tile=True, seed=14))
     # Dice: a slightly wonky cube seen from just above. The symbol is drawn flat on top by the game.
     for k, (face, lid) in dict(keep=('#ffc93c', '#ffe08a'), send=('#2467b5', '#5a93d3'), fire=('#cc2f1d', '#ea6a4c'), back=('#33253f', '#5b4a69'), wild=('#66319a', '#9565c4')).items():
@@ -126,6 +127,25 @@ def jobs():
             200, 200, dict(seed=20 + len(k) * 3, strip=62, wear=.18, relief=.8, lump=1.4))
     J['grain'] = ([L('<rect width="400" height="400"/>', '#f4efe6', 0, 1)], 400, 400, dict(strip=90, wear=0, relief=.9, shadow=False, tile=True, seed=15))
     J.update(scenery()); return J
+
+# Ink: a brushed charcoal line round the things you play with, so they stand off whatever is behind them. Scenery never
+# gets one. Width is a share of the picture; it swells and thins by about a fifth, and its edge is a little rough.
+INKED = {**{n: .025 for n in ANIMALS}, 'ghost': .025, 'die': .027, 'token': .03}
+def ink(im, share, seed):
+    from scipy.ndimage import gaussian_filter, distance_transform_edt as edt
+    a = np.asarray(im, float) / 255; n = im.width; r = np.random.default_rng(seed); m = a[..., 3] > .6
+    wob = lambda q: (lambda g: g / g.std())(gaussian_filter(r.normal(size=m.shape), n * q))
+    off = np.where(m, .5 - edt(m), edt(~m) - .5); w = n * share * (1 + .2 * np.clip(wob(.03), -1.6, 1.6)); rough = n * .0022 * wob(.005)
+    k = (np.clip(w * .6 + rough - off + .5, 0, 1) * np.clip(off + w * .4 + .5, 0, 1))[..., None]
+    A = k + a[..., 3:] * (1 - k); c = (np.array([43, 32, 48]) / 255 * k + a[..., :3] * a[..., 3:] * (1 - k)) / np.maximum(A, 1e-4)
+    return Image.fromarray((np.clip(np.dstack([c, A]), 0, 1) * 255).astype('uint8'))
+# The same line round the four edges of a square, for the cubes you flick
+def frame():
+    from scipy.ndimage import gaussian_filter
+    r = np.random.default_rng(12); N = 260; y, x = np.mgrid[0:N, 0:N] + .5; g = lambda q: (lambda v: v / v.std())(gaussian_filter(r.normal(size=(N, N)), q, mode='wrap'))
+    R = 26; q = np.abs(np.stack([x, y]) - N / 2) - (N / 2 - R); d = R - (np.hypot(*np.maximum(q, 0)) + np.minimum(q.max(0), 0))
+    k = np.clip(N * .026 * (1 + .22 * np.clip(g(9), -1.6, 1.6)) + .5 * g(1.6) - d + .5, 0, 1)
+    Image.fromarray(np.dstack([np.full((N, N), v) for v in (43, 32, 48)] + [k * 255]).astype('uint8')).save(f'{OUT}/frame.webp', quality=88, method=6)
 
 # Torn paper: a flat parchment middle, with fibres only along the rip.
 def torn():
@@ -172,13 +192,15 @@ def title():
 
 def make(job):
     n, (lay, w, h, kw) = job
-    im = sculpt(lay, w, h, **kw)
+    im = sculpt(lay, w, h, **kw); line = INKED.get(n.split('-')[0])
+    if line: im = ink(im, line, kw.get('seed', 1))
     im.save(f'{OUT}/{n}.webp' if n[0] != '_' and n != 'paper' else f'{tempfile.gettempdir()}/{n}.png', quality=84, method=6); return n
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True); J = {**jobs(), **title()}
-    if len(sys.argv) > 1: J = {k: v for k, v in J.items() if sys.argv[1] in k}
+    if len(sys.argv) > 1: J = {k: v for k, v in J.items() if sys.argv[1] in k or (sys.argv[1] == 'inked' and k.split('-')[0] in INKED)}
     if len(sys.argv) < 2 or 'tex' in sys.argv[1]: texture().save(f'{OUT}/tex.webp', quality=92, method=6)
     if len(sys.argv) < 2 or sys.argv[1] in ('edge', 'card', 'torn'): torn()
+    if len(sys.argv) < 2 or sys.argv[1] in ('frame', 'inked'): frame()
     with Pool(4) as p: print(len(p.map(make, J.items(), chunksize=1)), 'made')
     for n, s in (('fire', 400), ('wick', 160)):   # three poses side by side
         if f'_{n}0' in J:

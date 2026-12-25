@@ -115,3 +115,15 @@ export function repaint(px, n, wobble = () => [0, 0], paints = 7) {
   }
   return high;
 }
+
+// A brushed charcoal line just inside the edge, like the one the animal masks have (see `ink` in tools/assets.py).
+export function inkEdge(px, dist, n = SIZE) {
+  for (let i = 0; i < n * n; i++) {
+    const x = (i % n) / n, y = Math.floor(i / n) / n, w = n * 0.027 * (1 + 0.12 * Math.sin(x * 21 + y * 9) + 0.1 * Math.sin(y * 34 - x * 13) + 0.04 * Math.sin((x + y * 1.7) * 140));
+    const k = Math.max(0, Math.min(1, w - dist[i] + 1)); if (!px[i * 4 + 3] || !k) continue;
+    [43, 32, 48].forEach((v, c) => { px[i * 4 + c] = px[i * 4 + c] * (1 - k) + v * k; });
+  }
+  return px;
+}
+// How far each pixel is from the edge of what's painted, ignoring its soft shadow
+export const inside = (px, n) => distances(Uint8Array.from({ length: n * n }, (_, i) => (px[i * 4 + 3] > 150 ? 255 : 0)), n);

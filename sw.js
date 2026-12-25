@@ -1,5 +1,5 @@
 // Fresh files when online, the last copy when offline.
-const CACHE = 'last-spark-11';
+const CACHE = 'last-spark-12';
 const FILES = [
   './', 'manifest.webmanifest', 'css/style.css', 'fonts/grandstander.woff2',
   'fonts/londrina-solid-latin-900-normal.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'js/art.js',
@@ -17,10 +17,10 @@ const FILES = [
   'art/eyes-frown.webp', 'art/eyes-happy.webp', 'art/eyes-joy.webp', 'art/eyes-lids.webp', 'art/eyes-out.webp',
   'art/eyes-sad.webp', 'art/eyes-tears.webp', 'art/eyes-worried.webp', 'art/fire.webp', 'art/fox-angry.webp',
   'art/fox-happy.webp', 'art/fox-joy.webp', 'art/fox-out.webp', 'art/fox-sad.webp', 'art/fox-worried.webp',
-  'art/frog-angry.webp', 'art/frog-happy.webp', 'art/frog-joy.webp', 'art/frog-out.webp', 'art/frog-sad.webp',
-  'art/frog-worried.webp', 'art/ghost.webp', 'art/grain.webp', 'art/lion-angry.webp', 'art/lion-happy.webp',
-  'art/lion-joy.webp', 'art/lion-out.webp', 'art/lion-sad.webp', 'art/lion-worried.webp', 'art/logs.webp',
-  'art/monkey-angry.webp', 'art/monkey-happy.webp', 'art/monkey-joy.webp', 'art/monkey-out.webp',
+  'art/frame.webp', 'art/frog-angry.webp', 'art/frog-happy.webp', 'art/frog-joy.webp', 'art/frog-out.webp',
+  'art/frog-sad.webp', 'art/frog-worried.webp', 'art/ghost.webp', 'art/grain.webp', 'art/lion-angry.webp',
+  'art/lion-happy.webp', 'art/lion-joy.webp', 'art/lion-out.webp', 'art/lion-sad.webp', 'art/lion-worried.webp',
+  'art/logs.webp', 'art/monkey-angry.webp', 'art/monkey-happy.webp', 'art/monkey-joy.webp', 'art/monkey-out.webp',
   'art/monkey-sad.webp', 'art/monkey-worried.webp', 'art/owl-angry.webp', 'art/owl-happy.webp',
   'art/owl-joy.webp', 'art/owl-out.webp', 'art/owl-sad.webp', 'art/owl-worried.webp', 'art/panda-angry.webp',
   'art/panda-happy.webp', 'art/panda-joy.webp', 'art/panda-out.webp', 'art/panda-sad.webp',
@@ -32,7 +32,7 @@ const FILES = [
   'art/shark-happy.webp', 'art/shark-joy.webp', 'art/shark-out.webp', 'art/shark-sad.webp',
   'art/shark-worried.webp', 'art/smoke.webp', 'art/spark.webp', 'art/spray.webp', 'art/tex.webp',
   'art/tiger-angry.webp', 'art/tiger-happy.webp', 'art/tiger-joy.webp', 'art/tiger-out.webp',
-  'art/tiger-sad.webp', 'art/tiger-worried.webp', 'art/title.webp', 'art/wick.webp',
+  'art/tiger-sad.webp', 'art/tiger-worried.webp', 'art/title.webp', 'art/token.webp', 'art/wick.webp',
 ];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));

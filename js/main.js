@@ -3,7 +3,7 @@ import * as R from './rules.js';
 import { createMotion } from './motion.js';
 import { ANIMALS, mask, tile, img, bonfire, fireSize, phone, arrow, icon, preload } from './art.js';
 import * as F from './faces.js';
-import { makerHtml, startMaker, closeMaker } from './maker.js';
+import { makerHtml, startMaker, closeMaker, inkOld } from './maker.js';
 import { createBlow, listen } from './blow.js';
 import { sfx, wake, setSound } from './feel.js';
 
@@ -411,7 +411,7 @@ function aim() {
   say($('#head').textContent);
   const [ax, ay] = middle($(`#seat${s.turn}`)), [bx, by] = middle(target(dir));
   for (let i = 0; i < 4; i++) {
-    const e = sparkAt('trail', 24), at = (k) => `translate(${ax + (bx - ax) * k - 12}px,${ay + (by - ay) * k - 12}px)`;
+    const e = sparkAt('trail', 24, 'token'), at = (k) => `translate(${ax + (bx - ax) * k - 12}px,${ay + (by - ay) * k - 12}px)`;
     if (calm) e.style.transform = at(0.35 + i * 0.13);
     else e.animate([{ transform: `${at(0.25)} scale(.3)` }, { transform: `${at(0.6)} rotate(90deg) scale(1.15)` }, { transform: `${at(0.95)} rotate(180deg) scale(.4)` }], { duration: 1200, delay: i * 300 - 1200, iterations: Infinity, easing: 'steps(6)' });
   }
@@ -484,7 +484,7 @@ function preview(o) {
 const unpreview = (q = '') => document.querySelectorAll(`.delta${q}`).forEach((e) => e.remove());
 function fly(from, to, delay, leaves, lands, then) {
   const me = run; bump(leaves, -1);
-  const a = from.getBoundingClientRect(), b = to.getBoundingClientRect(), el = sparkAt('', 54);
+  const a = from.getBoundingClientRect(), b = to.getBoundingClientRect(), el = sparkAt('', 54, 'token');
   // Thrown in an arc, so the whole table sees who it's going to
   const c = (r) => [r.left + r.width / 2 - 27, r.top + r.height / 2 - 27], [x0, y0] = c(a), [x1, y1] = c(b), up = 50 + Math.hypot(x1 - x0, y1 - y0) * 0.22, N = 10;
   const an = el.animate(Array.from({ length: N + 1 }, (_, k) => { const t = k / N; return { transform: `translate(${x0 + (x1 - x0) * t}px,${y0 + (y1 - y0) * t - up * 4 * t * (1 - t)}px) rotate(${300 * t}deg) scale(${1 + Math.sin(t * Math.PI) * 0.35 - t * 0.3})` }; }), { duration: calm ? 150 : 550, delay, easing: 'cubic-bezier(.3,0,.6,1)', fill: 'both' });
@@ -614,4 +614,5 @@ document.addEventListener('click', (e) => {
 document.addEventListener('input', (e) => { if (e.target.dataset.name) { save.names[+e.target.dataset.name] = e.target.value; store(); } });
 
 render();
+inkOld(F.all()).then((done) => { if (done) { F.saveAll(); if (atHome && page === 'home' && !document.querySelector('input:focus')) render(); } });
 if ('serviceWorker' in navigator && !/^(localhost|127\.)/.test(location.hostname) && !/claude/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});

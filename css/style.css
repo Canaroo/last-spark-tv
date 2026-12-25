@@ -4,7 +4,7 @@
    One meaning per colour: mustard = yours and prizes, blue = passed on, red = burns, orange = the fire, teal = ghosts, green = go. */
 @font-face{font-family:Londrina;src:url(../fonts/londrina-solid-latin-900-normal.woff2) format('woff2');font-weight:900;font-display:swap}
 @font-face{font-family:Grandstander;src:url(../fonts/grandstander.woff2) format('woff2');font-weight:100 900;font-display:swap;ascent-override:82.2%;descent-override:17.6%;line-gap-override:0%}
-:root{color-scheme:light;--ink:#1d1426;--paper:#fffaf0;--yellow:#ffc93c;--blue:#1f5fa8;--red:#c4291a;--green:#19734a;--orange:#e07a2a;--teal:#2c7f86;--card:#a87a48;--line:#d9cfc0;--cut:14px 18px 13px 17px/17px 13px 18px 14px}
+:root{color-scheme:light;--ink:#1d1426;--paper:#fffaf0;--yellow:#ffc93c;--blue:#1f5fa8;--red:#c4291a;--green:#19734a;--orange:#e07a2a;--teal:#2c7f86;--char:#2b2030;--wob:47% 53% 51% 49%/53% 48% 52% 47%;--card:#a87a48;--line:#d9cfc0;--cut:14px 18px 13px 17px/17px 13px 18px 14px}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
 body{background:#6d4a3c;color:var(--ink);font:600 17px/1.35 Grandstander,'Trebuchet MS',sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;overscroll-behavior:none;user-select:none}
@@ -19,7 +19,7 @@ button{min-height:52px;padding:8px 16px;border:3px solid var(--ink);border-radiu
 button:active{transform:translateY(3px)}
 button:focus-visible,input:focus-visible{outline:4px solid var(--blue);outline-offset:2px}
 button:disabled{background:#e4ddd2;border-color:#8d8577;color:#5d564b;cursor:default}
-.go{background:var(--green);border-color:var(--green);color:#fff;font-size:22px;min-height:62px}
+.go{background:var(--green);border-color:var(--char);color:#fff;font-size:22px;min-height:62px}
 /* Glued cardboard: a corrugated side that squashes flat when pressed */
 .go,.row>button,.panel>button,#acts button,dialog>button,.poster button,#snuffs button,.count button{position:relative;margin-bottom:6px;box-shadow:0 6px 0 var(--card),0 11px 9px #1d142638;transition:transform .08s ease-out,box-shadow .08s ease-out}
 .go::after,.row>button::after,.panel>button::after,#acts button::after,dialog>button::after,.poster button::after,#snuffs button::after,.count button::after{content:'';position:absolute;left:14px;right:14px;top:calc(100% + 4px);height:4px;background:repeating-linear-gradient(90deg,#7d5730 0 2px,#d3a872 2px 5px)}
@@ -52,7 +52,7 @@ button:active::after{opacity:0}button small{display:block;font-size:16px;font-we
 /* The table */
 .board{position:relative;flex:1;min-height:236px}
 .clearing{position:relative;flex:1;min-height:0;overflow:clip;overflow-clip-margin:60px}.clearing .fire{top:72%}@media(max-height:760px){.clearing .fire{display:none}}
-.fire{position:absolute;left:50%;top:49%;width:min(36%,22vh);transform:translate(-50%,-58%);text-align:center}
+.fire{position:absolute;left:50%;top:45.5%;width:min(36%,22vh);transform:translate(-50%,-58%);text-align:center}
 .flames{display:block;width:88%;aspect-ratio:1;margin:0 auto -24%;background:url(../art/fire.webp) 0 0/300% 100%;transform:scale(var(--k));transform-origin:50% 88%;transition:transform .5s steps(4);animation:pose .5s steps(1) infinite}
 .logs{position:relative;width:100%}
 .glow{position:absolute;inset:-75%;background:radial-gradient(closest-side,#ffb34580,#ffb03a00)}
@@ -62,8 +62,10 @@ button:active::after{opacity:0}button small{display:block;font-size:16px;font-we
 .seat .mask{width:62px;height:62px;isolation:isolate;margin-left:34px}
 /* A plain paper coin behind each mask lifts it off the scenery */
 .seat .mask:not(.ghost)::before{content:'';position:absolute;inset:-7%;z-index:-1;border-radius:50%;background:var(--paper)}
-.seat.now .mask:not(.ghost)::before{box-shadow:0 0 0 5px var(--yellow)}
+.seat.now .mask:not(.ghost)::before{border-radius:var(--wob);box-shadow:0 0 0 5px var(--yellow),0 0 0 7px var(--char)}
 .tag{max-width:100%;margin-top:7px;overflow:hidden;text-overflow:ellipsis}
+/* Spark counts: hand-cut, never a perfect circle */
+.seat>b:not(.gone),.fighter>b,.holds b{border-color:var(--char)!important;border-radius:var(--wob)!important}
 .seat.now{z-index:1}.seat.now{width:136px}.seat.now .mask{width:86px;height:86px;margin-left:56px}.seat.now .tag{background:var(--yellow);color:var(--ink);margin-top:11px;font-size:16px}
 /* How many sparks each player holds: the biggest thing on the table, beside the mask and never on its face */
 .seat>b{position:absolute;left:0;top:4px;z-index:1;min-width:48px;height:48px;padding:0 5px;display:grid;place-items:center;border-radius:24px;background:var(--yellow);border:3px solid var(--ink);font:900 34px/1 Grandstander,sans-serif}
@@ -165,10 +167,11 @@ button:active::after{opacity:0}button small{display:block;font-size:16px;font-we
 .live .cube3::before{content:'';position:absolute;inset:-26%;border-radius:50%;background:radial-gradient(circle,#ffc93c 38%,#ffc93c00 70%);animation:halo 1.1s ease-in-out infinite alternate}
 .live:not(.going) .cube3::after{content:'';position:absolute;z-index:2;left:36%;top:52%;width:34px;height:34px;border-radius:50%;background:#fffaf0;border:4px solid var(--ink);animation:finger 1.5s ease-in-out infinite;pointer-events:none}
 .rest,.turn{position:absolute;inset:0;transform-style:preserve-3d}.rest{transform:rotateX(-15deg) rotateY(-20deg)}
-.side{position:absolute;inset:0;border-radius:9%;overflow:hidden;backface-visibility:hidden;background:#5b2a86}.side>i{position:absolute;inset:0;background:#1d1426;opacity:0}
+.side{position:absolute;inset:0;border-radius:10%;overflow:hidden;backface-visibility:hidden;background:var(--char)}.side>i{position:absolute;inset:0;background:#1d1426;opacity:0}
+.side::after{content:'';position:absolute;inset:0;background:url(../art/frame.webp) 0 0/100% 100%}
 .print,.print>span{position:absolute;inset:0;display:grid;place-items:center}
-.deed{background:url(../art/grain.webp) 0 0/190px,#a263dc;background-blend-mode:multiply;color:#fff;box-shadow:inset 0 0 0 4px #ffffff30}.deed svg{width:62%;height:62%;fill:currentColor}.deed.ask{color:var(--yellow)}
-.print .who{background:url(../art/grain.webp) 0 0/190px,var(--w);background-blend-mode:multiply;box-shadow:inset 0 0 0 4px #ffffff55}.print .mask{width:84%;height:84%}.print .face{animation:none}
+.deed{background:url(../art/grain.webp) 0 0/190px,#a263dc;background-blend-mode:multiply;color:#fff}.deed svg{width:62%;height:62%;fill:currentColor}.deed.ask{color:var(--yellow)}
+.print .who{background:url(../art/grain.webp) 0 0/190px,var(--w);background-blend-mode:multiply}.print .mask{width:84%;height:84%}.print .face{animation:none}
 @keyframes halo{from{transform:scale(.94);opacity:.75}to{transform:scale(1.06)}}
 @keyframes finger{0%{transform:translate(-70%,30%) scale(1.15);opacity:0}20%{opacity:1}70%{transform:translate(120%,-60%) scale(1);opacity:1}90%,100%{transform:translate(170%,-85%) scale(1.1);opacity:0}}
 #acts{display:grid;gap:13px;align-content:start}
