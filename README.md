@@ -17,7 +17,8 @@ The numbers are at the top of `js/rules.js`; run `npm run simulate` after changi
   then two. Together these keep every seat's chances about equal.
 - **Invasions:** a ghost may take over a roll after everyone has seen it. Three keeps scare ghosts off, and the player
   can spray one ghost away for the round or steal a spark from the fire.
-- **The showdown:** when two are left they roll a die each. The higher takes the stake, which rises every clash.
+- **The showdown:** when two are left they roll a die each. The higher takes the stake, which rises every clash. Once a showdown, a ghost may
+  barge in and choose whose number is rolled again.
 - **Wild turns** replace the dice: one spin picks one of six events, a second picks who. They never put anyone out.
 
 ## Two styles, on purpose

@@ -268,12 +268,29 @@ async function doClash() {
   busy = false; if (!atHome) set(R.clash(s, rng));
 }
 async function playClash() {
-  const me = run, { who, roll, stake } = s.duel, c = R.clashResult(s);
+  const me = run, { who, roll } = s.duel;
   for (const k of [0, 1]) {
     await wait(k ? 900 : 600); if (me !== run) return;
     const d = $(`#seat${who[k]} .num`); d.className = 'num pop'; d.textContent = roll[k]; sfx.keep();
   }
   await wait(450); if (me !== run) return;
+  if (!R.barged(s)) { finishClash(); return; }
+  // Let the numbers sink in, then the ghost bursts through the middle and picks one
+  const g = s.duel.ghost; $('#head').textContent = `${s.players[R.clashResult(s).winner].name} wins it...`; $('#does').textContent = '';
+  await wait(900); if (me !== run) return;
+  sfx.boo(); $('.versus').innerHTML = pm(g, 'out', 'swoop', true); $('#head').textContent = `${s.players[g].name}'s ghost barges in!`; say($('#head').textContent); $('.panel .hint')?.remove();
+  $('#does').textContent = `${s.players[g].name}, whose number do you roll again?`;
+  $('#acts').innerHTML = `<div class="row">${who.map((i, k) => `<button data-do="meddle" data-i="${k}">${name(i)}'s ${roll[k]}</button>`).join('')}</div>`;
+}
+async function doMeddle(k) {
+  if (!R.barged(s)) return;
+  const me = run, g = s.duel.ghost, d = $(`#seat${s.duel.who[k]} .num`); s = save.night = R.meddle(s, k, rng); store();
+  $('#acts').innerHTML = ''; $('#does').textContent = ''; $('#head').textContent = `${s.players[g].name} rolls it again`;
+  d.className = 'num shake'; d.textContent = '?'; sfx.rattle(); await wait(1000); if (me !== run) return;
+  d.className = 'num pop'; d.textContent = s.duel.roll[k]; sfx.keep(); await wait(700); if (me === run) finishClash();
+}
+async function finishClash() {
+  const me = run, { stake } = s.duel, c = R.clashResult(s);
   if (!c) { $('#head').textContent = 'A tie!'; $('#does').textContent = `The stakes go up to ${stake + 1}.`; say(`A tie. Now for ${stake + 1}`); sfx.slap(); await wait(1500); if (me === run) set(R.clashed(s)); return; }
   const from = $(`#seat${c.loser}`), to = $(`#seat${c.winner}`), all = c.n === s.players[c.loser].sparks;
   to.querySelector('.num').classList.add('best'); $('#head').textContent = `${s.players[c.winner].name} takes ${all ? 'the lot' : c.n}!`; $('#does').textContent = ''; say($('#head').textContent);
@@ -519,7 +536,7 @@ const acts = {
   },
   bin(b) { const f = b.dataset.f; if (b.textContent !== 'Really?') { picker(f); return; } F.remove(f); save.faces = F.fill(save.faces, save.names.length); store(); render(); picker(); },
   spray(b) { doSpray(+b.dataset.i); }, mic() { $('#how').textContent = 'Say yes to the microphone'; hear(); }, pinch() { blowOut(); },
-  take() { set(R.take(s, rng)); }, spin() { doSpin(); }, clash() { doClash(); }, roll() { doRoll(); }, push() { doRoll(true); },
+  take() { set(R.take(s, rng)); }, spin() { doSpin(); }, clash() { doClash(); }, meddle(b) { doMeddle(+b.dataset.i); }, roll() { doRoll(); }, push() { doRoll(true); },
   keep() { $('#acts').innerHTML = ''; if (R.outcome(s).steal) flySteal(); else { unpreview(); react(s.turn, 'joy'); finishTurn(1500); } }, async send() {
     // One at a time, so everyone gets their moment
     const me = run, o = R.outcome(s); motion.arm('off'); $('#acts').innerHTML = '';
@@ -527,7 +544,7 @@ const acts = {
   },
   next() { set(R.advance(s)); },
   how() {
-    menu.innerHTML = `<h2>How to play</h2><ul><li>You start with 3 sparks. Shake to roll a die for each, up to 3.</li><li><b>Spark:</b> keep it. <b>Arrow:</b> tilt to pass it. <b>Flame:</b> tip it into the fire.</li><li><b>Push your luck</b> once a round to roll again.</li><li>In about the second lap <b>the fire roars</b>: half of every die burns.</li><li><b>Wild turn:</b> spin for what happens, then who to. It can't put you out.</li><li>No sparks? You're a <b>ghost</b>, and may take over someone's roll. A neighbor's spark brings you back.</li><li><b>Three keeps:</b> steal a spark from the fire, or spray one ghost away for the round.</li><li><b>Final two:</b> a showdown. The higher number takes sparks.</li><li>The last one lit scores the fire. A right guess scores 3.</li></ul><button class="go" data-do="close">Got it</button>`;
+    menu.innerHTML = `<h2>How to play</h2><ul><li>You start with 3 sparks. Shake to roll a die for each, up to 3.</li><li><b>Spark:</b> keep it. <b>Arrow:</b> tilt to pass it. <b>Flame:</b> tip it into the fire.</li><li><b>Push your luck</b> once a round to roll again.</li><li>In about the second lap <b>the fire roars</b>: half of every die burns.</li><li><b>Wild turn:</b> spin for what happens, then who to. It can't put you out.</li><li>No sparks? You're a <b>ghost</b> and may take over rolls. A neighbor's spark revives you.</li><li><b>Three keeps:</b> steal a spark from the fire, or spray one ghost away.</li><li><b>Final two:</b> a showdown. High number takes sparks. Ghosts may meddle.</li><li>The last one lit scores the fire. A right guess scores 3.</li></ul><button class="go" data-do="close">Got it</button>`;
     if (!menu.open) menu.showModal();
   },
   menu() {

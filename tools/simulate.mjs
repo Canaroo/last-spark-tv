@@ -5,10 +5,10 @@ const loss = (s) => s.dice.filter((d) => d !== 'keep').length;
 // Push once at least `t` sparks would leave (0 = push the first roll, 9 = never)
 const bot = (t) => (s) => loss(s) >= t;
 function round(n, bots, first = 0) {
-  let s = R.newNight(Array(n).fill('x')), out = 0, sprays = 0, roarAt = 0, wilds = 0, clashes = 0;
+  let s = R.newNight(Array(n).fill('x')), out = 0, sprays = 0, roarAt = 0, wilds = 0, clashes = 0, barges = 0;
   s.calls.forEach((_, i) => { s = R.call(s, i, Math.floor(rnd() * n)); }); s = R.light(s); s.turn = first;
   while (s.phase !== 'over') {
-    if (s.phase === 'showdown') { s = R.clashed(R.clash(s, rnd)); clashes++; if (s.phase === 'snuff') s = R.snuffed(s); continue; }
+    if (s.phase === 'showdown') { s = R.clash(s, rnd); if (R.barged(s)) { s = R.meddle(s, rnd() < 0.5 ? 0 : 1, rnd); barges++; } s = R.clashed(s); clashes++; if (s.phase === 'snuff') s = R.snuffed(s); continue; }
     s = R.take(s, rnd);
     if (s.phase === 'wild') { s = R.wilded(R.spin(R.spin(s, rnd), rnd)); wilds++; if (s.phase === 'roar') { roarAt = s.turns; s = R.roared(s); } continue; }
     s = R.roll(s, rnd);
@@ -17,7 +17,7 @@ function round(n, bots, first = 0) {
     else if (R.canPush(s) && bots[s.turn](s)) s = R.push(s, rnd);
     s = R.settle(s); if (s.phase === 'snuff') { out ||= s.turns; s = R.snuffed(s); } if (s.phase === 'roar') { roarAt = s.turns; s = R.roared(s); }
   }
-  return { turns: s.turns, winner: s.result.winner, fire: s.fire, haunts: s.players.reduce((a, p) => a + p.haunts, 0), sprays, out, roarAt, wilds, clashes };
+  return { turns: s.turns, winner: s.result.winner, fire: s.fire, haunts: s.players.reduce((a, p) => a + p.haunts, 0), sprays, out, roarAt, wilds, clashes, barges };
 }
 const pct = (x) => (100 * x).toFixed(1) + '%';
 
@@ -25,7 +25,7 @@ console.log('Pacing (everyone pushes when 2+ sparks would leave)');
 for (let n = 3; n <= 8; n++) {
   const r = Array.from({ length: N }, () => round(n, Array(n).fill(bot(2)))), mean = (f) => r.reduce((a, x) => a + f(x), 0) / N;
   const t = r.map((x) => x.turns).sort((a, b) => a - b), seat = Array(n).fill(0); r.forEach((x) => seat[x.winner]++);
-  console.log(`${n} players: median ${t[N / 2]} turns, slowest 5% over ${t[N * 0.95]}, first out at ${mean((x) => x.out).toFixed(0)}, showdown ${mean((x) => x.clashes).toFixed(1)} clashes, roared in ${pct(mean((x) => +!!x.roarAt))}, invasions ${mean((x) => x.haunts).toFixed(1)} (none in ${pct(mean((x) => +!x.haunts))}), wild turns ${mean((x) => x.wilds).toFixed(1)}, sprayed ${pct(mean((x) => x.sprays))}, fire ${mean((x) => x.fire).toFixed(1)}, wins by seat ${seat.map((x) => pct(x / N)).join(' ')}`);
+  console.log(`${n} players: median ${t[N / 2]} turns, slowest 5% over ${t[N * 0.95]}, first out at ${mean((x) => x.out).toFixed(0)}, showdown ${mean((x) => x.clashes).toFixed(1)} clashes (ghost in ${pct(mean((x) => x.barges))}), roared in ${pct(mean((x) => +!!x.roarAt))}, invasions ${mean((x) => x.haunts).toFixed(1)} (none in ${pct(mean((x) => +!x.haunts))}), wild turns ${mean((x) => x.wilds).toFixed(1)}, sprayed ${pct(mean((x) => x.sprays))}, fire ${mean((x) => x.fire).toFixed(1)}, wins by seat ${seat.map((x) => pct(x / N)).join(' ')}`);
 }
 console.log('\nWhen to push (one 4-player seat uses the plan, the others push at 2+; fair share 25%)');
 for (const [name, t] of [['never', 9], ['first roll', 0], ['1+ leaving', 1], ['2+ leaving', 2], ['3 leaving', 3]]) {

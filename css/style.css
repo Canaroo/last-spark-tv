@@ -157,12 +157,16 @@ button:disabled{background:#e4ddd2;border-color:#8d8577;color:#5d564b;box-shadow
 .haunters:has(:nth-child(3)) button{flex-direction:column;gap:2px;padding:5px}.haunters:has(:nth-child(3)) em{white-space:nowrap}
 
 /* The showdown: two masks, two numbers */
-.ring{--c:#1b2347}.arena{display:flex;align-items:center;justify-content:center;gap:6px;padding:0 10px}
+.ring{--c:#1b2347}.arena{overflow-x:clip;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 10px}
 .panel p{overflow-wrap:anywhere}.fighter{position:relative;flex:1;display:grid;grid-template-columns:100%;justify-items:center}.fighter .mask{width:min(29vw,17vh);height:min(29vw,17vh);margin-left:14px}.fighter .tag{background:var(--paper);color:var(--ink);font-size:18px;margin-top:10px}
 .fighter>b{position:absolute;left:2px;top:-14px;z-index:1;min-width:62px;height:62px;padding:0 6px;display:grid;place-items:center;border-radius:31px;background:var(--yellow);border:3px solid var(--ink);font:900 46px/1 Grandstander,sans-serif}
 .num{display:grid;place-items:center;width:min(26vw,13vh);height:min(26vw,13vh);margin-top:16px;border-radius:20px 23px 19px 22px;background:var(--paper);color:var(--ink);font:900 min(17vw,9vh)/1 Grandstander,sans-serif}
 .num.shake{animation:rattle .32s steps(1) infinite}.num.pop{animation:flip .3s steps(4)}.num.best{background:var(--yellow)}
-.arena+.panel{min-height:270px}.versus{color:#fff;font:900 36px/1 Londrina,Impact,sans-serif}
+.arena+.panel{min-height:270px}.versus{flex:none;display:grid;place-items:center;width:30px;color:#fff;font:900 36px/1 Londrina,Impact,sans-serif}
+
+.row [data-do=meddle]{min-width:0;flex:1 1 0;overflow-wrap:anywhere}
+/* the ghost ends up between the two numbers, covering neither */
+.versus{--g:min(22vw,11vh);position:relative}.versus .mask{position:absolute;width:var(--g);height:var(--g);left:calc(50% - var(--g)/2);top:calc(50% + min(14.5vw,8.5vh) + 28px - var(--g)/2);z-index:6}
 
 /* Grudges */
 h3{margin:0;font:900 28px/1.1 Londrina,Impact,sans-serif}.grudges{display:grid;gap:6px;text-align:left}.grudges h3{text-align:center}

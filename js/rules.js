@@ -8,6 +8,7 @@ export const INVADE = 0.4, INVADE_GAP = 3;
 // Wild turns replace the dice: one spin says what happens, a second says to whom. None of them can put anyone out.
 export const WILD = 0.15, WILD_GAP = 4, WILD_FIRE = 3;   // chance a turn, turns between two, sparks the fire must hold
 export const EVENTS = ['jackpot', 'double', 'payup', 'swap', 'gust', 'shelter'];
+export const MEDDLE = 0.4;   // how often a ghost barges into a clash, once a showdown at most
 export const START = 3, MAX_DICE = 3, CALL_POINTS = 3, ROUNDS = 5;
 export const MIN_PLAYERS = 3, MAX_PLAYERS = 8;
 
@@ -83,7 +84,19 @@ export const grudges = (s) => Object.entries(s.grudges || {}).map(([k, n]) => { 
 // The final two roll one die each. The higher takes the stake, which goes up by one every clash, ties included.
 export function clash(s, rng) {
   need(s, 'showdown'); if (s.duel.roll) throw new Error('Already rolled');
-  return { ...s, duel: { ...s.duel, roll: [0, 1].map(() => 1 + Math.floor(rng() * 6)) } };
+  const next = { ...s, duel: { ...s.duel, roll: [0, 1].map(() => 1 + Math.floor(rng() * 6)), ghost: null, blame: null } };
+  const g = s.players.map((_, i) => i).filter((i) => !s.players[i].sparks && !banished(s, i));
+  if (g.length && !s.duel.meddled && clashResult(next) && rng() < MEDDLE) next.duel.ghost = pickOne(g, rng);
+  return next;
+}
+export const barged = (s) => s.phase === 'showdown' && Number.isInteger(s.duel.ghost);
+// The ghost picks one of the two numbers (0 or 1) to be rolled again.
+export function meddle(s, k, rng) {
+  if (!barged(s)) throw new Error('No ghost here');
+  const g = s.duel.ghost, before = clashResult(s), roll = s.duel.roll.map((v, i) => (i === k ? 1 + Math.floor(rng() * 6) : v));
+  const next = { ...s, players: s.players.map((p, i) => (i === g ? { ...p, haunts: (p.haunts || 0) + 1 } : p)), duel: { ...s.duel, roll, ghost: null, meddled: true } };
+  const after = clashResult(next); if (after && after.winner !== before.winner) next.duel.blame = g;   // changed who won: that's a grudge
+  return next;
 }
 export function clashResult(s) {
   const { who, roll, stake } = s.duel; if (roll[0] === roll[1]) return null;
@@ -91,11 +104,11 @@ export function clashResult(s) {
   return { winner: who[w], loser: who[1 - w], n: Math.min(stake, s.players[who[1 - w]].sparks) };
 }
 export function clashed(s) {
-  need(s, 'showdown');
+  need(s, 'showdown'); if (barged(s)) throw new Error('The ghost goes first');
   const c = clashResult(s), next = { ...s, duel: { ...s.duel, stake: s.duel.stake + 1, roll: null } };
   if (!c) return next;
   next.players = s.players.map((p, i) => ({ ...p, sparks: p.sparks + (i === c.winner ? c.n : i === c.loser ? -c.n : 0) }));
-  next.grudges = rob(s.grudges, c.loser, c.winner, c.n);
+  next.grudges = rob(s.grudges, c.loser, s.duel.blame ?? c.winner, c.n);
   return next.players[c.loser].sparks ? next : { ...finish(next), phase: 'snuff', then: 'over', out: c.loser, ghosted: false };
 }
 // The next player with sparks is up, and the fire may start to roar. With two left, they have it out.

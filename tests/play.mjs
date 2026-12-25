@@ -37,7 +37,8 @@ const jump = async (p, patch) => { await p.evaluate((x) => { const v = JSON.pars
 const phase = (p, x, not) => p.waitForFunction(([x, not]) => (JSON.parse(localStorage.getItem('last-spark-1')).night.phase === x) !== !!not, [x, not]);
 const night = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('last-spark-1')).night);
 // The panel slides in with pauses between its steps, which look like standing still, so wait for it to finish first.
-const tap = async (p, d, i) => { await p.waitForFunction(() => !document.getAnimations().some((a) => a.animationName === 'slide' && a.playState === 'running')); await p.click(`[data-do="${d}"]${i === undefined ? '' : `[data-i="${i}"]`}`); };
+const settled = (p) => p.waitForFunction(() => !document.getAnimations().some((a) => a.animationName === 'slide' && a.playState === 'running'));
+const tap = async (p, d, i) => { await settled(p); await p.click(`[data-do="${d}"]${i === undefined ? '' : `[data-i="${i}"]`}`); };
 // Sends readings at 60 Hz for `ms`; kind is still, shake or a tilt.
 const move = (p, kind, ms) => p.evaluate(([kind, ms]) => new Promise((done) => {
   const start = performance.now();
@@ -72,7 +73,7 @@ for (const [i, n] of ['Maya', 'Sam', 'Jo', '<b>Al</b>'].entries()) await p.fill(
 await p.screenshot({ path: `${out}2-setup.png` });
 await tap(p, 'begin');
 await p.screenshot({ path: `${out}3-call.png` });
-for (let w = 0; w < 4; w++) await p.click(`[data-w="${w}"][data-i="1"]`);
+await settled(p); for (let w = 0; w < 4; w++) await p.click(`[data-w="${w}"][data-i="1"]`);
 assert.deepEqual((await night(p)).calls, [1, 1, 1, 1]); await tap(p, 'light');
 await move(p, 'shake', 700); await move(p, 'still', 700);
 assert.equal((await night(p)).phase, 'pass', 'shaking while the phone is handed over does nothing');
@@ -109,10 +110,15 @@ await move(p, 'shake', 700); await move(p, 'still', 900); const what = (await ni
 await p.waitForSelector('.big'); await p.reload(); await tap(p, 'resume'); assert.equal((await night(p)).wild.what, what, 'reloading keeps what was spun');
 await move(p, 'shake', 700); await move(p, 'still', 900); assert.notEqual((await night(p)).wild.who, null); await phase(p, 'wild', true);
 // The showdown, shaken: Sam has one spark left and someone wins it, or a tie raises the stakes
-await jump(p, { phase: 'showdown', fire: 5, duel: { who: [0, 1], stake: 1, roll: null }, sparks: { 0: 4, 1: 3, 2: 0, 3: 0 } }); await move(p, 'still', 200); await p.screenshot({ path: `${out}6d-showdown.png` });
+await jump(p, { phase: 'showdown', fire: 5, banished: [2, 3], duel: { who: [0, 1], stake: 1, roll: null }, sparks: { 0: 4, 1: 3, 2: 0, 3: 0 } }); await move(p, 'still', 200); await p.screenshot({ path: `${out}6d-showdown.png` });
 await move(p, 'shake', 700); await move(p, 'still', 700); await p.waitForFunction(() => JSON.parse(localStorage.getItem('last-spark-1')).night.duel.roll); const duel = (await night(p)).duel; assert.equal(duel.roll.length, 2);
 await p.waitForSelector('.num.pop >> nth=1'); if (duel.roll[0] !== duel.roll[1]) { await p.waitForSelector('.fighter.acting'); await p.waitForTimeout(500); } await p.screenshot({ path: `${out}6e-clash.png` });
 await p.waitForFunction(() => JSON.parse(localStorage.getItem('last-spark-1')).night.duel.stake === 2);
+// Jo's ghost barges in and re-rolls Sam's number
+await jump(p, { phase: 'showdown', fire: 5, duel: { who: [0, 1], stake: 2, roll: [2, 6], ghost: 2, blame: null }, sparks: { 0: 3, 1: 4 } });
+await p.waitForSelector('[data-do=meddle]'); await p.waitForTimeout(1600); assert.match(await p.textContent('#head'), /Jo's ghost/); await p.screenshot({ path: `${out}6g-barge.png` });
+await p.reload(); await tap(p, 'resume'); await p.waitForSelector('[data-do=meddle]'); await tap(p, 'meddle', 1);
+await p.waitForFunction(() => { const n = JSON.parse(localStorage.getItem('last-spark-1')).night; return n.phase !== 'showdown' || n.duel.stake === 3; });
 // The winning blow
 await jump(p, { phase: 'showdown', fire: 5, duel: { who: [0, 1], stake: 3, roll: [2, 6] }, sparks: { 0: 3, 1: 4 } });
 await p.waitForSelector('#seat0.acting img[src*="-sad"]'); assert.match(await p.textContent('#head'), /Sam takes the lot/); await p.waitForTimeout(600); await p.screenshot({ path: `${out}6f-lot.png` });
@@ -126,7 +132,7 @@ await p.context().close();
 if (part === 'night') {
 p = await open(412, 839, { reducedMotion: 'reduce', deviceScaleFactor: 2 });
 await tap(p, 'setup'); await tap(p, 'drop', 3); await p.click('[data-r="3"]'); await tap(p, 'begin');
-let turns = 0, duel = false, pushed = 0; const saw = {};
+let barges = 0, turns = 0, duel = false, pushed = 0; const saw = {};
 for (;;) {
   const st = await night(p); saw[st.phase] = (saw[st.phase] || 0) + 1;
   if (st.phase === 'done') break;
@@ -136,7 +142,8 @@ for (;;) {
   else if (st.phase === 'wild') { await tap(p, 'spin'); await p.waitForSelector('.big'); await tap(p, 'spin'); await phase(p, 'wild', true); }
   else if (st.phase === 'showdown') {
     if (!duel) { duel = true; await p.screenshot({ path: `${out}7-duel.png` }); }
-    if (!st.duel.roll) await tap(p, 'clash'); await p.waitForFunction((k) => { const n = JSON.parse(localStorage.getItem('last-spark-1')).night; return n.phase !== 'showdown' || n.duel.stake > k; }, st.duel.stake);
+    if (!st.duel.roll) { await tap(p, 'clash'); await p.waitForFunction((k) => { const n = JSON.parse(localStorage.getItem('last-spark-1')).night; return n.phase !== 'showdown' || n.duel.roll || n.duel.stake > k; }, st.duel.stake); continue; }
+    if (Number.isInteger(st.duel.ghost)) { await tap(p, 'meddle', 0); barges++; } await p.waitForFunction((k) => { const n = JSON.parse(localStorage.getItem('last-spark-1')).night; return n.phase !== 'showdown' || n.duel.stake > k; }, st.duel.stake);
   }
   else if (st.phase === 'pass' || st.phase === 'invaded') { await tap(p, 'take'); turns++; }
   else if (st.phase === 'shake') {
@@ -153,7 +160,7 @@ for (;;) {
 await p.screenshot({ path: `${out}9-done.png` });
 assert.ok(duel && pushed);
 assert.equal(saw.showdown >= 3, true, 'every round ends in a showdown'); assert.ok(await p.locator('.grudges>div').count() >= 1);
-console.log('ok whole night, turns:', turns, 'pushes:', pushed, 'invasions:', saw.invaded || 0, 'wild turns:', saw.wild || 0);
+console.log('ok whole night, turns:', turns, 'pushes:', pushed, 'invasions:', saw.invaded || 0, 'wild turns:', saw.wild || 0, 'barged in:', barges);
 await tap(p, 'rematch'); assert.equal((await night(p)).round, 1);
 await p.context().close();
 }
@@ -171,7 +178,7 @@ for (const [w, h] of [[360, 640], [412, 839], [720, 900]]) for (const n of [3, 8
   await tap(p, 'light');
   await fits(p, `pass ${w}x${h} ${n}`); if (n === 8) await p.screenshot({ path: `${out}fit-pass-${w}.png` });
   for (const [what, patch, wait] of [['choose', { phase: 'choose', dice: ['left', 'fire', 'right'], turns: 3, fire: 4 }, '[data-do=send]'], ['spray', { phase: 'choose', dice: ['keep', 'keep', 'keep'], turns: 3, fire: 4, sparks: n === 8 ? { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 } : { 1: 0 } }, '[data-do=spray]'],
-    ['wild', { phase: 'wild', wild: { what: null, who: null } }, '.reel'], ['wild2', { phase: 'wild', wild: { what: 'shelter', who: null } }, '.big'], ['invaded', { phase: 'invaded', hauntedBy: 1 }, '.swoop'], ['showdown', { phase: 'showdown', duel: { who: [0, 2], stake: 1, roll: null } }, '.arena']]) {
+    ['wild', { phase: 'wild', wild: { what: null, who: null } }, '.reel'], ['wild2', { phase: 'wild', wild: { what: 'shelter', who: null } }, '.big'], ['invaded', { phase: 'invaded', hauntedBy: 1 }, '.swoop'], ['showdown', { phase: 'showdown', duel: { who: [0, 2], stake: 1, roll: null } }, '.arena'], ['barge', { phase: 'showdown', duel: { who: [0, 2], stake: 1, roll: [2, 6], ghost: 1, blame: null } }, '[data-do=meddle]']]) {
     await jump(p, patch); await p.waitForSelector(wait); await fits(p, `${what} ${w}x${h} ${n}`); if (n === 8) await p.screenshot({ path: `${out}fit-${what}-${w}.png` });
   }
   // The tilt guide, with the longest names
@@ -250,7 +257,7 @@ for (const [w, h, n] of [[412, 839, 4], [412, 839, 8], [360, 640, 8]]) {
   await jump(p, { phase: 'invaded', hauntedBy: 2 }); await look('invaded'); await jump(p, { phase: 'roar' }); await look('roar');
   await jump(p, { phase: 'snuff', then: 'pass', out: 2 }); await look('snuff');
   await jump(p, { phase: 'over', result: { winner: 1, gains: Array.from({ length: n }, (_, i) => ({ fire: i === 1 ? 9 : 0, call: i === 1 ? 3 : 0 })) } }); await look('over');
-  await jump(p, { phase: 'showdown', duel: { who: [0, 1], stake: 1, roll: null } }); await look('showdown');
+  await jump(p, { phase: 'showdown', duel: { who: [0, 1], stake: 1, roll: null } }); await look('showdown'); await jump(p, { phase: 'showdown', duel: { who: [0, 1], stake: 1, roll: [2, 6], ghost: 2, blame: null } }); await p.waitForSelector('[data-do=meddle]'); await look('barge');
   await tap(p, 'menu'); await look('menu'); await p.click('dialog [data-do=how]'); await look('how');
   await p.evaluate(() => { const v = JSON.parse(localStorage['last-spark-1']); Object.assign(v.night, { grudges: { '0-1': 7, '2-3': 4, '1-0': 1 } }); v.night.phase = 'over'; v.night.round = v.night.rounds; localStorage['last-spark-1'] = JSON.stringify(v); });
   await p.reload(); await tap(p, 'resume'); await tap(p, 'next'); await look('done');

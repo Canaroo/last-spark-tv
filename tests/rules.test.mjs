@@ -57,7 +57,7 @@ test('last one with sparks scores the fire, correct calls score 3, final round d
   }
 });
 test('whole random nights finish, and sparks are never created or lost', () => {
-  let invasions = 0, sprays = 0, wilds = 0;
+  let invasions = 0, sprays = 0, wilds = 0, barges = 0;
   for (let k = 0; k < 600; k++) {
     const n = 3 + (k % 6);
     let s = R.newNight(Array(n).fill('x')), steps = 0;
@@ -67,7 +67,7 @@ test('whole random nights finish, and sparks are never created or lost', () => {
       else if (s.phase === 'pass') s = R.take(s);
       else if (s.phase === 'shake') s = R.roll(s, Math.random);
       else if (s.phase === 'snuff') s = R.snuffed(s);
-      else if (s.phase === 'showdown') { assert.equal(R.alive(s), 2); s = R.clashed(R.clash(s, Math.random)); }
+      else if (s.phase === 'showdown') { assert.equal(R.alive(s), 2); s = R.clash(s, Math.random); if (R.barged(s)) { s = R.meddle(s, steps % 2, Math.random); barges++; } s = R.clashed(s); }
       else if (s.phase === 'wild') { const lit = R.alive(s); s = R.wilded(R.spin(R.spin(s, Math.random), Math.random)); assert.equal(R.alive(s), lit, 'a wild turn never puts anyone out'); wilds++; }
       else if (s.phase === 'roar') s = R.roared(s);
       else if (s.phase === 'invaded') s = R.take(s);
@@ -80,7 +80,7 @@ test('whole random nights finish, and sparks are never created or lost', () => {
     }
     assert.ok(R.champions(s).length >= 1);
   }
-  assert.ok(invasions && sprays && wilds);
+  assert.ok(invasions && sprays && wilds && barges);
 });
 const last = (...v) => { let i = 0; return () => v[i++]; };   // plain numbers for the ghost's chance
 const K = 3.5 / 6, F = 1.5 / 6;
@@ -153,4 +153,15 @@ test('grudges: neighbors, wild turns and ghosts are all remembered, the fire is 
   let s = R.settle(R.roll(ready(), at('left', 'left', 'fire'))); assert.deepEqual(R.grudges(s), [{ loser: 0, taker: 1, n: 2 }]);
   s = R.settle(R.roll(R.take(R.invade(R.roll(haunted(), last(K, K, F, 0, 0)))), last(F, F, K))); assert.deepEqual(R.grudges(s), [{ loser: 0, taker: 1, n: 2 }], 'the ghost is to blame');
   const w = R.wilded({ ...ready(), phase: 'wild', fire: 0, wild: { what: 'payup', who: 2 } }); assert.deepEqual(R.grudges(w).map((g) => [g.loser, g.taker, g.n]), [[0, 2, 1], [1, 2, 1], [3, 2, 1]]);
+});
+test('a ghost can barge into a clash once and re-roll one number', () => {
+  const v = (n) => (n - 0.5) / 6;
+  let s = R.clash(duo(4, 4, 2), last(v(5), v(2), 0, 0.9)); assert.equal(R.barged(s), true); assert.equal(s.duel.ghost, 2); assert.throws(() => R.clashed(s));
+  const flip = R.meddle(s, 0, nums(1)); assert.deepEqual(flip.duel.roll, [1, 2]); assert.equal(flip.players[2].haunts, 1);
+  assert.deepEqual(R.grudges(R.clashed(flip)), [{ loser: 1, taker: 2, n: 2 }], 'the ghost gets the blame for a change of winner');
+  assert.deepEqual(R.grudges(R.clashed(R.meddle(s, 0, nums(6)))), [{ loser: 3, taker: 1, n: 2 }], 'and none for no change');
+  s = R.clashed(R.meddle(s, 1, nums(5))); assert.equal(s.duel.stake, 3, 'it can turn into a tie');
+  assert.equal(R.barged(R.clash(s, last(v(5), v(2), 0, 0))), false, 'once a showdown');
+  assert.equal(R.barged(R.clash(duo(4, 4), last(v(3), v(3), 0, 0))), false, 'never on a tie');
+  assert.equal(R.clash({ ...duo(4, 4), banished: [0, 2] }, last(v(5), v(2), 0, 0)).duel.ghost, null, 'sprayed ghosts stay away');
 });
