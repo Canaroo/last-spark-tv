@@ -1,4 +1,4 @@
-// Browser checks in phone-sized Chromium. Parts: motion, night, fit, family, clear, sound, burn, council, tips, duel. `npm test` runs them all side by side;
+// Browser checks in phone-sized Chromium. Parts: motion, night, fit, family, clear, sound, burn, council, tips, duel, heist. `npm test` runs them all side by side;
 // `node tests/play.mjs fit` runs one.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -9,7 +9,7 @@ import { legible } from './legible.mjs';
 import { IDS } from '../js/tips.js';
 import { serve } from '../tools/serve.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const PARTS = ['motion', 'night', 'fit', 'family', 'clear', 'sound', 'burn', 'council', 'tips', 'duel'], part = process.argv[2];
+const PARTS = ['motion', 'night', 'fit', 'family', 'clear', 'sound', 'burn', 'council', 'tips', 'duel', 'heist'], part = process.argv[2];
 if (!part) {
   const { spawn } = await import('node:child_process');
   const codes = await Promise.all(PARTS.map((x) => new Promise((r) => spawn(process.execPath, [process.argv[1], x], { stdio: 'inherit' }).on('exit', r))));
@@ -342,7 +342,7 @@ for (const [w, h, n] of [[412, 839, 4], [412, 839, 8], [360, 640, 8]]) {
   { const votes = Array(n).fill(null), hot = { round: 5, rounds: 5, turns: 20, roaring: true, pushedNow: false }; await p.evaluate(() => { const v = JSON.parse(localStorage['last-spark-1']); v.night.players[2].owes = 2; localStorage['last-spark-1'] = JSON.stringify(v); }); await jump(p, { ...hot, phase: 'council', council: { votes, fight: false, die: null } }); await look('council'); await jump(p, { phase: 'ballot' }); await look('ballotpass'); await tap(p, 'unseal'); await p.waitForTimeout(150); await look('ballot');
   await jump(p, { phase: 'verdict', council: { votes: votes.map((_, i) => (i === 2 ? 0 : 2)), fight: false, die: null } }); await look('verdict'); await tap(p, 'fight'); await look('fight'); await jump(p, { phase: 'shake', turn: 2, council: null }); await look('owing'); await jump(p, { round: 1, rounds: 3, roaring: false, turn: 0 }); await p.evaluate(() => { const v = JSON.parse(localStorage['last-spark-1']); v.night.players[2].owes = 0; localStorage['last-spark-1'] = JSON.stringify(v); }); }
   await jump(p, { roaring: true, phase: 'choose', dice: ['keep', 'keep', 'keep'], sparks: { 2: 0, 3: 0 } }); await p.waitForSelector('[data-do=spray]'); await look('spray');
-  await jump(p, { dice: ['keep', 'keep', 'keep'], fire: 4, sparks: { 2: 3, 3: 3 } }); await p.waitForFunction(() => /Rob the fire/.test(document.querySelector('#head').textContent)); assert.match(await p.textContent('#acts'), /1 spark from the fire/); await look('rob'); await jump(p, { phase: 'choose', turn: 0, fire: 3, sparks: { 2: 0, 3: 0 } });
+  await jump(p, { dice: ['keep', 'keep', 'keep'], fire: 4, sparks: { 2: 3, 3: 3 } }); await p.waitForFunction(() => /rob the fire/.test(document.querySelector('#head').textContent)); assert.match(await p.textContent('#acts'), /1 spark from the fire/); await look('rob'); await jump(p, { phase: 'choose', turn: 0, fire: 3, sparks: { 2: 0, 3: 0 } });
   await jump(p, { phase: 'wild', wild: { who: null, what: null, to: null } }); await look('wild'); await jump(p, { phase: 'wild', wild: { who: 0, what: 'raid', to: null } }); await look('wild2');
   await jump(p, { phase: 'invaded', hauntedBy: 2 }); await look('invaded'); await jump(p, { phase: 'roar' }); await look('roar'); await jump(p, { phase: 'final', round: 5 }); await look('final'); await jump(p, { phase: 'shake', hauntedBy: null, round: 5, rounds: 5, turns: 20, fire: 9, banished: [2] }); await look('double');
   await jump(p, { phase: 'snuff', then: 'pass', out: 2 }); await look('snuff');
@@ -451,6 +451,26 @@ await jump(p, { phase: 'showdown', duel: { who: [0, 1], stake: 2, roll: [2, 5] }
 await p.context().close(); console.log('ok the showdown');
 // Every side shows its own number, square to the front, with its name on the box
 const q = await open(360, 640); const same = await q.evaluate(async () => { const { createD20, sides } = await import('/js/d20.js'); const c = document.createElement('canvas'); c.style.cssText = 'width:300px;height:300px;position:fixed;left:0;top:0;z-index:99'; document.body.append(c); const d = createD20(c), out = new Set(); for (const n of sides()) { d.show(n); out.add(c.toDataURL()); } const t = []; for (let i = 0; i < 60; i++) { const a = performance.now(); d.drag([1, 0.3], i * 5); c.getContext('2d').getImageData(0, 0, 1, 1); t.push(performance.now() - a); } t.sort((a, b) => a - b); return [new Set(sides()).size, out.size, t[30]]; }); assert.deepEqual(same.slice(0, 2), [20, 20]); console.log('ok 20 sides, ms to draw:', same[2].toFixed(1)); await q.context().close();
+}
+
+// 11. Robbing the fire: every step can be followed, and the numbers move when the spark does
+if (part === 'heist') {
+const rob = { phase: 'choose', turn: 0, turns: 4, roarAt: 99, wild: null, invader: null, hauntedBy: null, dice: ['keep', 'keep', 'keep'], fire: 6, sparks: { 0: 3, 1: 2, 2: 2, 3: 2 } }, nums = (p) => p.evaluate(() => [+document.querySelector('#seat0>b').textContent, +document.querySelector('#burnt').textContent]);
+const head = (p, re) => p.waitForFunction((x) => new RegExp(x).test(document.querySelector('#head')?.textContent), re, { timeout: 15000 });
+for (const [w, h, n, more] of [[412, 839, 4, {}], [360, 640, 8, { round: 5, rounds: 5 }], [412, 839, 3, { reducedMotion: 'reduce' }]]) {
+  const { reducedMotion, ...patch } = more; p = await open(w, h, reducedMotion ? { reducedMotion } : {}); await seats(p, n); for (const [i, x] of ['Dad', 'Lena', 'Jo'].entries()) await p.fill(`#name${i}`, x); await tap(p, 'begin');
+  const m = patch.round ? 2 : 1, shot = (k) => p.screenshot({ path: `${out}h-${w}-${n}-${k}.png` }); await jump(p, { ...rob, ...patch, sparks: Object.fromEntries(Array.from({ length: n }, (_, i) => [i, i ? 2 : 3])) });
+  await head(p, 'All sparks'); let t0 = Date.now(); await p.waitForTimeout(700); assert.deepEqual(await nums(p), [3, 6 * m], 'nothing moves before it is explained'); assert.equal(await p.locator('.delta').count(), 0); await fits(p, 'bow'); await shot(1);
+  await head(p, 'rob the fire'); assert.deepEqual(await nums(p), [3, 6 * m]); await p.waitForTimeout(500); await shot(2); await p.waitForSelector('.fire .delta'); await p.waitForTimeout(600); assert.deepEqual(await nums(p), [3, 5 * m], 'it has left the fire but not landed'); await shot(3); if (!reducedMotion) { await p.waitForTimeout(1000); await shot(4); }
+  await head(p, 'Got one'); const t1 = Date.now(); assert.deepEqual(await nums(p), [4, 5 * m]); assert.match(await p.textContent('#acts'), /Dad had 3. Now 4/); await p.waitForTimeout(500); await fits(p, 'got one'); await shot(5);
+  await phase(p, 'choose', true); assert.ok(Date.now() - t1 > 2400, 'time to read the result'); assert.ok(Date.now() - t0 < 11000, 'but not all night'); assert.equal((await night(p)).players[0].sparks, 4); assert.equal((await night(p)).fire, 5);
+  if (n === 4) {   // Owing the fire, choosing it over a ghost, and leaving halfway through
+    await jump(p, { ...rob, players: (await night(p)).players.map((q, i) => ({ ...q, sparks: 3, owes: i ? 0 : 1 })) }); await head(p, 'wants it back'); await p.waitForTimeout(700); await shot('owes'); await phase(p, 'choose', true); let st = await night(p); assert.deepEqual([st.players[0].sparks, st.fire, st.players[0].owes], [3, 6, 0]);
+    await jump(p, { ...rob, sparks: { 0: 3, 1: 0, 2: 2, 3: 2 } }); await tap(p, 'keep'); await head(p, 'rob the fire'); assert.equal(await p.isVisible('.dice'), true); await p.reload(); await tap(p, 'resume'); await tap(p, 'keep'); await head(p, 'Got one'); await phase(p, 'choose', true); st = await night(p); assert.deepEqual([st.players[0].sparks, st.fire], [4, 5], 'robbed once, not twice');
+    await jump(p, { ...rob, dice: ['keep'] }); await head(p, '^A spark'); await head(p, 'Got one');
+  }
+  await p.context().close(); console.log(`ok robbing the fire ${w} ${n}p`);
+}
 }
 assert.deepEqual(errors, []);
 await browser.close(); server.close();

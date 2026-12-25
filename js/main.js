@@ -536,8 +536,8 @@ async function reveal() {
   if (me !== run) return;
   const o = R.outcome(s), out = o.left + o.right + o.fire;
   const victim = s.players[s.turn].name, ghost = R.possessed(s);
-  const head = R.canSpray(s) ? 'Ghost spray!' : o.steal ? 'All sparks! Rob the fire.' : out === 0 ? (ghost ? `${victim}'s untouchable.` : 'Untouchable.') : ghost ? `${victim} loses ${out}` : `You lose ${out}`;
-  $('#head').textContent = head; say(head); preview(o);
+  const head = R.canSpray(s) ? 'Ghost spray!' : o.steal ? (dice.length > 1 ? 'All sparks!' : 'A spark!') : out === 0 ? (ghost ? `${victim}'s untouchable.` : 'Untouchable.') : ghost ? `${victim} loses ${out}` : `You lose ${out}`;
+  $('#head').textContent = head; say(head); if (!o.steal) preview(o);
   // Halfway through aiming when the game was closed: put what was already thrown back where it landed
   if (s.aims) { for (const i of s.aims) { bump($(`#seat${s.turn}>b`), -1); bump($(`#seat${i}>b`), 1); } if (R.toAim(s)) startAim(); else if (R.outcome(s).fire) launch('fire'); else finishTurn(900); return; }
   // A ghost was waiting for this roll. Let everyone see it, then snatch it away.
@@ -557,7 +557,7 @@ async function reveal() {
     <button data-do="keep">${o.steal ? 'Rob the fire instead<small>Take 1 spark</small>' : 'Spare them'}</button>`;
     return;
   }
-  if (o.steal) { $('#acts').innerHTML = '<p class="hint">You take 1 spark from the fire.</p>'; flySteal(); return; }
+  if (o.steal) { heist(); return; }
   if (!out) { react(s.turn, 'joy'); finishTurn(1500); return; }
   options();
 }
@@ -677,6 +677,13 @@ function preview(o) {
   put($(`#seat${s.turn}`), o.steal || -out, 'me'); put($(`#seat${R.leftOf(s)}`), o.left, 'left'); put($(`#seat${R.rightOf(s)}`), o.right, 'right'); put($('#fire'), (o.steal ? -1 : o.fire) * R.worth(s), 'fire');
 }
 const unpreview = (q = '') => document.querySelectorAll(`.delta${q}`).forEach((e) => e.remove());
+function land(to, lands, then) {
+  bump(lands, 1); thud(to.id === 'fire' ? '' : 'pat');
+  // They owe the fire: it bounces straight on
+  const i = +(to.id.match(/^seat(\d+)$/)?.[1] ?? -1); if (!(debt[i] > 0)) { then?.(); return; }
+  debt[i]--; const slip = to.querySelector('.iou'); if (slip) { if (debt[i]) slip.innerHTML = `<i>Owes </i>${debt[i]}`; else slip.remove(); }
+  if ($('#fire')) fly(to, $('#fire'), 150, lands, $('#burnt'), () => { flare(); react(i, 'sad'); }); else { bump(lands, -1); sfx.fwoosh(); burst(middle(to), 6); }
+}
 function fly(from, to, delay, leaves, lands, then) {
   const me = run; bump(leaves, -1); if (to.id !== 'fire') sfx.flick(middle(to)[0] < middle(from)[0] ? 'left' : 'right', 0.9, delay / 1000);
   const a = from.getBoundingClientRect(), b = to.getBoundingClientRect(), el = sparkAt('', 54, 'token');
@@ -684,11 +691,7 @@ function fly(from, to, delay, leaves, lands, then) {
   const c = (r) => [r.left + r.width / 2 - 27, r.top + r.height / 2 - 27], [x0, y0] = c(a), [x1, y1] = c(b), up = 50 + Math.hypot(x1 - x0, y1 - y0) * 0.22, N = 10;
   const an = el.animate(Array.from({ length: N + 1 }, (_, k) => { const t = k / N; return { transform: `translate(${x0 + (x1 - x0) * t}px,${y0 + (y1 - y0) * t - up * 4 * t * (1 - t)}px) rotate(${300 * t}deg) scale(${1 + Math.sin(t * Math.PI) * 0.35 - t * 0.3})` }; }), { duration: calm ? 150 : 550, delay, easing: 'cubic-bezier(.3,0,.6,1)', fill: 'both' });
   an.onfinish = () => {
-    el.remove(); if (me !== run) return; bump(lands, 1); thud(to.id === 'fire' ? '' : 'pat');
-    // They owe the fire: it bounces straight on
-    const i = +(to.id.match(/^seat(\d+)$/)?.[1] ?? -1); if (!(debt[i] > 0)) { then?.(); return; }
-    debt[i]--; const slip = to.querySelector('.iou'); if (slip) { if (debt[i]) slip.innerHTML = `<i>Owes </i>${debt[i]}`; else slip.remove(); }
-    if ($('#fire')) fly(to, $('#fire'), 150, lands, $('#burnt'), () => { flare(); react(i, 'sad'); }); else { bump(lands, -1); sfx.fwoosh(); burst(middle(to), 6); }
+    el.remove(); if (me === run) land(to, lands, then);
   };
 }
 
@@ -712,7 +715,39 @@ async function finishTurn(ms) { const me = run; await wait(ms + (debt.some(Boole
   // Somebody came back from the dead
   const next = R.settle(s), i = next.players.findIndex((p, k) => p.sparks && !s.players[k].sparks); if (i >= 0) await lesson('back', { i, who: name(i) });
   if (me === run) set(next); }
-function flySteal() { unpreview(); sfx.steal(); fly($('#fire'), $(`#seat${s.turn}`), 0, $('#burnt'), $(`#seat${s.turn}>b`), () => s.players.forEach((p, i) => { if (i === s.turn) react(i, 'joy'); else if (p.sparks) react(i, 'angry', $(`#seat${s.turn}`)); })); finishTurn(700 + ACT); }
+// Robbing the fire, one beat at a time so nobody misses it: the dice take a bow, the fire puffs up, a spark pops out, it
+// swoops over to the player, and their number goes up. These beats keep their length even when motion is turned down.
+async function heist(chosen = false) {
+  const me = run, beat = async (ms) => { await new Promise((r) => setTimeout(r, ms)); return me === run; }, tell = (head, hint) => { $('#head').textContent = head; $('#acts').innerHTML = `<p class="hint">${hint}</p>`; say(`${head} ${$('#acts').textContent}`); };
+  const i = s.turn, n = name(i), seat = $(`#seat${i}`), count = $(`#seat${i}>b`), fire = $('#fire'), had = s.players[i].sparks, owes = debt[i] > 0, dice = document.querySelectorAll('.die');
+  const badge = (el, text, cls) => el.insertAdjacentHTML('beforeend', `<em class="delta loud ${cls}">${text}</em>`);
+  unpreview(); $('.dice').hidden = false; $('.board').classList.add('heist');
+  // 1. These dice did it
+  if (!chosen) {
+    tell(dice.length > 1 ? 'All sparks!' : 'A spark!', 'Nothing lost. And you win a prize...');
+    for (const d of dice) { d.classList.add('bow'); sfx.keep(); if (!await beat(260)) return; }
+    if (!await beat(1100)) return;
+  }
+  // 2. The fire puffs up, and a spark peeks out, ducks, then pops right out
+  tell('Now rob the fire!', `${n} takes <b>1 spark</b> from the fire.`); flare(2); if (!await beat(900)) return;
+  const big = 92, loot = sparkAt('loot', big, 'token'), [fx, fy] = middle(fire), at = (x, y, r, k) => ({ transform: `translate(${x - big / 2}px,${y - big / 2}px) rotate(${r}deg) scale(${k})` }), top = [fx, fy - Math.min(120, innerHeight * 0.13)];
+  const move = async (frames, ms, easing = 'ease-in-out') => { await loot.animate(calm ? [frames.at(-1), frames.at(-1)] : frames, { duration: ms, easing, fill: 'both' }).finished.catch(() => {}); if (me === run) return true; loot.remove(); return false; };
+  if (!await move([at(fx, fy, 0, 0.1), { ...at(fx, fy - 42, -14, 0.6), offset: 0.3 }, { ...at(fx, fy - 38, 14, 0.6), offset: 0.55 }, at(fx, fy, 0, 0.2)], 850)) return;
+  sfx.steal(); bump($('#burnt'), -1); badge(fire, R.worth(s) > 1 ? `\u2212${R.worth(s)} points` : '\u22121', 'down'); burst([fx, fy], 12, { up: 170, wide: 120, size: 24, ms: 1200 });
+  if (!await move([at(fx, fy, 0, 0.2), { ...at(top[0], top[1] - 14, 200, 1.35), offset: 0.45 }, { ...at(...top, 345, 1.1), offset: 0.7 }, at(...top, 360, 1.2)], 950)) return;
+  // 3. Off it swoops, leaving a trail of embers
+  const [tx, ty] = middle(count), side = tx > innerWidth / 2 ? -1 : 1, swing = Math.min(110, innerWidth * 0.24), N = 16; sfx.whoosh(0.5);
+  const trail = setInterval(() => { if (loot.isConnected && me === run) { const r = loot.getBoundingClientRect(); burst([r.left + r.width / 2, r.top + r.height / 2], 2, { up: 16, wide: 20, size: 16, ms: 650 }); } }, 110);
+  const flew = await move(Array.from({ length: N + 1 }, (_, k) => { const t = k / N; return at(top[0] + (tx - top[0]) * t + side * swing * Math.sin(t * Math.PI), top[1] + (ty - top[1]) * t, 360 + 360 * t * side, 1.2 - 0.6 * t); }), 1400, 'cubic-bezier(.45,0,.55,1)');
+  clearInterval(trail); if (!flew) return; loot.remove();
+  // 4. It lands, and the number goes up
+  land(seat, count, () => { react(i, 'joy'); }); burst([tx, ty], 14, { up: 110, wide: 100, size: 22 });
+  if (owes) tell('The fire wants it back!', `${n} owed it a spark.`);
+  else { badge(seat, '+1', 'up'); tell('Got one!', `${n} had ${had}. Now <b>${had + 1}</b>!`); }
+  if (!await beat(1300)) return;
+  if (!owes) s.players.forEach((p, k) => { if (k !== i && p.sparks) react(k, 'angry', seat); });
+  if (await beat(1500)) finishTurn(0);
+}
 
 // ---- ghosts and candles ----
 async function doSpray(ghost) {
@@ -797,7 +832,7 @@ const acts = {
   bin(b) { const f = b.dataset.f; if (b.textContent !== 'Really?') { picker(f); return; } F.remove(f); save.faces = F.fill(save.faces, save.names.length); store(); render(); picker(); },
   spray(b) { doSpray(+b.dataset.i); }, mic() { $('#how').textContent = 'Say yes to the microphone'; hear(); }, pinch() { blowOut(); },
   take() { holder = s.phase === 'invaded' ? s.hauntedBy : s.turn; set(R.take(s, rng)); }, untake() { if (s.phase === 'shake') set(R.untake(s)); }, flick() { doFlick([1, -0.25], 0, 0.9 + Math.random() * 1.3); }, toss() { doToss([1, -0.25], 0, 0.9 + Math.random() * 1.3); }, again() { again = true; duelTurn(); }, hold() { if (R.canHold(s)) { s = save.night = R.hold(s); store(); duelTurn(); } }, meddle(b) { doMeddle(b.dataset.i === '' ? null : +b.dataset.i); }, roll() { doRoll(); }, push() { askPush(); }, unpush() { $('#head').textContent = `You lose ${s.dice.filter((d) => d !== 'keep').length}`; options(); }, repush() { doRoll(true); },
-  keep() { $('#acts').innerHTML = ''; if (R.outcome(s).steal) flySteal(); else { unpreview(); react(s.turn, 'joy'); finishTurn(1500); } }, async send() {
+  keep() { $('#acts').innerHTML = ''; if (R.outcome(s).steal) heist(true); else { unpreview(); react(s.turn, 'joy'); finishTurn(1500); } }, async send() {
     // One at a time, so everyone gets their moment
     const me = run, o = R.outcome(s); motion.arm('off'); $('#acts').innerHTML = '';
     for (const d of WAYS) if (o[d] && !sent[d]) { launch(d); await wait(1300); if (me !== run) return; }

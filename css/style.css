@@ -314,3 +314,7 @@ li:nth-child(4n+2) .label{background:#b9d8f0;rotate:.9deg}li:nth-child(4n+3) .la
 .stand{position:relative;flex:none}.stand canvas{display:block}#spook .mask{position:absolute;right:max(-15vw,-9vh);top:28%;width:min(24vw,12vh);height:min(24vw,12vh);z-index:3}
 .haunting span,.haunting small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.duelling .row>*{min-width:0}.duelling:has(.haunting) #d20{width:min(56vw,24vh)}
 @media(max-height:680px){.duelling>h2{font-size:clamp(24px,7.4vw,32px);padding:6px 16px 7px}.duelling:has(.haunting) #d20{width:18vh}.duelling:has(.haunting) #acts{gap:6px}.duelling .haunting,.duelling:has(.haunting) #acts>button{min-height:48px;padding-top:4px;padding-bottom:4px}.duelling .arena .mask,.duelling .arena .num{height:9vh}}
+/* Robbing the fire: everyone but the fire and the thief steps back */
+.heist .seat:not(.now):not(.acting) .mask{opacity:.45}.loot{z-index:9;filter:drop-shadow(0 0 14px #ffb52e)}
+.delta.loud{font-size:28px!important;min-width:54px!important;z-index:4}.die.bow i{animation:bow .55s steps(7)}@keyframes bow{25%{transform:scale(1.12,.85)}55%{transform:translateY(-26%) rotate(9deg) scale(1.08)}80%{transform:scale(1.1,.9)}}
+.heist .seat.now .delta.loud{right:auto;left:-6px;top:-34px}.heist .fire .delta.loud{white-space:nowrap}.heist~.panel .hint{font-size:21px}
