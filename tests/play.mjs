@@ -164,7 +164,7 @@ for (;;) {
   else if (st.phase === 'snuff') { await tap(p, 'pinch'); await phase(p, 'snuff', true); }
   else if (st.phase === 'roar') await tap(p, 'roared');
   else if (st.phase === 'council') { await tap(p, 'argued'); sat = true; }
-  else if (st.phase === 'ballot') { await tap(p, 'unseal'); await phase(p, 'ballot'); const n = st.council.votes.filter((v) => v === null).length; await p.waitForFunction((k) => { const x = JSON.parse(localStorage['last-spark-1']).night; return x.phase !== 'ballot' || x.council.votes.filter((v) => v === null).length < k; }, n); }
+  else if (st.phase === 'ballot') { await tap(p, 'unseal'); await p.locator('.seat.open').first().click(); await tap(p, 'hurl'); const n = st.council.votes.filter((v) => v === null).length; await p.waitForFunction((k) => { const x = JSON.parse(localStorage['last-spark-1']).night; return x.phase !== 'ballot' || x.council.votes.filter((v) => v === null).length < k; }, n); }
   else if (st.phase === 'slips') await phase(p, 'slips', true);
   else if (st.phase === 'verdict') { await tap(p, 'settle'); await phase(p, 'verdict', true); }
   else if (st.phase === 'final') { await p.screenshot({ path: `${out}7b-final.png` }); assert.equal(st.round, 3); await tap(p, 'opened'); }
