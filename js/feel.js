@@ -32,7 +32,7 @@ const play = (...a) => { if (on && kit && (ctx.state === 'running' || performanc
 const make = (name, pulse) => (...a) => { play(name, ...a); if (pulse) buzz(typeof pulse === 'function' ? pulse(...a) : pulse); };
 export const sfx = {
   press: make('press'), tap: make('tap', 12), slap: make('slap'), slide: make('slide'),
-  rattle: make('rattle', 25), shake: make('shake', [25, 45, 25, 45, 25, 45, 25]), die: make('die', 25), drop: make('drop', 45), pat: make('pat', 25),
+  rattle: make('rattle', 25), shake: make('shake', [25, 45, 25, 45, 25, 45, 25]), die: make('die', 25), drop: make('drop', 45), pat: make('pat', 25), stamp: make('stamp', 30),
   keep: make('keep', 20), flick: make('flick', 30), singe: make('singe', [50, 40, 70]), fwoosh: make('fwoosh', (n) => [70 + 25 * n, 40, 40, 60, 25, 80, 20]),
   breath: make('breath', [10, 120, 15, 100, 20, 80, 30]), match: make('match', [40, 60, 90]), steal: make('steal', [30, 30, 30, 30, 90]),
   pfft: make('pfft', 90), boo: make('boo', [60, 50, 60, 50, 200]), spray: make('spray', [200, 60, 200, 60, 300]), roar: make('roar', [200, 60, 300, 60, 500]),

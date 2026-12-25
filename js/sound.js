@@ -99,6 +99,8 @@ export function createKit(ctx) {
       return 0.3;
     },
     drop() { box(0, 215, 1); wood(0, 170, 0.6, 0.16); wood(0, 540, 0.4, 0.09); air(0, 0.2, 700, 260, { vol: 0.5 }); box(0.13, 290, 0.28); return 0.35; },
+    // A paper label slapped onto cardboard
+    stamp() { air(0, 0.06, 2600, 1500, { vol: 0.45 }); box(0.045, r(250, 300), 0.75); wood(0.045, r(520, 600), 0.22, 0.05); air(0.05, 0.1, 1100, 500, { vol: 0.6 }); return 0.2; },
     pat() { if (often('pat', 0.05)) return 0; air(0, 0.07, r(900, 1200), 480, { vol: 0.7 }); wood(0, r(290, 340), 0.22, 0.05); return 0.1; },
     keep(at = 0) { wood(at, r(840, 900), 0.42, 0.08); wood(at + 0.055, r(1060, 1130), 0.24, 0.07); return 0.2; },
     // A paper flick. Left falls, right rises, and each leans to its own side.

@@ -4,6 +4,8 @@ export async function legible(p) {
   await p.evaluate(() => Promise.all([document.fonts.ready, ...[...document.images].map((i) => i.decode().catch(() => {}))]));
   const items = await p.evaluate(() => {
     const out = [];
+    // Crooked paper labels are measured straight, or their own border would count as background
+    const flat = document.createElement('style'); flat.id = 'flat'; flat.textContent = '.label{rotate:none!important;animation:none!important}'; document.head.append(flat);
     const hex = (c) => c.match(/[\d.]+/g).map(Number);
     for (const e of document.querySelectorAll('#app *, dialog[open] *')) {
       const input = e.tagName === 'INPUT' && e.type !== 'range' && e.type !== 'file';
@@ -12,6 +14,7 @@ export async function legible(p) {
       if (document.querySelector('dialog[open]') && !e.closest('dialog')) continue;
       if (e.closest('[disabled],[hidden]') || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
       let r; if (input) r = e.getBoundingClientRect(); else { const g = document.createRange(); g.selectNodeContents(node); r = g.getBoundingClientRect(); }
+      if (e.matches('.label')) { const b = e.getBoundingClientRect(); r = new DOMRect(r.left, b.top + 3, r.width, b.height - 6); }
       // Text cut short with dots only counts as far as it shows
       for (let q = e; q && q.id !== 'app'; q = q.parentElement) if (getComputedStyle(q).overflowX === 'hidden') { const c = q.getBoundingClientRect(); r = new DOMRect(Math.max(r.left, c.left), r.top, Math.min(r.right, c.right) - Math.max(r.left, c.left), r.height); }
       const x = Math.max(0, r.left + (input ? 14 : 0)), y = Math.max(0, r.top + (input ? 12 : 0)), w = Math.min(innerWidth, r.right - (input ? 14 : 0)) - x, h = Math.min(innerHeight, r.bottom - (input ? 12 : 0)) - y;
@@ -24,7 +27,7 @@ export async function legible(p) {
     return out;
   });
   const shot = (await p.screenshot({ scale: 'css' })).toString('base64');
-  await p.evaluate(() => document.querySelector('#hide-text').remove());
+  await p.evaluate(() => document.querySelectorAll('#hide-text,#flat').forEach((e) => e.remove()));
   return p.evaluate(async ([items, shot]) => {
     const i = new Image(); i.src = `data:image/png;base64,${shot}`; await i.decode();
     const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); g.drawImage(i, 0, 0);

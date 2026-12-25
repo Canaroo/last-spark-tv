@@ -80,6 +80,11 @@ After 8 seconds of shaking comes a loud 3, 2, 1 and a long beep, and then the di
   effect, from filtered noise and struck-wood tones; there are no audio files. `js/feel.js` starts it on the first tap, stops
   it when the app is hidden, and holds the sound and buzz switches. Keep new sounds papery, wooden or fiery, never beeps.
   `node tests/play.mjs sound` plays each one into memory and checks its loudness on a phone speaker.
+- **Haunting is a choice when it would cost the ghost:** if the roll about to be snatched would give that ghost sparks
+  (`tempted`), they can haunt as usual or take the sparks (`decline`). The roll then stands, so it can't be rerolled.
+- **Headlines:** at the end of a game everyone gets a roast (`js/headlines.js`: 15 kinds, 8 lines each). `merits` scores what
+  each player stood out for, `assign` picks the set that suits the whole table with no kind used twice, and `headlines`
+  remembers the lines this phone has used. To add one, keep titles to 5 words, captions to 8, and never say "he" or "she".
 - **Blowing out the candle:** `js/blow.js` listens for a steady, low rush of air. Nothing is recorded or sent,
   and there is always a button instead.
 

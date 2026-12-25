@@ -1,13 +1,14 @@
-// Browser checks in phone-sized Chromium. Parts: motion, night, fit, family, clear, sound. `npm test` runs them all side by side;
+// Browser checks in phone-sized Chromium. Parts: motion, night, fit, family, clear, sound, burn. `npm test` runs them all side by side;
 // `node tests/play.mjs fit` runs one.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
+import { game } from './game.mjs';
 import { measure } from './listen.mjs';
 import { legible } from './legible.mjs';
 import { serve } from '../tools/serve.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const PARTS = ['motion', 'night', 'fit', 'family', 'clear', 'sound'], part = process.argv[2];
+const PARTS = ['motion', 'night', 'fit', 'family', 'clear', 'sound', 'burn'], part = process.argv[2];
 if (!part) {
   const { spawn } = await import('node:child_process');
   const codes = await Promise.all(PARTS.map((x) => new Promise((r) => spawn(process.execPath, [process.argv[1], x], { stdio: 'inherit' }).on('exit', r))));
@@ -185,7 +186,7 @@ await p.screenshot({ path: `${out}9-done.png` });
 assert.ok(duel && pushed);
 assert.equal(saw.showdown >= 3, true, 'every round ends in a showdown'); assert.ok(await p.locator('.grudges>div').count() >= 1);
 console.log('ok whole night, turns:', turns, 'pushes:', pushed, 'invasions:', saw.invaded || 0, 'wild turns:', saw.wild || 0, 'barged in:', barges);
-await tap(p, 'rematch'); assert.equal((await night(p)).round, 1);
+await p.waitForFunction(() => JSON.parse(localStorage['last-spark-1']).night.roasted); await p.waitForTimeout(200); await tap(p, 'rematch'); assert.equal((await night(p)).round, 1);
 await p.context().close();
 }
 
@@ -252,7 +253,12 @@ console.log('ok blew the candle out');
 await jump(p, { phase: 'choose', turn: 0, dice: ['keep', 'keep', 'fire'], invader: 1, sparks: { 0: 4 } });
 await phase(p, 'invaded'); assert.match(await p.textContent('.poster h2'), /Sam's ghost/); await p.waitForTimeout(1600); await p.screenshot({ path: `${out}n1-invaded.png` });
 await tap(p, 'take'); assert.match(await p.textContent('.panel h2'), /Sam/); await p.screenshot({ path: `${out}n2-ghostroll.png` }); await tap(p, 'roll');
-await phase(p, 'choose'); assert.equal(await p.locator('[data-do=push]').count(), 0, 'no push on a ghost roll'); console.log('ok invasion');
+await phase(p, 'choose'); assert.equal(await p.locator('[data-do=push]').count(), 0, 'no push on a ghost roll'); // A roll that would bring the ghost back: they can take it instead, and then nobody can reroll it
+{ const rescue = { phase: 'choose', turn: 0, dice: ['left', 'left', 'keep'], invader: 1, hauntedBy: null, pushedNow: false, turns: 6, roarAt: 99, fire: 3, sparks: { 0: 4, 1: 0 } };
+  await jump(p, rescue); await p.waitForSelector('[data-do=accept]'); await p.waitForTimeout(200); await p.screenshot({ path: `${out}n4-tempted.png` }); await fits(p, 'tempted'); assert.match(await p.textContent('.hint'), /gives Sam 2 sparks/);
+  await tap(p, 'accept'); await p.waitForSelector('[data-do=send]'); assert.equal(await p.locator('[data-do=push]').count(), 0); await p.click('[data-do=send]'); await p.waitForFunction(() => JSON.parse(localStorage['last-spark-1']).night.phase !== 'choose'); assert.equal((await night(p)).players[1].sparks, 2, 'the ghost is back');
+  await jump(p, rescue); await p.waitForSelector('[data-do=haunt]'); await tap(p, 'haunt'); assert.equal((await night(p)).phase, 'invaded'); }
+console.log('ok invasion');
 // Three keeps: spray, and the ghosts are gone from the table
 await jump(p, { phase: 'choose', turn: 0, hauntedBy: null, dice: ['keep', 'keep', 'keep'], sparks: { 0: 4, 3: 0 } });
 await p.waitForSelector('[data-do=spray]'); await p.screenshot({ path: `${out}n3-spray.png` }); assert.equal(await p.locator('[data-do=spray]').count(), 2, 'one button per ghost'); await tap(p, 'spray', 1); await p.waitForTimeout(800); await p.screenshot({ path: `${out}n4-spraying.png` });
@@ -270,7 +276,7 @@ for (const [w, h] of [[360, 640], [412, 839]]) {
 if (part === 'sound') {
   // Every sound, played into memory and measured
   const p = await open(412, 839), one = (...a) => [a[0] + (a[1] ?? ''), 3, [a]];
-  const jobs = [...'press tap slap slide rattle shake die drop pat keep singe breath match steal pfft boo spray roar wild heart joy sad angry win horn'.split(' ').map((n) => one(n)), one('flick', 'left'), one('flick', 'right'), one('fwoosh', 1), one('fwoosh', 3), one('whoosh', 1), one('clack', 1), one('knock', 3), one('knock', 2), one('knock', 1), one('win', true),
+  const jobs = [...'press tap slap slide rattle shake die drop pat stamp keep singe breath match steal pfft boo spray roar wild heart joy sad angry win horn'.split(' ').map((n) => one(n)), one('flick', 'left'), one('flick', 'right'), one('fwoosh', 1), one('fwoosh', 3), one('whoosh', 1), one('clack', 1), one('knock', 3), one('knock', 2), one('knock', 1), one('win', true),
     ['low', 8, [['bed', 0.1]]], ['high', 8, [['bed', 1]]], ['pile', 3, [['bed', 1], ['fwoosh', 3], ['die'], ['joy'], ['wild'], ['rattle', 1], ['roar']]]];
   const m = await p.evaluate(measure, jobs), { low, high, pile, ...sounds } = m; assert.ok(!Object.values(m).some((x) => x.nan));
   assert.ok(pile.peak < 0 && Object.values(m).every((x) => x.peak < 0), 'nothing distorts, even all at once');
@@ -291,6 +297,29 @@ if (part === 'sound') {
   // An older save with its one switch off keeps both off
   await p.evaluate(() => { const v = JSON.parse(localStorage['last-spark-1']); v.sound = false; delete v.buzz; localStorage['last-spark-1'] = JSON.stringify(v); }); await p.reload(); const f = await feel(p); assert.deepEqual([f.on, f.buzzing], [false, false]);
   console.log('ok sound follows the game'); await p.context().close();
+}
+if (part === 'burn') {
+  const NAMES = ['Cjt', 'Bella', 'Jo', 'Grandma', 'Al', 'Uncle Rob', 'Christopher', 'Bea'], put = (p, night) => p.evaluate((n) => { const v = JSON.parse(localStorage['last-spark-1'] || '{}'); n.players.forEach((q, i) => { q.face = v.faces[i] ?? ['fox', 'frog', 'owl', 'lion', 'rabbit', 'elephant', 'bear', 'cow'][i]; }); v.night = n; v.names = n.players.map((q) => q.name); localStorage['last-spark-1'] = JSON.stringify(v); }, night);
+  // Everyone's roast and both buttons on one screen, however many play and however small the phone
+  const bad = [];
+  for (const [w, h] of [[412, 839], [360, 740], [360, 640]]) {
+    const p = await open(w, h, { reducedMotion: 'reduce' }); await tap(p, 'add'); await tap(p, 'less');
+    for (const n of [3, 4, 5, 6, 7, 8]) for (const go of [1, 2]) {
+      const g = game(n, 5); if (go === 2) { const [a, b] = g.players.map((_, i) => i).sort((x, y) => g.players[y].score - g.players[x].score); g.players[b].score = g.players[a].score; } await put(p, g); await p.reload(); await tap(p, 'results'); await p.waitForFunction(() => JSON.parse(localStorage['last-spark-1']).night.roasted);
+      bad.push(...(await p.evaluate(() => { const r = [], H = innerHeight, box = document.querySelector('.burn').getBoundingClientRect(); for (const e of document.querySelectorAll('.label,.burn .row button,.crowned h2,.crowned .hero')) { const b = e.getBoundingClientRect(); if (b.top < box.top - 4 || b.bottom > H || b.left < 0 || b.right > innerWidth || (!e.matches('.hero') && e.scrollWidth > e.clientWidth + 1)) r.push(`${e.className || e.tagName} "${e.textContent}" ${Math.round(b.top)}-${Math.round(b.bottom)}`); if (e.className === 'label' && b.height > 45) r.push(`wraps: ${e.textContent}`); } return r; })).map((x) => `${w}x${h} ${n}p ${x}`));
+      if (go === 1 && [3, 4, 6, 8].includes(n)) await p.screenshot({ path: `${out}burn-${h}-${n}.png` });
+    }
+    await p.context().close();
+  }
+  assert.deepEqual(bad, []); console.log('ok roasts fit');
+  // The credits: last place first, the winner last; a tap skips, and only skips
+  const p = await open(360, 640); await tap(p, 'add'); await tap(p, 'less'); await put(p, game(8, 5)); await p.reload(); await tap(p, 'results');
+  assert.equal(await p.locator('.roasts .wait').count(), 8); await p.waitForFunction(() => document.querySelectorAll('.roasts .wait').length === 6); assert.equal(await p.locator('.roasts li').last().evaluate((e) => e.classList.contains('wait')), false); assert.equal(await p.locator('.roasts li').first().evaluate((e) => e.classList.contains('wait')), true);
+  await p.waitForTimeout(400); await p.screenshot({ path: `${out}burn-reveal.png` });
+  await p.click('[data-do=rematch]'); await p.waitForFunction(() => !document.querySelector('.roasts .wait')); assert.equal((await night(p)).phase, 'done', 'a tap during the credits only skips'); await p.waitForTimeout(200);
+  await p.locator('.roasts li').nth(3).click(); await p.waitForTimeout(100); assert.equal(await p.locator('.roasts li').nth(3).locator('p').evaluate((e) => getComputedStyle(e).opacity), '1', 'tap a player to read their caption again');
+  const said = await p.locator('.label').allTextContents(); assert.equal(new Set(said).size, 8); await tap(p, 'home'); await p.reload(); await tap(p, 'results'); assert.deepEqual(await p.locator('.label').allTextContents(), said, 'the same after reopening'); assert.equal(await p.locator('.roasts .wait').count(), 0);
+  await tap(p, 'rematch'); assert.equal((await night(p)).heads, undefined); assert.ok(Object.keys(await p.evaluate(() => JSON.parse(localStorage['last-spark-1']).told)).length === 8); console.log('ok the credits roll'); await p.context().close();
 }
 if (part === 'clear') {
 const weak = []; let count = 0;

@@ -1,12 +1,12 @@
 // Fresh files when online, the last copy when offline.
-const CACHE = 'last-spark-13';
+const CACHE = 'last-spark-14';
 const FILES = [
   './', 'manifest.webmanifest', 'css/style.css', 'fonts/grandstander.woff2',
   'fonts/londrina-solid-latin-900-normal.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'js/art.js',
-  'js/blow.js', 'js/cube.js', 'js/faces.js', 'js/feel.js', 'js/main.js', 'js/maker.js', 'js/motion.js',
-  'js/papier.js', 'js/rules.js', 'js/sound.js', 'js/version.js', 'art/bear-angry.webp', 'art/bear-happy.webp',
-  'art/bear-joy.webp', 'art/bear-out.webp', 'art/bear-sad.webp', 'art/bear-worried.webp', 'art/candle.webp',
-  'art/card.webp', 'art/chicken-angry.webp', 'art/chicken-happy.webp', 'art/chicken-joy.webp',
+  'js/blow.js', 'js/cube.js', 'js/faces.js', 'js/feel.js', 'js/headlines.js', 'js/main.js', 'js/maker.js',
+  'js/motion.js', 'js/papier.js', 'js/rules.js', 'js/sound.js', 'js/version.js', 'art/bear-angry.webp',
+  'art/bear-happy.webp', 'art/bear-joy.webp', 'art/bear-out.webp', 'art/bear-sad.webp', 'art/bear-worried.webp',
+  'art/candle.webp', 'art/card.webp', 'art/chicken-angry.webp', 'art/chicken-happy.webp', 'art/chicken-joy.webp',
   'art/chicken-out.webp', 'art/chicken-sad.webp', 'art/chicken-worried.webp', 'art/cow-angry.webp',
   'art/cow-happy.webp', 'art/cow-joy.webp', 'art/cow-out.webp', 'art/cow-sad.webp', 'art/cow-worried.webp',
   'art/crown.webp', 'art/die-back.webp', 'art/die-fire.webp', 'art/die-keep.webp', 'art/die-send.webp',

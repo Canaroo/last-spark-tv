@@ -13,6 +13,7 @@ function round(n, bots, first = 0) {
     s = R.take(s, rnd);
     if (s.phase === 'wild') { s = R.spin(R.spin(R.spin(s, rnd), rnd), rnd); did[s.wild.what] = (did[s.wild.what] || 0) + 1; s = R.wilded(s); wilds++; if (s.phase === 'roar') { roarAt = s.turns; s = R.roared(s); } continue; }
     s = R.roll(s, rnd);
+    if (R.tempted(s)) s = R.decline(s);   // nobody haunts their own rescue
     if (R.invaded(s)) s = R.roll(R.take(R.invade(s)), rnd);
     else if (R.canSpray(s)) { s = R.spray(s, R.ghosts(s)[0]); sprays++; }
     else if (R.canPush(s) && bots[s.turn](s)) s = R.push(s, rnd);

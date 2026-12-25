@@ -253,3 +253,22 @@ dialog ul{padding-left:20px;margin:12px 0}dialog li{margin:8px 0}
 @keyframes beat{0%,40%,100%{transform:none}15%{transform:scale(1.12) rotate(-2deg)}28%{transform:scale(1.04)}}
 .duel .fighter .face{animation:beat 1.2s steps(1) infinite}
 @media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
+
+/* ---- the burn book: everyone's headline on a crooked paper label ---- */
+.burn{gap:8px;padding-top:10px}.crowned{display:flex;align-items:center;justify-content:center;gap:24px}.crowned .champs .hero{width:104px;margin:14px 0 0}.crowned.tied{flex-direction:column;gap:4px}.crowned.tied .hero{width:min(64px,10vw)}
+.roasts{list-style:none;margin:0;padding:0}.roasts li{position:relative;display:grid;grid-template:'m w s' auto 'm l s' auto 'm c c' auto/52px 1fr auto;column-gap:10px;align-items:center;padding:7px 4px;border-bottom:2px solid var(--line);text-align:left}
+.roasts .mask{grid-area:m;width:52px;height:52px}.roasts .who{grid-area:w;min-width:0;font-weight:700;font-size:16px;line-height:1.1}.roasts i{font-style:normal;font-weight:500}.roasts li>b{grid-area:s;font:900 36px/1 Londrina,Impact,sans-serif}
+.roasts p{grid-area:c;margin:0;font-size:16px;line-height:1.15}
+.label{grid-area:l;justify-self:start;max-width:100%;font-size:25px;line-height:1;padding:4px 11px 5px;margin:1px 0 2px;border:2px solid var(--char);border-radius:4px 8px 5px 9px/8px 4px 9px 5px;background:#f3b6a0;rotate:-1.2deg;box-shadow:0 2px 0 #1d142626}
+li:nth-child(4n+2) .label{background:#b9d8f0;rotate:.9deg}li:nth-child(4n+3) .label{background:#d9c2ec;rotate:-.7deg}li:nth-child(4n) .label{background:#c9e2a8;rotate:1.3deg}.roasts .king .label{background:var(--yellow)}
+.burn .grudges{gap:2px}.burn .grudges h2{font-size:26px;text-align:center}.burn .grudges small{text-wrap:balance}.burn .row{margin-top:2px}
+.wait .label,.wait p{visibility:hidden}.stamp .label{animation:stamp .26s steps(5) both}@keyframes stamp{0%{scale:2.3;rotate:-14deg;opacity:0}60%{scale:.9;opacity:1}100%{scale:1}}
+.many .crowned .champs .hero{width:54px;margin-top:8px}.many .crowned.tied .hero{width:min(40px,9vw)}.many .roasts li{padding:2px 4px}.many .label{font-size:21px;padding:2px 9px 4px}.many .grudges h2{display:none}
+/* Short phones: buttons before the grudge, so nobody has to scroll to play again */
+@media(max-height:830px){.many .row{order:1}.many .grudges{order:2}.many .grudges h2{display:block}}
+@media(max-height:760px){.crowned .champs .hero{width:62px;margin-top:8px}.roasts li{padding-block:3px}.roasts:has(:nth-child(5)) ~ .row{order:1}.roasts:has(:nth-child(5)) ~ .grudges{order:2}
+.many .roasts li{grid-template:'m w s' auto 'm l s' auto/44px 1fr auto}.many .roasts .mask{width:44px;height:44px}.many .roasts p{grid-area:w;align-self:center;opacity:0;background:var(--paper);z-index:1;white-space:nowrap}.many .quote p{opacity:1}.many .quote .who{opacity:0}.many .burn{gap:4px}}
+@media(max-height:680px){.many .crowned .champs .hero{width:42px;margin-top:4px}.many .crowned h2{font-size:28px}.many .roasts li{padding-block:1px}.roasts .label{font-size:21px;padding:2px 9px 3px}}
+@media(max-width:400px){.roasts .label{font-size:21px;padding-inline:9px}}
+.many:has(.tied) .row{order:1}.many:has(.tied) .grudges{order:2}
+.many .crowned.tied .champs .hero{width:min(40px,7.4vw)}

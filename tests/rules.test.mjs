@@ -188,3 +188,10 @@ test('taking the phone by mistake can be undone, but not to fish for a wild turn
   assert.equal(R.take(back, () => 0).phase, 'shake'); assert.equal(R.take({ ...back, turns: 10 }, () => 0).phase, 'wild');
   assert.throws(() => R.untake(s));
 });
+test('a ghost can turn down a haunting that would undo their own rescue', () => {
+  const base = { ...R.newNight(['a', 'b', 'c', 'd'], 3, () => 0.5), phase: 'choose', turn: 0, turns: 6, fire: 2, invader: 1, dice: ['left', 'left', 'right'] }; base.players = base.players.map((p, i) => ({ ...p, sparks: [3, 0, 3, 0][i] }));
+  assert.equal(R.tempted(base), 2); assert.equal(R.tempted({ ...base, invader: 3 }), 1); assert.equal(R.tempted({ ...base, dice: ['right', 'fire', 'keep'] }), 0); assert.equal(R.tempted({ ...base, invader: null }), 0);
+  assert.throws(() => R.decline({ ...base, dice: ['fire', 'fire', 'keep'] }));
+  const s = R.decline(base); assert.equal(R.invaded(s), false); assert.equal(R.canPush(s), false, 'the roll stands'); assert.equal(s.players[1].haunts, 0); assert.equal(s.lastInvaded, 6);
+  const t = R.settle(s); assert.deepEqual(t.players.map((p) => p.sparks), [0, 2, 3, 1]); assert.equal(t.players[1].revived, 1);
+});

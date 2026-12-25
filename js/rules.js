@@ -17,7 +17,7 @@ export function newNight(names, rounds = ROUNDS, rng = Math.random) {
   if (names.length < MIN_PLAYERS || names.length > MAX_PLAYERS) throw new Error('Needs 3 to 8 players');
   return startRound({
     rounds, round: 0, grudges: {},
-    players: names.map((name) => ({ name, score: 0, wins: 0, burned: 0, stolen: 0, called: 0, haunts: 0 })),
+    players: names.map((name) => ({ name, score: 0, wins: 0, burned: 0, stolen: 0, called: 0, haunts: 0, pushes: 0, worse: 0, firsts: 0, revived: 0 })),
   }, rng);
 }
 
@@ -27,7 +27,7 @@ function startRound(s, rng) {
   return {
     ...s, round: s.round + 1, fire: 0, phase: last ? 'final' : 'call', calls: s.players.map((_, i) => i),   // everyone backs themselves until they say otherwise
     turns: 0, roaring: false, roarAt: Math.round(n * 1.5) + Math.floor(rng() * n), invader: null, lastInvaded: -INVADE_GAP, banished: [], sprayed: false, wild: null, lastWild: 0, took: null, duel: null,
-    turn: s.round % s.players.length, dice: null, pushedNow: false, hauntedBy: null, result: null,
+    turn: s.round % s.players.length, dice: null, pushedNow: false, hauntedBy: null, result: null, someoneOut: false,
     players: s.players.map((p) => ({ ...p, sparks: START, pushed: false })),
   };
 }
@@ -91,6 +91,7 @@ export function spin(s, rng) {
 export function wilded(s) {
   need(s, 'wild'); let { grudges } = s; const players = s.players.map((p) => ({ ...p })); let fire = s.fire;
   for (const [from, to, n] of wildMoves(s)) { if (from === 'fire') fire -= n; else players[from].sparks -= n; if (to === 'fire') fire += n; else players[to].sparks += n; if (from !== 'fire' && to !== 'fire') grudges = rob(grudges, from, to, n); }
+  players.forEach((p, i) => { if (p.sparks && !s.players[i].sparks) p.revived = (p.revived || 0) + 1; });
   return pass({ ...s, players, fire, grudges, wild: null, turns: (s.turns || 0) + 1 });
 }
 // Who cost whom how many sparks, all night. Keys are "loser-taker".
@@ -172,14 +173,23 @@ export function invade(s) {
   };
 }
 
+// How many sparks the roll would give the ghost who's about to snatch it. Haunting it would throw their own rescue away,
+// so then it's up to them: haunt as usual, or decline and let the roll stand (the player can't reroll it either).
+export const tempted = (s) => (invaded(s) ? (leftOf(s) === s.invader ? outcome(s).left : 0) + (rightOf(s) === s.invader ? outcome(s).right : 0) : 0);
+export function decline(s) {
+  if (!tempted(s)) throw new Error('Nothing to gain');
+  return { ...s, invader: null, lastInvaded: s.turns || 0, pushedNow: true };
+}
+
 export const canPush = (s) => s.phase === 'choose' && !allKeep(s) && !s.pushedNow && !possessed(s) && !invaded(s) && !s.players[s.turn].pushed;
 
 // Reject the roll and shake again. The second result stands.
 export function push(s, rng) {
   if (!canPush(s)) throw new Error('No push left');
+  const dice = throwDice(s, rng), leaving = (d) => d.filter((f) => f !== 'keep').length, worse = leaving(dice) > leaving(s.dice) ? 1 : 0;
   return {
-    ...s, dice: throwDice(s, rng), pushedNow: true,
-    players: s.players.map((p, i) => (i === s.turn ? { ...p, pushed: true } : p)),
+    ...s, dice, pushedNow: true,
+    players: s.players.map((p, i) => (i === s.turn ? { ...p, pushed: true, pushes: (p.pushes || 0) + 1, worse: (p.worse || 0) + worse } : p)),
   };
 }
 
@@ -201,9 +211,12 @@ export function settle(s) {
   players[me].stolen += o.steal;
   players[leftOf(s)].sparks += o.left;
   players[rightOf(s)].sparks += o.right;
+  // Kept for the headlines at the end: who came back, and who went out before anyone else this round
+  players.forEach((p, i) => { if (p.sparks && !s.players[i].sparks) p.revived = (p.revived || 0) + 1; });
+  const first = !players[me].sparks && !s.someoneOut; if (first) players[me].firsts = (players[me].firsts || 0) + 1;
   // A ghost's roll is the ghost's fault, wherever the sparks went
   const mad = possessed(s) ? rob(s.grudges, me, s.hauntedBy, o.left + o.right + o.fire) : rob(rob(s.grudges, me, leftOf(s), o.left), me, rightOf(s), o.right);
-  const next = { ...s, players, grudges: mad, fire: s.fire + o.fire - o.steal, dice: null, pushedNow: false, hauntedBy: null, invader: null, sprayed: false, turns: (s.turns || 0) + 1 };
+  const next = { ...s, players, someoneOut: s.someoneOut || first, grudges: mad, fire: s.fire + o.fire - o.steal, dice: null, pushedNow: false, hauntedBy: null, invader: null, sprayed: false, turns: (s.turns || 0) + 1 };
   // Losing your last spark means blowing out your candle before the game goes on.
   const snuff = (n) => (players[me].sparks ? n : { ...n, phase: 'snuff', then: n.phase, out: me, ghosted: possessed(s) });
   if (alive(next) === 1) return snuff(finish(next));
