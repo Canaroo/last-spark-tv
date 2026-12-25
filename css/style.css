@@ -31,7 +31,9 @@ button:active::after{opacity:0}button small{display:block;font-size:16px;font-we
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .top{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;position:relative;z-index:2}
 .top span,.top button{background:var(--ink);color:#fff;border:0;border-radius:var(--cut);font-size:16px;font-weight:700}
-.top span{padding:7px 13px}.top span b{font-weight:700}.top button{min-height:48px;padding:8px 18px}
+.top span{padding:7px 13px}.top span b{font-weight:700}.top button{min-height:48px;padding:0;width:48px}.tools{display:flex;gap:6px}.top>span{white-space:nowrap}@media(max-width:400px){.top{padding-inline:8px}.top span{padding-inline:9px}.top .chips{gap:4px}.chips em{padding-inline:7px}}
+.mute svg,.more svg{display:block;width:30px;height:30px;margin:auto;fill:none;stroke:#fff;stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round}.mute path:first-child{fill:#fff}.mute[aria-pressed=true] .off,.mute[aria-pressed=false] .on{display:none}.mute[aria-pressed=false] .off{stroke:#ff9a86;stroke-width:6}
+.home-mute{position:absolute;left:12px;top:10px;width:48px;min-height:48px;padding:0;background:var(--ink);color:#fff;border:0;z-index:2}.version{position:absolute;left:12px;top:64px;padding:2px 7px;border-radius:var(--cut);background:var(--ink);color:#fff;font-size:16px;z-index:2}dialog h2+.row{margin-top:12px}
 
 /* The sheet of paper at the bottom */
 .panel{position:relative;background:var(--paper);padding:16px 18px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:13px;text-align:center;animation:slide .32s steps(4)}

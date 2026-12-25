@@ -1,12 +1,13 @@
-// Browser checks in phone-sized Chromium. Parts: motion, night, fit, family, clear. `npm test` runs all three side by side;
+// Browser checks in phone-sized Chromium. Parts: motion, night, fit, family, clear, sound. `npm test` runs them all side by side;
 // `node tests/play.mjs fit` runs one.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
+import { measure } from './listen.mjs';
 import { legible } from './legible.mjs';
 import { serve } from '../tools/serve.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const PARTS = ['motion', 'night', 'fit', 'family', 'clear'], part = process.argv[2];
+const PARTS = ['motion', 'night', 'fit', 'family', 'clear', 'sound'], part = process.argv[2];
 if (!part) {
   const { spawn } = await import('node:child_process');
   const codes = await Promise.all(PARTS.map((x) => new Promise((r) => spawn(process.execPath, [process.argv[1], x], { stdio: 'inherit' }).on('exit', r))));
@@ -24,6 +25,7 @@ const port = 8123 + PARTS.indexOf(part);
 const out = new URL('./out/', import.meta.url).pathname; fs.mkdirSync(out, { recursive: true });
 const server = await serve(port), browser = await chromium.launch(part === 'family' ? { args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${blowing()}`] } : {});
 const errors = [];
+const feel = (p) => p.evaluate(async () => (await import('/js/feel.js')).feelState());
 async function open(w, h, extra = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, ...extra });
   const p = await ctx.newPage(); p.setDefaultTimeout(8000);
@@ -241,10 +243,10 @@ await tap(p, 'begin'); await tap(p, 'light');
 // Sam (seat 1) has one spark and is about to lose it
 await jump(p, { turn: 1, turns: 5, roarAt: 99, fire: 5, phase: 'choose', dice: ['fire'], sparks: { 1: 1 } });
 await p.click('[data-do=send]'); await p.waitForSelector('[data-do=mic]'); await p.screenshot({ path: `${out}m7-snuff.png` });
-await tap(p, 'mic');
+await tap(p, 'mic'); await p.waitForTimeout(100); assert.equal((await feel(p)).heard, false, 'no fire noise while the microphone listens');
 await p.waitForFunction(() => /rotate\((?!0deg)/.test(document.querySelector('#wick')?.style.transform || ''), null, { timeout: 6000 }); await p.screenshot({ path: `${out}m8-blow.png` });
 await p.waitForSelector('.snuff .ghost', { timeout: 6000 }); await p.waitForTimeout(900); await p.screenshot({ path: `${out}m9-ghost.png` });
-await p.waitForFunction(() => JSON.parse(localStorage.getItem('last-spark-1')).night.phase === 'pass'); assert.equal((await S()).mic, 'yes');
+await p.waitForFunction(() => JSON.parse(localStorage.getItem('last-spark-1')).night.phase === 'pass'); assert.equal((await S()).mic, 'yes'); assert.equal((await feel(p)).heard, true, 'and it comes back');
 console.log('ok blew the candle out');
 // Sam's ghost takes over Maya's roll
 await jump(p, { phase: 'choose', turn: 0, dice: ['keep', 'keep', 'fire'], invader: 1, sparks: { 0: 4 } });
@@ -265,6 +267,31 @@ for (const [w, h] of [[360, 640], [412, 839]]) {
 }
 }
 // 5. Everything you read must stand out from what is behind it, even with a full table on a small phone
+if (part === 'sound') {
+  // Every sound, played into memory and measured
+  const p = await open(412, 839), one = (...a) => [a[0] + (a[1] ?? ''), 3, [a]];
+  const jobs = [...'press tap slap slide rattle shake die drop pat keep singe breath match steal pfft boo spray roar wild heart joy sad angry win horn'.split(' ').map((n) => one(n)), one('flick', 'left'), one('flick', 'right'), one('fwoosh', 1), one('fwoosh', 3), one('whoosh', 1), one('clack', 1), one('knock', 3), one('knock', 2), one('knock', 1), one('win', true),
+    ['low', 8, [['bed', 0.1]]], ['high', 8, [['bed', 1]]], ['pile', 3, [['bed', 1], ['fwoosh', 3], ['die'], ['joy'], ['wild'], ['rattle', 1], ['roar']]]];
+  const m = await p.evaluate(measure, jobs), { low, high, pile, ...sounds } = m; assert.ok(!Object.values(m).some((x) => x.nan));
+  assert.ok(pile.peak < 0 && Object.values(m).every((x) => x.peak < 0), 'nothing distorts, even all at once');
+  assert.deepEqual(Object.entries(sounds).filter(([, x]) => x.phone < low.phone + 3).map(([k]) => k), [], 'every sound clears the small fire, on a phone speaker');
+  assert.ok(high.all > low.all + 3, `a big fire is louder: ${low.all} to ${high.all}`); assert.ok(high.all < sounds.die.loud - 6, 'even a big fire stays under the dice');
+  const L = sounds.flickleft, R = sounds.flickright; assert.ok(L.early > L.late * 1.3 && R.late > R.early * 1.3, `left falls and right rises: ${L.early}>${L.late}, ${R.early}>${R.late}`); assert.ok(Math.abs(L.loud - R.loud) < 5);
+  assert.ok(sounds.fwoosh3.loud > sounds.fwoosh1.loud + 2, 'the third spark hits harder'); assert.ok(sounds.knock3.late > sounds.knock2.late && sounds.knock2.late > sounds.knock1.late, 'the countdown gets deeper');
+  assert.ok(Object.values(sounds).every((x) => Math.max(sounds.horn.loud, sounds.knock1.loud) >= x.loud - 1), 'nothing is louder than the countdown'); console.log('ok every sound measured');
+  // Asleep until the first tap; then the fire follows the game, and the speaker button is always there
+  assert.equal((await feel(p)).state, undefined); await tap(p, 'add'); await p.waitForTimeout(300); assert.equal((await feel(p)).state, 'running'); await tap(p, 'less');
+  await tap(p, 'begin'); await p.waitForSelector('.bets'); const cold = (await feel(p)).heat;
+  const seen = []; for (const [ph, more] of [['call'], ['pass'], ['shake'], ['roar', { roaring: true }], ['final'], ['wild', { wild: { who: null, what: null, to: null } }], ['snuff', { out: 1, then: 'pass' }], ['shake', { fire: 9, roaring: true }]]) {
+    await jump(p, { phase: ph, ...more }); await tap(p, 'resume').catch(() => {}); await p.waitForTimeout(150); if (await p.locator('.top .mute:visible').count() !== 1) seen.push(ph); }
+  assert.deepEqual(seen, [], 'screens without the speaker button'); assert.ok((await feel(p)).heat > cold + 0.5, 'nine sparks burning is a bigger fire');
+  const pressed = () => p.getAttribute('#app .mute', 'aria-pressed'); await tap(p, 'mute'); await p.waitForTimeout(500); assert.equal(await pressed(), 'false'); assert.equal((await feel(p)).state, 'suspended'); assert.equal((await feel(p)).buzzing, true);
+  await p.screenshot({ path: `${out}s1-muted.png` }); await p.reload(); assert.equal(await pressed(), 'false', 'remembered'); await p.screenshot({ path: `${out}s2-home.png` }); await tap(p, 'mute'); await p.waitForTimeout(300); assert.equal((await feel(p)).state, 'running');
+  await tap(p, 'resume'); await tap(p, 'menu'); await p.waitForTimeout(200); await p.screenshot({ path: `${out}s3-menu.png` }); await p.click('[data-do=buzz]'); assert.equal((await feel(p)).buzzing, false); await p.click('[data-do=sound]'); assert.equal(await pressed(), 'false');
+  // An older save with its one switch off keeps both off
+  await p.evaluate(() => { const v = JSON.parse(localStorage['last-spark-1']); v.sound = false; delete v.buzz; localStorage['last-spark-1'] = JSON.stringify(v); }); await p.reload(); const f = await feel(p); assert.deepEqual([f.on, f.buzzing], [false, false]);
+  console.log('ok sound follows the game'); await p.context().close();
+}
 if (part === 'clear') {
 const weak = []; let count = 0;
 // The colour below is `--char` in the style sheet

@@ -9,6 +9,9 @@ and to the center. Plain static files: no build step, no dependencies.
 
 Rules are pure functions in `js/rules.js`; shake and tilt detection is in `js/motion.js`.
 Phones only send motion readings over https, so shaking needs the hosted game, not a local address.
+For a new version, change the number in `package.json`, `js/version.js` (shown on the home screen and in the menu) and the
+cache name in `sw.js`; a test checks they agree.
+
 ## What keeps rounds short and lively
 
 The numbers are at the top of `js/rules.js`; run `npm run simulate` after changing any of them.
@@ -73,6 +76,10 @@ After 8 seconds of shaking comes a loud 3, 2, 1 and a long beep, and then the di
 - **Home-made masks:** `js/maker.js` is the painting screen; `js/papier.js` turns a drawing or photo into
   papier-mache on the phone, using `art/tex.webp`. Photos are repainted first
   (`behind` paints out the room, `repaint` mixes seven paints and draws dark lines), so they never look like a photo. Masks are saved in the phone's browser only (`js/faces.js`).
+- **Sound:** there is no music. `js/sound.js` makes a quiet campfire that grows with the fire on the table, and every
+  effect, from filtered noise and struck-wood tones; there are no audio files. `js/feel.js` starts it on the first tap, stops
+  it when the app is hidden, and holds the sound and buzz switches. Keep new sounds papery, wooden or fiery, never beeps.
+  `node tests/play.mjs sound` plays each one into memory and checks its loudness on a phone speaker.
 - **Blowing out the candle:** `js/blow.js` listens for a steady, low rush of air. Nothing is recorded or sent,
   and there is always a button instead.
 

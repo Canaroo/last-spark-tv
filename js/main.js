@@ -5,7 +5,8 @@ import { ANIMALS, mask, tile, img, bonfire, fireSize, phone, arrow, icon, preloa
 import * as F from './faces.js';
 import { makerHtml, startMaker, closeMaker, inkOld } from './maker.js';
 import { createBlow, listen } from './blow.js';
-import { sfx, wake, setSound } from './feel.js';
+import { sfx, wake, setSound, setBuzz, fireBed } from './feel.js';
+import { VERSION } from './version.js';
 
 const $ = (q) => document.querySelector(q), app = $('#app'), menu = $('#menu');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -18,7 +19,8 @@ const KEY = 'last-spark-1';
 let save = { names: ['', '', '', ''], faces: [], mic: null, rounds: 0, sound: true, night: null };
 try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { /* start fresh */ }
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* private mode */ } };
-setSound(save.sound);
+save.buzz ??= save.sound;   // one switch used to do both
+setSound(save.sound); setBuzz(save.buzz);
 
 // A wild turn saved by an older version starts over
 if (save.night?.wild && !('to' in save.night.wild)) save.night.wild = { who: null, what: null, to: null };
@@ -43,7 +45,7 @@ function countdown(n) {
 const motion = createMotion({
   onCount: countdown,
   // Every real jolt makes the dice jump in the tray
-  onJolt: () => { if (!counting) sfx.rattle(); if (!calm) document.querySelectorAll('.die.hid,.fighter .num').forEach((d) => d.animate([{ transform: `translate(${Math.random() * 16 - 8}px,${-8 - Math.random() * 18}px) rotate(${Math.random() * 40 - 20}deg)` }, { transform: 'none' }], { duration: 150, easing: 'ease-out' })); },
+  onJolt: (force) => { if (!counting) sfx.rattle(Math.max(0, Math.min(1, (force - 11) / 24))); if (!calm) document.querySelectorAll('.die.hid,.fighter .num').forEach((d) => d.animate([{ transform: `translate(${Math.random() * 16 - 8}px,${-8 - Math.random() * 18}px) rotate(${Math.random() * 40 - 20}deg)` }, { transform: 'none' }], { duration: 150, easing: 'ease-out' })); },
   onShake: () => (s.phase === 'showdown' ? doClash : doRoll)(),
   onTilt: (dir) => tilted(dir),
 });
@@ -102,7 +104,9 @@ function walkRing() {
     $(`#seat${i}`).animate(frames, { duration: 640 });
   });
 }
-const top = () => `<div class="top"><span><b>Round ${s.round} of ${s.rounds}</b></span><div class="chips">${R.worth(s) === 2 && s.phase !== 'final' ? '<em class="x2" aria-label="Double points">&times;2</em>' : ''}${s.roaring && s.phase !== 'over' ? '<em class="hot">Roaring</em>' : ''}</div><button data-do="menu">Menu</button></div>`;
+// The speaker sits in the same corner of every screen. One tap, no menu.
+const speaker = (cls = '') => `<button class="mute ${cls}" data-do="mute" aria-label="Sound" aria-pressed="${save.sound}"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 18L16 17L27 8L28 40L16 31L7 30Z"/><path class="on" d="M33 18Q38 24 33 31M38 12Q47 24 38 37"/><path class="off" d="M6 6L42 43"/></svg></button>`;
+const top = () => `<div class="top"><span><b>Round ${s.round}${s.roaring && R.worth(s) === 2 ? '/' : ' of '}${s.rounds}</b></span><div class="chips">${R.worth(s) === 2 && s.phase !== 'final' ? '<em class="x2" aria-label="Double points">&times;2</em>' : ''}${s.roaring && s.phase !== 'over' ? '<em class="hot">Roaring</em>' : ''}</div><div class="tools">${speaker()}<button class="more" data-do="menu" aria-label="Menu"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 13L40 12M8 24L40 25M8 36L40 35"/></svg></button></div></div>`;
 const label = { keep: () => 'Keep', left: () => `To ${name(R.leftOf(s))}`, right: () => `To ${name(R.rightOf(s))}`, fire: () => 'Burns' };
 // In the showdown, remind everyone who they called.
 const riding = () => ( `<p class="hint">${s.players.map((p, i) => {
@@ -137,7 +141,7 @@ const screens = {
   home() {
     const n = save.names.length, going = save.night && save.night.phase !== 'done', ask = askable && !motionSeen && !asked, low = Math.floor(n / 2), cell = (i) => (i < low ? [1 - (i + 0.5) / low, 74] : [(i - low + 0.5) / (n - low), 24]);
     save.faces = F.fill(save.faces, n);
-    return `<div class="home"><h1>${img('title', '', 'Last Spark')}</h1><button class="rules" data-do="how">Rules</button><div class="board camp ${n > 5 ? 'crowd' : ''}"><div class="fire">${bonfire(5)}</div>${save.names.map((v, i) => { const at = spot(i, n), [x, y] = cell(i); return `<div class="seat" style="--x:${at.left};--y:${at.top};--gx:${(x * 100).toFixed(1)}%;--gy:${y}%;--per:${n - low}"><button class="plain" data-do="pick" data-i="${i}" aria-label="Change player ${i + 1}'s mask">${mask(F.look(save.faces[i], i), 'happy', '', false, i)}</button><input id="name${i}" data-name="${i}" maxlength="12" autocomplete="off" aria-label="Player ${i + 1} name" placeholder="Player ${i + 1}" value="${esc(v)}"></div>`; }).join('')}</div></div>
+    return `<div class="home"><h1>${img('title', '', 'Last Spark')}</h1>${speaker('home-mute')}<span class="version">v${VERSION}</span><button class="rules" data-do="how">Rules</button><div class="board camp ${n > 5 ? 'crowd' : ''}"><div class="fire">${bonfire(5)}</div>${save.names.map((v, i) => { const at = spot(i, n), [x, y] = cell(i); return `<div class="seat" style="--x:${at.left};--y:${at.top};--gx:${(x * 100).toFixed(1)}%;--gy:${y}%;--per:${n - low}"><button class="plain" data-do="pick" data-i="${i}" aria-label="Change player ${i + 1}'s mask">${mask(F.look(save.faces[i], i), 'happy', '', false, i)}</button><input id="name${i}" data-name="${i}" maxlength="12" autocomplete="off" aria-label="Player ${i + 1} name" placeholder="Player ${i + 1}" value="${esc(v)}"></div>`; }).join('')}</div></div>
     <div class="panel"><div class="count"><button data-do="less" aria-label="One player fewer" ${n <= R.MIN_PLAYERS ? 'disabled' : ''}>&minus;</button><h2>${n} players</h2><button data-do="add" aria-label="One more player" ${n >= R.MAX_PLAYERS ? 'disabled' : ''}>+</button></div>
     <div class="row seg">${[1, 3, 5].map((r) => `<button data-do="rounds" data-r="${r}" aria-pressed="${rounds() === r}">${r} round${r > 1 ? 's' : ''}</button>`).join('')}</div>
     <p class="hint two"><span>Sit in this order</span><span>About ${minutes(n, rounds())} minutes</span></p>${ask ? '<button data-do="enable">Enable Shake</button>' : ''}
@@ -212,13 +216,15 @@ const screens = {
   },
 };
 
+// The campfire you hear is the one on the table: bigger and warmer with every spark, small again next round
+const tend = (n = atHome ? 1 : s.phase === 'roar' ? 40 : heat(s.fire), loud = true) => fireBed(1 - Math.exp(-n / 10), loud);
 let page = 'home', heart, shown, editing = 0, hush = null;
 function render() {
   if (!screens[page]) page = 'home';
   run++; motion.arm('off'); hush?.(); hush = null; closeMaker(); clearInterval(heart); clearTimeout(lazy); sent = {}; $('#fly').replaceChildren();
   const view = atHome ? page : s.phase, duel = !atHome && view === 'showdown';
   document.body.classList.toggle('duel', duel); document.body.classList.toggle('roaring', !atHome && !!s.roaring && view !== 'done');
-  app.innerHTML = screens[view]();
+  app.innerHTML = screens[view](); tend();
   // The panel only slides in when the screen really changes.
   app.classList.toggle('still', view === shown || (view === 'choose' && shown === 'shake')); shown = view;
   if (view === 'shake' || (view === 'wild' && !nextLot())) walkRing();
@@ -238,9 +244,9 @@ function render() {
   if (view === 'choose') reveal();
   if (view === 'snuff' && save.mic === 'yes') hear();
   if (view === 'maker') startMaker({ onSave: wear, rustle: sfx.slap });
-  if (view === 'over' || view === 'done') sfx.win();
+  if (view === 'over' || view === 'done') sfx.win(view === 'done');
   if (view === 'home' || view === 'call' || view === 'pass') hold();
-  if (view === 'pass') sfx.slap();
+  if (view === 'pass') sfx.slide();
   if (view === 'pass') say(`Pass the phone to ${s.players[s.turn].name}`);
 }
 
@@ -248,7 +254,7 @@ function render() {
 let kept = [], keptFor = '';
 function hold() { const f = atHome ? save.faces : s.players.map((p) => p.face), k = String(f); if (k !== keptFor) { keptFor = k; kept = preload(f); } return kept; }
 // The whole table jumps a little when something lands
-const thud = () => { sfx.thud(); if (!calm) app.animate([{ transform: 'translateY(4px)' }, { transform: 'translateY(-2px)' }, { transform: 'none' }], { duration: 130, easing: 'ease-out' }); };
+const thud = (sound = 'pat') => { sfx[sound]?.(); if (!calm) app.animate([{ transform: 'translateY(4px)' }, { transform: 'translateY(-2px)' }, { transform: 'none' }], { duration: 130, easing: 'ease-out' }); };
 
 // ---- a turn ----
 async function doRoll(again) {
@@ -257,7 +263,7 @@ async function doRoll(again) {
   if (!again && s.phase !== 'shake') return;
   busy = true; motion.arm('off');
   document.querySelectorAll('.die.hid').forEach((d) => d.classList.add('shake'));
-  sfx.rattle(); await wait(350);
+  if (again) sfx.match(); else sfx.shake(320); await wait(350);
   busy = false;
   if (atHome) return;   // left through the menu mid-roll: the dice were never thrown
   set(again ? R.push(s, rng) : R.roll(s, rng));
@@ -276,7 +282,7 @@ const finger = flicker({
   drop() { const c = live(); if (c && spinning !== run) { pose(c, [1, 0], 0); nudge(); } },
   flick(d, far, speed) { doFlick(d, Math.min(80, far * 0.5), speed); },
 });
-app.addEventListener('pointerdown', (e) => { if (!$('#flick') || e.target.closest('button')) return; wake(); app.setPointerCapture(e.pointerId); finger.down(e.clientX, e.clientY, e.timeStamp); });
+app.addEventListener('pointerdown', (e) => { if (!$('#flick') || e.target.closest('button')) return; app.setPointerCapture(e.pointerId); finger.down(e.clientX, e.clientY, e.timeStamp); });
 app.addEventListener('pointermove', (e) => finger.move(e.clientX, e.clientY, e.timeStamp));
 app.addEventListener('pointerup', (e) => finger.up(e.clientX, e.clientY, e.timeStamp));
 app.addEventListener('pointercancel', () => finger.cancel());
@@ -288,8 +294,8 @@ async function doFlick(dir, deg, speed) {
   const box = $(`#lot-${k}`), v = s.wild[k], last = k === 'to', front = print(k, v); box.classList.add('going'); sfx.whoosh(plan(speed).power);
   if (calm) { el.querySelector('.print').innerHTML = front; await wait(120); } else if (!await spinCube(el, { dir, deg, speed, last, front, clack: sfx.clack })) return;
   if (me !== run) return;
-  thud(); sfx.keep(); box.className = 'lot done'; $(`#lot-${k} b`).innerHTML = words(k, v); say(k === 'what' ? DOES[v] : s.players[v].name); burst(middle(el), 7, { up: 90, wide: 110, size: 22 });
-  if (last) { sfx.wild(); $('[data-do=flick]').style.visibility = 'hidden'; await wait(1400); if (me === run) render(); return; }
+  thud('drop'); box.className = 'lot done'; $(`#lot-${k} b`).innerHTML = words(k, v); say(k === 'what' ? DOES[v] : s.players[v].name); burst(middle(el), 7, { up: 90, wide: 110, size: 22 });
+  if (last) { $('[data-do=flick]').style.visibility = 'hidden'; await wait(1400); if (me === run) render(); return; }
   spinning = 0; $(`#lot-${nextLot()}`).classList.add('live'); nudge();
 }
 async function playWild() {
@@ -299,21 +305,21 @@ async function playWild() {
   const felt = new Set(), feel = (i, f, at) => { if (i !== 'fire' && !felt.has(i)) { felt.add(i); react(i, f, at); } };
   const gap = Math.min(140, 900 / moves.reduce((a, m) => a + m[2], 0));
   for (const [from, to, n] of moves) for (let j = 0; j < n; j++) fly(place(from), place(to), k++ * gap, count(from), count(to), () => {
-    if (to === 'fire') { if (j === n - 1) flare(); feel(from, 'sad'); feel(who, 'joy'); } else { feel(to, 'joy'); feel(from, 'angry', place(to)); }
+    if (to === 'fire') { if (j === n - 1) flare(n); feel(from, 'sad'); feel(who, 'joy'); } else { feel(to, 'joy'); feel(from, 'angry', place(to)); }
   });
   await wait(700 + k * gap + ACT); if (me === run) set(R.wilded(s));
 }
 
 async function doClash() {
   if (busy || s.phase !== 'showdown' || s.duel.roll) return;
-  busy = true; motion.arm('off'); document.querySelectorAll('.num').forEach((d) => d.classList.add('shake')); sfx.rattle(); await wait(300);
+  busy = true; motion.arm('off'); document.querySelectorAll('.num').forEach((d) => d.classList.add('shake')); sfx.shake(280); await wait(300);
   busy = false; if (!atHome) set(R.clash(s, rng));
 }
 async function playClash() {
   const me = run, { who, roll } = s.duel;
   for (const k of [0, 1]) {
     await wait(k ? 900 : 600); if (me !== run) return;
-    const d = $(`#seat${who[k]} .num`); d.className = 'num pop'; d.textContent = roll[k]; thud(); sfx.keep();
+    const d = $(`#seat${who[k]} .num`); d.className = 'num pop'; d.textContent = roll[k]; thud('die');
   }
   await wait(450); if (me !== run) return;
   if (!R.barged(s)) { finishClash(); return; }
@@ -328,8 +334,8 @@ async function doMeddle(k) {
   if (!R.barged(s)) return;
   const me = run, g = s.duel.ghost, d = $(`#seat${s.duel.who[k]} .num`); s = save.night = R.meddle(s, k, rng); store();
   $('#acts').innerHTML = ''; $('#does').textContent = ''; $('#head').textContent = `${s.players[g].name} rolls it again`;
-  d.className = 'num shake'; d.textContent = '?'; sfx.rattle(); await wait(1000); if (me !== run) return;
-  d.className = 'num pop'; d.textContent = s.duel.roll[k]; sfx.keep(); await wait(700); if (me === run) finishClash();
+  d.className = 'num shake'; d.textContent = '?'; sfx.shake(850); await wait(1000); if (me !== run) return;
+  d.className = 'num pop'; d.textContent = s.duel.roll[k]; thud('die'); await wait(700); if (me === run) finishClash();
 }
 async function finishClash() {
   const me = run, { stake } = s.duel, c = R.clashResult(s);
@@ -347,9 +353,9 @@ async function reveal() {
     await wait(i === dice.length - 1 ? 850 : 450);
     if (me !== run) return;
     const f = s.dice[i];
-    dice[i].className = 'die pop'; thud();
+    dice[i].className = 'die pop'; thud('die');
     dice[i].innerHTML = tile(f, label[f]());
-    sfx[f === 'keep' ? 'keep' : f === 'fire' ? 'fire' : 'pass']();
+    if (f === 'keep') sfx.keep(0.12); else if (f === 'fire') sfx.singe(0.1); else sfx.flick(f, 0.45, 0.1);
   }
   await wait(350);
   if (me !== run) return;
@@ -380,7 +386,7 @@ function options() {
 // Nobody should burn their one reroll by mistake
 function askPush() {
   if (!R.canPush(s)) return;
-  motion.arm('off'); clearCue(); $('#head').textContent = 'Reroll everything?'; say('This is your only reroll this round'); sfx.slap();
+  motion.arm('off'); clearCue(); $('#head').textContent = 'Reroll everything?'; say('This is your only reroll this round'); sfx.breath();
   $('#acts').innerHTML = `<p class="note hot">Your only reroll this round!</p><div class="row"><button data-do="unpush">Save it</button><button class="go" data-do="repush">Use it</button></div>`;
 }
 function help() {
@@ -430,9 +436,9 @@ function burst([x, y], n, { pic = 'spark', size = 22, up = 120, wide = 110, ms =
   }
 }
 // The fire takes a spark: it leaps up, throws embers, lights the table, then settles a size bigger.
-function flare() {
+function flare(n = 1) {
   const f = $('#fire'); f.classList.remove('surge'); void f.offsetWidth; f.classList.add('surge');
-  burst(middle(f), 11, { up: 190, wide: 130, size: 26, ms: 1300 }); sfx.flare();
+  burst(middle(f), 11, { up: 190, wide: 130, size: 26, ms: 1300 }); sfx.fwoosh(n);
 }
 
 // ---- feelings ----
@@ -475,6 +481,7 @@ function bump(el, by) {
   const m = el.id === 'burnt' ? R.worth(s) : 1;   // the fire's number is points
   el.textContent = +el.textContent + by * m; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
   if (el.id === 'burnt') $('.flames').style.setProperty('--k', fireSize(heat(el.textContent / m)));
+  if (el.id === 'burnt') tend(heat(el.textContent / m));
 }
 // Shows on the table what this roll will do, before anyone accepts it.
 function preview(o) {
@@ -483,27 +490,27 @@ function preview(o) {
 }
 const unpreview = (q = '') => document.querySelectorAll(`.delta${q}`).forEach((e) => e.remove());
 function fly(from, to, delay, leaves, lands, then) {
-  const me = run; bump(leaves, -1);
+  const me = run; bump(leaves, -1); if (to.id !== 'fire') sfx.flick(middle(to)[0] < middle(from)[0] ? 'left' : 'right', 0.9, delay / 1000);
   const a = from.getBoundingClientRect(), b = to.getBoundingClientRect(), el = sparkAt('', 54, 'token');
   // Thrown in an arc, so the whole table sees who it's going to
   const c = (r) => [r.left + r.width / 2 - 27, r.top + r.height / 2 - 27], [x0, y0] = c(a), [x1, y1] = c(b), up = 50 + Math.hypot(x1 - x0, y1 - y0) * 0.22, N = 10;
   const an = el.animate(Array.from({ length: N + 1 }, (_, k) => { const t = k / N; return { transform: `translate(${x0 + (x1 - x0) * t}px,${y0 + (y1 - y0) * t - up * 4 * t * (1 - t)}px) rotate(${300 * t}deg) scale(${1 + Math.sin(t * Math.PI) * 0.35 - t * 0.3})` }; }), { duration: calm ? 150 : 550, delay, easing: 'cubic-bezier(.3,0,.6,1)', fill: 'both' });
-  an.onfinish = () => { el.remove(); if (me === run) { bump(lands, 1); thud(); then?.(); } };
+  an.onfinish = () => { el.remove(); if (me === run) { bump(lands, 1); thud(to.id === 'fire' ? '' : 'pat'); then?.(); } };
 }
 
 function launch(dir) {
   const o = R.outcome(s);
   if (s.phase !== 'choose' || !o[dir] || sent[dir]) return;
   sent[dir] = true; unpreview('[data-dir=me]'); unpreview(`[data-dir=${dir}]`);
-  const to = target(dir), them = dir === 'left' ? R.leftOf(s) : R.rightOf(s); let first = true;
+  const to = target(dir), them = dir === 'left' ? R.leftOf(s) : R.rightOf(s); let first = true, hits = 0;
   // Once the first one lands: the fire leaps and the loser is upset, or the neighbor's delighted and the giver's cross.
   const landed = () => {
-    if (dir === 'fire') flare();
+    if (dir === 'fire') flare(++hits);
     if (!first) return; first = false;
     if (dir === 'fire') react(s.turn, 'sad'); else { react(them, 'joy'); react(s.turn, 'angry', to); }
   };
   document.querySelectorAll('.die').forEach((d, i) => { if (s.dice[i] === dir) { fly(d, to, i * 130, $(`#seat${s.turn}>b`), dir === 'fire' ? $('#burnt') : to.querySelector(':scope>b'), landed); d.classList.add('gone'); } });
-  sfx.pass(); document.querySelector('[data-do=push]')?.remove();
+  document.querySelector('[data-do=push]')?.remove();
   if (motionSeen) aim();
   if (WAYS.every((k) => !o[k] || sent[k])) { motion.arm('off'); $('#acts').innerHTML = ''; $('#head').textContent = 'Off they go!'; finishTurn(700 + ACT + o[dir] * 130); }
 }
@@ -529,7 +536,7 @@ async function doSpray(ghost) {
   react(s.turn, 'joy'); finishTurn(1600);
 }
 async function hear() {
-  const me = run;
+  const me = run; tend(0, false);   // the phone mustn't mistake its own fire for a breath
   try {
     const stop = await listen(createBlow({
       onLevel: (p) => { if (me === run) $('#wick')?.style.setProperty('transform', `rotate(${p * 55}deg) scale(${1 - p * 0.55})`); },
@@ -538,12 +545,12 @@ async function hear() {
     if (me !== run) { stop(); return; }
     hush = stop; if (save.mic !== 'yes') { save.mic = 'yes'; store(); }
     $('#how').textContent = 'Blow on the phone'; $('#snuffs').innerHTML = '<button data-do="pinch">Pinch it out instead</button>';
-  } catch { if (me === run) { save.mic = null; store(); $('#how').textContent = "The microphone isn't available"; $('#snuffs').innerHTML = '<button class="go" data-do="pinch">Pinch it out</button>'; } }
+  } catch { if (me === run) { tend(); save.mic = null; store(); $('#how').textContent = "The microphone isn't available"; $('#snuffs').innerHTML = '<button class="go" data-do="pinch">Pinch it out</button>'; } }
 }
 let snuffing = -1;
 async function blowOut() {
   if (s.phase !== 'snuff' || snuffing === run) return;
-  const me = snuffing = run; hush?.(); hush = null; sfx.puff();
+  const me = snuffing = run; hush?.(); hush = null; sfx.pfft(); tend();
   $('#snuffs').innerHTML = ''; $('#wick').outerHTML = img('smoke', 'smoke');
   await wait(900); if (me !== run) return;
   $('#last .mask').outerHTML = pm(s.out, 'out', R.banished(s, s.out) ? '' : 'rise', !R.banished(s, s.out));
@@ -576,7 +583,7 @@ const acts = {
   rematch() { atHome = false; const n = R.newNight(s.players.map((p) => p.name), s.rounds); n.players.forEach((p, i) => { p.face = s.players[i].face; }); set(n); },
   // Changed in place, so several people can tap at once
   call(b) {
-    s = save.night = R.call(s, +b.dataset.w, +b.dataset.i); store(); sfx.land();
+    s = save.night = R.call(s, +b.dataset.w, +b.dataset.i); store(); sfx.tap();
     document.querySelectorAll(`[data-w="${b.dataset.w}"]`).forEach((e) => e.setAttribute('aria-pressed', e === b));
   },
   light() { set(R.light(s)); },
@@ -600,16 +607,19 @@ const acts = {
     if (!menu.open) menu.showModal();
   },
   menu() {
-    menu.innerHTML = `<h2>Menu</h2><button data-do="sound">Sound and buzz: ${save.sound ? 'on' : 'off'}</button><button data-do="how">How to play</button><button data-do="leave">Save and leave</button><p class="hint" style="margin-top:12px">Masks stay on this phone. Sound from the microphone is never recorded or sent.</p><button class="go" data-do="close">Back to the game</button>`;
+    menu.innerHTML = `<h2>Menu</h2><div class="row"><button data-do="sound">Sound: ${save.sound ? 'on' : 'off'}</button><button data-do="buzz">Buzz: ${save.buzz ? 'on' : 'off'}</button></div><button data-do="how">How to play</button><button data-do="leave">Save and leave</button><p class="hint" style="margin-top:12px">Masks stay on this phone. Sound from the microphone is never recorded or sent. Version ${VERSION}</p><button class="go" data-do="close">Back to the game</button>`;
     if (!menu.open) menu.showModal();
   },
-  sound() { save.sound = !save.sound; setSound(save.sound); store(); acts.menu(); },
+  mute() { save.sound = !save.sound; setSound(save.sound); store(); document.querySelectorAll('.mute').forEach((b) => b.setAttribute('aria-pressed', save.sound)); say(`Sound ${save.sound ? 'on' : 'off'}`); if (save.sound) { wake(); sfx.keep(); } },
+  sound() { acts.mute(); acts.menu(); }, buzz() { save.buzz = !save.buzz; setBuzz(save.buzz); store(); acts.menu(); if (save.buzz) sfx.tap(); },
   leave() { menu.close(); go('home'); }, close() { menu.close(); },
 };
+// Buttons that make their own noise; the rest get a cardboard press
+const OWN = new Set(['mute', 'sound', 'flick', 'roll', 'clash', 'push', 'repush', 'call', 'face', 'light']);
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-do]');
-  if (!b || busy && !['menu', 'close', 'sound', 'leave', 'how'].includes(b.dataset.do)) return;
-  wake(); acts[b.dataset.do](b);
+  if (!b || busy && !['menu', 'close', 'mute', 'sound', 'buzz', 'leave', 'how'].includes(b.dataset.do)) return;
+  if (!OWN.has(b.dataset.do)) sfx.press(); acts[b.dataset.do](b);
 });
 document.addEventListener('input', (e) => { if (e.target.dataset.name) { save.names[+e.target.dataset.name] = e.target.value; store(); } });
 

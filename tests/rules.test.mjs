@@ -133,7 +133,7 @@ test('the fire roars once, in lap two or so, and then keeps are rare', () => {
   let s = R.settle(R.roll({ ...ready(), turns: 5, roarAt: 6 }, at('keep', 'keep', 'fire')));
   assert.equal(s.phase, 'roar'); assert.equal(s.roaring, true); assert.equal(R.faces(s).filter((f) => f === 'fire').length, 3);
   s = R.roared(s); assert.equal(s.phase, 'pass');
-  assert.equal(R.settle(R.roll(R.take(s), last(3.5 / 6, 3.5 / 6, 3.5 / 6))).phase, 'pass');
+  assert.equal(R.settle(R.roll(R.take(s, () => 0.99), last(3.5 / 6, 3.5 / 6, 3.5 / 6))).phase, 'pass');
 });
 test('wild turns: who does what to whom', () => {
   const base = { ...ready(), phase: 'wild', fire: 5, turns: 6 }; [3, 1, 0, 6].forEach((n, i) => { base.players[i].sparks = n; });
