@@ -1,0 +1,225 @@
+import * as R from './rules.js';
+import { createMotion } from './motion.js';
+import { flame, bonfire, pines, FACE, SPARK } from './art.js';
+import { sfx, wake, setSound } from './feel.js';
+
+const $ = (q) => document.querySelector(q), app = $('#app'), menu = $('#menu');
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const wait = (ms) => new Promise((r) => setTimeout(r, calm ? ms / 3 : ms));
+const rng = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
+
+// ---- saved data ----
+const KEY = 'last-spark-1';
+let save = { names: ['', '', '', ''], rounds: 0, sound: true, night: null };
+try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { /* start fresh */ }
+const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* private mode */ } };
+setSound(save.sound);
+
+let s = save.night;       // the night being played
+let atHome = true, busy = false, sent = {}, motionSeen = false, asked = false, run = 0;
+const set = (next) => { s = save.night = next; store(); render(); };
+const name = (i) => esc(s.players[i].name);
+const say = (t) => { $('#say').textContent = t; };
+
+// ---- motion ----
+const flip = /iPhone|iPad/.test(navigator.userAgent) ? -1 : 1;
+const motion = createMotion({
+  onJolt: () => { sfx.rattle(); document.querySelectorAll('.die.hid').forEach((d) => d.classList.add('shake')); },
+  onShake: () => doRoll(),
+  onTilt: (dir) => launch(dir),
+});
+addEventListener('devicemotion', (e) => {
+  const a = e.accelerationIncludingGravity;
+  if (!a || a.x === null) return;
+  if (!motionSeen) { motionSeen = true; if (s && !atHome && s.phase === 'shake' && !busy) render(); }
+  motion.feed(a.x * flip, a.y * flip, a.z * flip, e.timeStamp);
+});
+async function askMotion() {
+  if (asked || motionSeen) return;
+  asked = true;
+  try { if (window.DeviceMotionEvent?.requestPermission) await DeviceMotionEvent.requestPermission(); } catch { /* buttons still work */ }
+  try {
+    // Only exists when the game is opened as a claude.ai page; allowing it reloads the page.
+    const p = await window.claude?.use?.('permissions');
+    if (p && !motionSeen) await p.request(['motion']);
+  } catch { /* buttons still work */ }
+}
+let lock;
+async function stayAwake() { try { if (!lock || lock.released) lock = await navigator.wakeLock?.request('screen'); } catch { /* fine */ } }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && s && !atHome) stayAwake(); });
+
+// ---- pieces ----
+const mood = (p) => (p.sparks === 0 ? 'out' : p.sparks === 1 ? 'worried' : 'happy');
+function board() {
+  const n = s.players.length;
+  return `<div class="board"><div class="fire" id="fire">${bonfire(s.fire)}<b>${s.fire} in the fire</b></div>${s.players.map((p, i) => {
+    // The current player sits at the bottom, so their left is the left of the screen.
+    const a = ((i - s.turn + n) % n) / n * Math.PI * 2;
+    return `<div class="seat ${i === s.turn ? 'now' : ''}" id="seat${i}" style="left:${50 - 37 * Math.sin(a)}%;top:${47 + 35 * Math.cos(a)}%">${flame(i, mood(p))}<div class="tag"><span>${esc(p.name)}</span><b>${p.sparks}</b></div></div>`;
+  }).join('')}</div>`;
+}
+const top = () => `<div class="top"><span><b>Round ${s.round} of ${s.rounds}</b>${R.worth(s) === 2 ? ', double points' : ''}</span><button data-do="menu">Menu</button></div>`;
+const label = { keep: () => 'Keep', left: () => `To ${name(R.leftOf(s))}`, right: () => `To ${name(R.rightOf(s))}`, fire: () => 'To the fire' };
+const hidden = () => `<div class="dice">${'<div class="die hid"><i></i><small>&nbsp;</small></div>'.repeat(R.diceCount(s))}</div>`;
+const minutes = (n, r) => Math.max(5, Math.round((n * 11 - 13) * 12 * r / 60 / 5) * 5);
+const rounds = () => save.rounds || (save.names.length > 4 ? 3 : 5);
+
+// ---- screens ----
+const screens = {
+  home() {
+    return `<div class="home"><div class="art">${bonfire(9).replace('<svg', '<svg style="height:100%;overflow:visible"')}</div><h1>Last Spark</h1><p>Keep yours out of the fire.</p></div>
+    <div class="panel">${save.night && save.night.phase !== 'done' ? `<button class="go" data-do="resume">Keep playing round ${save.night.round}</button><button data-do="setup">New night</button>` : '<button class="go" data-do="setup">Start a night</button>'}<button data-do="how">How to play</button></div>`;
+  },
+  setup() {
+    const n = save.names.length;
+    return `<div class="panel full" style="justify-content:flex-start"><h2>Who's around the fire?</h2><p class="hint">Go in seating order, each name to the left of the last.</p>
+    <ol class="names">${save.names.map((v, i) => `<li>${flame(i)}<input id="name${i}" data-name="${i}" maxlength="12" autocomplete="off" aria-label="Player ${i + 1} name" placeholder="Player ${i + 1}" value="${esc(v)}">${n > 3 ? `<button data-do="drop" data-i="${i}" aria-label="Remove player ${i + 1}">&times;</button>` : ''}</li>`).join('')}</ol>
+    ${n < 8 ? '<button data-do="add">Add a player</button>' : ''}
+    <div><div class="row seg">${[1, 3, 5].map((r) => `<button data-do="rounds" data-r="${r}" aria-pressed="${rounds() === r}">${r} round${r > 1 ? 's' : ''}</button>`).join('')}</div><p class="hint" style="margin-top:8px">Roughly ${minutes(n, rounds())} minutes with ${n} players</p></div>
+    <button class="go" data-do="begin">Light the fire</button></div>`;
+  },
+  call() {
+    const who = s.calls.indexOf(null);
+    return `${top()}${board()}<div class="panel"><h2>${name(who)}, who will be the last one lit?</h2><p class="hint">Say it out loud. A correct call scores ${R.CALL_POINTS * R.worth(s)}.</p><div class="picks" style="--n:${[0, 0, 0, 3, 4, 3, 3, 4, 4][s.players.length]}">${s.players.map((p, i) => `<button data-do="call" data-i="${i}">${flame(i)}${i === who ? 'Me' : esc(p.name)}</button>`).join('')}</div></div>`;
+  },
+  pass() {
+    return `${top()}${board()}<div class="panel">${flame(s.turn, mood(s.players[s.turn]), 'big-face')}<h2>Pass the phone to ${name(s.turn)}</h2><button class="go" data-do="take">I'm ${name(s.turn)}</button></div>`;
+  },
+  shake() {
+    return `${top()}${board()}<div class="panel"><h2>${motionSeen ? `Shake it, ${name(s.turn)}!` : `Your roll, ${name(s.turn)}`}</h2>${hidden()}<button class="${motionSeen ? '' : 'go'}" data-do="roll">${motionSeen ? 'Tap to roll instead' : 'Roll'}</button></div>`;
+  },
+  choose() {
+    return `${top()}${board()}<div class="panel"><h2 id="head">Here they come</h2><div class="dice">${s.dice.map(() => '<div class="die hid"><i></i><small>&nbsp;</small></div>').join('')}</div><div id="acts" style="min-height:92px"></div></div>`;
+  },
+  over() {
+    const { winner, gains } = s.result, order = s.players.map((_, i) => i).sort((a, b) => s.players[b].score - s.players[a].score);
+    return `${top()}<div class="panel full">${flame(winner, 'champ', 'big-face')}<h2>${name(winner)} is the last spark!</h2>
+    <ul class="score">${order.map((i) => `<li class="${i === winner ? 'win' : ''}">${flame(i)}<span>${name(i)}<small>${[gains[i].fire && `+${gains[i].fire} from the fire`, gains[i].call && `+${gains[i].call} for the call`].filter(Boolean).join(', ') || `Called ${s.calls[i] === i ? 'themselves' : name(s.calls[i])}`}</small></span><b>${s.players[i].score}</b></li>`).join('')}</ul>
+    <button class="go" data-do="next">${s.round === s.rounds ? 'Crown the champion' : s.round + 1 === s.rounds ? 'Final round, double points' : 'Next round'}</button></div>`;
+  },
+  done() {
+    const ch = R.champions(s), P = s.players, top1 = (k) => { const m = Math.max(...P.map((p) => p[k])); return m ? [m, P.map((p, i) => (p[k] === m ? name(i) : 0)).filter(Boolean).join(' and ')] : null; };
+    const b = top1('burned'), t = top1('stolen'), c = top1('called');
+    const order = P.map((_, i) => i).sort((x, y) => P[y].score - P[x].score);
+    return `<div class="panel full"><div>${ch.map((i) => flame(i, 'champ', 'big-face').replace('<svg', '<svg style="display:inline-block"')).join('')}</div><h2>${ch.map(name).join(' and ')} ${ch.length > 1 ? 'share' : 'wins'} the night</h2>
+    <ul class="score">${order.map((i) => `<li class="${ch.includes(i) ? 'win' : ''}">${flame(i)}<span>${name(i)}<small>${P[i].wins} round${P[i].wins === 1 ? '' : 's'} won</small></span><b>${P[i].score}</b></li>`).join('')}</ul>
+    <p>${[b && `Most sparks burned: ${b[1]}, ${b[0]}.`, t && `Most stolen back: ${t[1]}, ${t[0]}.`, c && `Best at calling it: ${c[1]}, ${c[0]} right.`].filter(Boolean).join('<br>')}</p>
+    <button class="go" data-do="rematch">Rematch</button><button data-do="home">Done for tonight</button></div>`;
+  },
+};
+
+let page = 'home', heart;
+function render() {
+  run++; motion.arm('off'); clearInterval(heart); sent = {}; $('#fly').replaceChildren();
+  const view = atHome ? page : s.phase, duel = !atHome && ['pass', 'shake', 'choose'].includes(view) && R.alive(s) === 2;
+  document.body.classList.toggle('duel', duel);
+  app.innerHTML = screens[view]();
+  if (duel && view !== 'choose') { sfx.heart(); heart = setInterval(() => { if (!document.hidden) sfx.heart(); }, 1200); }
+  if (view === 'shake') motion.arm('shake');
+  if (view === 'choose') reveal();
+  if (view === 'over' || view === 'done') sfx.win();
+  if (view === 'pass') say(`Pass the phone to ${s.players[s.turn].name}`);
+}
+
+// ---- a turn ----
+async function doRoll(again) {
+  if (busy) return;
+  if (!again && s.phase !== 'shake') return;
+  busy = true; motion.arm('off');
+  document.querySelectorAll('.die.hid').forEach((d) => d.classList.add('shake'));
+  sfx.rattle(); await wait(350);
+  busy = false;
+  if (atHome) return;   // left through the menu mid-roll: the dice were never thrown
+  set(again ? R.push(s, rng) : R.roll(s, rng));
+}
+
+async function reveal() {
+  const me = run, dice = [...document.querySelectorAll('.die')];
+  for (let i = 0; i < dice.length; i++) {
+    dice[i].classList.add('shake');
+    await wait(i === dice.length - 1 ? 1000 : 650);
+    if (me !== run) return;
+    const f = s.dice[i];
+    dice[i].className = `die pop ${f === 'fire' ? 'fire2' : ''}`;
+    dice[i].innerHTML = `<i>${FACE[f]}</i><small>${label[f]()}</small>`;
+    sfx[f === 'keep' ? 'keep' : f === 'fire' ? 'fire' : 'pass']();
+  }
+  await wait(350);
+  if (me !== run) return;
+  const o = R.outcome(s), out = o.left + o.right + o.fire;
+  const head = o.steal ? 'All sparks! Steal one back' : out === 0 ? 'You keep them all' : `${out} ${out === 1 ? 'spark' : 'sparks'} leaving`;
+  $('#head').textContent = head; say(head);
+  if (R.canPush(s)) {
+    const n = s.dice.length;
+    $('#acts').innerHTML = `<div class="row"><button data-do="push">Push your luck</button><button class="go" data-do="keep">${out ? 'Accept' : 'Keep them'}</button></div><p class="hint" style="margin-top:12px">Push once a round: roll again and live with it.${s.fire ? ` ${n === 1 ? 'Roll a spark' : 'All sparks'} steals one from the fire.` : ''}</p>`;
+  } else sending();
+}
+
+function sending() {
+  const o = R.outcome(s);
+  if (o.steal) { flySteal(); return; }
+  if (!(o.left + o.right + o.fire)) { finishTurn(700); return; }
+  const ways = [o.left && 'left', o.fire && 'away from you', o.right && 'right'].filter(Boolean);
+  if (motionSeen) $('#head').textContent = `Tilt ${ways.join(', then ')}`;
+  $('#acts').innerHTML = `<button class="go" style="width:100%" data-do="send">${motionSeen ? 'Or tap to send' : 'Send them off'}</button>`;
+  if (motionSeen) motion.arm('tilt');
+}
+
+function fly(from, to, delay = 0) {
+  const a = from.getBoundingClientRect(), b = to.getBoundingClientRect(), d = document.createElement('div');
+  d.innerHTML = SPARK; const el = d.firstChild; $('#fly').append(el);
+  const p = (r) => `translate(${r.left + r.width / 2 - 17}px,${r.top + r.height / 2 - 17}px)`;
+  const an = el.animate([{ transform: p(a) }, { transform: `${p(b)} rotate(300deg) scale(.7)` }], { duration: calm ? 150 : 650, delay, easing: 'cubic-bezier(.5,0,.7,1)', fill: 'both' });
+  an.onfinish = () => el.remove();
+}
+
+function launch(dir) {
+  const o = R.outcome(s);
+  if (s.phase !== 'choose' || !o[dir] || sent[dir]) return;
+  sent[dir] = true;
+  const to = dir === 'fire' ? $('#fire') : $(`#seat${dir === 'left' ? R.leftOf(s) : R.rightOf(s)}`);
+  document.querySelectorAll('.die').forEach((d, i) => { if (s.dice[i] === dir) { fly(d, to, i * 90); d.classList.add('gone'); } });
+  sfx[dir === 'fire' ? 'fire' : 'pass']();
+  if (['left', 'right', 'fire'].every((k) => !o[k] || sent[k])) { motion.arm('off'); $('#acts').innerHTML = ''; finishTurn(1000); }
+}
+async function finishTurn(ms) { const me = run; await wait(ms); if (me === run) set(R.settle(s)); }
+function flySteal() { sfx.steal(); fly($('#fire'), $(`#seat${s.turn}`)); finishTurn(1500); }
+
+// ---- buttons ----
+const go = (p) => { atHome = true; page = p; render(); };
+const acts = {
+  home: () => go('home'), setup: () => go('setup'),
+  resume() { atHome = false; askMotion(); stayAwake(); render(); },
+  add() { save.names.push(''); store(); render(); },
+  drop(b) { save.names.splice(+b.dataset.i, 1); store(); render(); },
+  rounds(b) { save.rounds = +b.dataset.r; store(); render(); },
+  begin() {
+    const names = save.names.map((n, i) => n.trim() || `Player ${i + 1}`);
+    atHome = false; stayAwake(); set(R.newNight(names, rounds())); askMotion();
+  },
+  rematch() { atHome = false; set(R.newNight(s.players.map((p) => p.name), s.rounds)); },
+  call(b) { set(R.call(s, s.calls.indexOf(null), +b.dataset.i)); },
+  take() { set(R.take(s)); }, roll() { doRoll(); }, push() { doRoll(true); },
+  keep() { sending(); }, send() { ['left', 'fire', 'right'].forEach(launch); },
+  next() { set(R.advance(s)); },
+  how() {
+    menu.innerHTML = `<h2>How to play</h2><ul><li>Everyone starts a round with 3 sparks. Roll one die for each spark, up to 3.</li><li><b>Spark:</b> keep it. <b>Arrow:</b> pass it that way. <b>Flame:</b> it burns in the fire.</li><li>No sparks? You skip your turn, but a neighbor can bring you back.</li><li><b>Push your luck</b> once a round to roll again. If every die is a spark, you also steal one from the fire.</li><li>The last one lit scores every spark in the fire. Calling the winner scores 3. When you play 3 or 5 rounds, the last is worth double.</li></ul><button class="go" data-do="close">Got it</button>`;
+    if (!menu.open) menu.showModal();
+  },
+  menu() {
+    menu.innerHTML = `<h2>Menu</h2><button data-do="sound">Sound and buzz: ${save.sound ? 'on' : 'off'}</button><button data-do="how">How to play</button><button data-do="leave">Save and leave</button><button class="go" data-do="close">Back to the game</button>`;
+    if (!menu.open) menu.showModal();
+  },
+  sound() { save.sound = !save.sound; setSound(save.sound); store(); acts.menu(); },
+  leave() { menu.close(); go('home'); }, close() { menu.close(); },
+};
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-do]');
+  if (!b || busy && !['menu', 'close', 'sound', 'leave', 'how'].includes(b.dataset.do)) return;
+  wake(); acts[b.dataset.do](b);
+});
+document.addEventListener('input', (e) => { if (e.target.dataset.name) { save.names[+e.target.dataset.name] = e.target.value; store(); } });
+
+pines(); render();
+if ('serviceWorker' in navigator && !/^(localhost|127\.)/.test(location.hostname) && !/claude/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});
