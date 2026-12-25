@@ -32,13 +32,13 @@ const say = (t) => { $('#say').textContent = t; };
 const flip = /iPhone|iPad/.test(navigator.userAgent) ? -1 : 1;
 const motion = createMotion({
   onJolt: () => { sfx.rattle(); document.querySelectorAll('.die.hid').forEach((d) => d.classList.add('shake')); },
-  onShake: () => (s.phase === 'wild' ? doSpin() : doRoll()),
+  onShake: () => ({ wild: doSpin, showdown: doClash }[s.phase] || doRoll)(),
   onTilt: (dir) => tilted(dir),
 });
 addEventListener('devicemotion', (e) => {
   const a = e.accelerationIncludingGravity;
   if (!a || a.x === null) return;
-  if (!motionSeen) { motionSeen = true; if (s && !atHome && (s.phase === 'shake' || (s.phase === 'wild' && s.wild.who === null)) && !busy) render(); }
+  if (!motionSeen) { motionSeen = true; if (s && !atHome && (s.phase === 'shake' || (s.phase === 'wild' && s.wild.who === null) || (s.phase === 'showdown' && !s.duel.roll)) && !busy) render(); }
   motion.feed(a.x * flip, a.y * flip, a.z * flip, e.timeStamp);
 });
 async function askMotion() {
@@ -88,13 +88,13 @@ function walkRing() {
 }
 const top = () => `<div class="top"><span><b>Round ${s.round} of ${s.rounds}</b>${R.worth(s) === 2 ? ', double points' : ''}</span><button data-do="menu">Menu</button></div>`;
 const label = { keep: () => 'Keep', left: () => `To ${name(R.leftOf(s))}`, right: () => `To ${name(R.rightOf(s))}`, fire: () => 'Burns' };
-// In the final two, remind everyone who they called.
-const riding = () => (R.alive(s) !== 2 ? '' : `<p class="hint">${s.players.map((p, i) => {
+// In the showdown, remind everyone who they called.
+const riding = () => ( `<p class="hint">${s.players.map((p, i) => {
   const fans = s.calls.map((c, k) => (c === i && k !== i ? name(k) : 0)).filter(Boolean);
   return p.sparks && fans.length ? `${fans.join(', ')} called ${esc(p.name)}.` : '';
 }).filter(Boolean).join(' ')}</p>`);
 const hidden = () => `<div class="dice">${`<div class="die hid">${tile('back')}</div>`.repeat(R.diceCount(s))}</div>`;
-const minutes = (n, r) => Math.max(5, Math.round((n * 4.9 - 5) * 15 * r / 60 / 5) * 5);
+const minutes = (n, r) => Math.max(5, Math.round((n * 5.3 - 7) * 15 * r / 60 / 5) * 5);
 const rounds = () => save.rounds || (save.names.length > 4 ? 3 : 5);
 
 const WILD = {
@@ -132,6 +132,13 @@ const screens = {
     ${what ? `<div class="big">${tile(what, '')}<p id="does">${WILD[what][1]}</p></div>` : `<div class="reel">${R.EVENTS.map((e) => `<div data-e="${e}">${tile(e, WILD[e][0])}</div>`).join('')}</div>`}
     <div id="acts">${who === null ? `<button class="go" style="width:100%" data-do="spin">${motionSeen ? 'Shake, or tap' : 'Tap'} to see ${what ? 'who' : 'what happens'}</button>` : ''}</div></div>`;
   },
+  // The final two hold the phone together and shake
+  showdown() {
+    const { who, stake, roll } = s.duel;
+    return `<div class="wash ring"></div>${top()}<div class="board arena">${who.map((i) => `<div class="fighter" id="seat${i}">${pm(i, mood(s.players[i]), '', true)}<b>${s.players[i].sparks}</b><div class="tag"><span>${name(i)}</span></div><div class="num ${roll ? 'shake' : ''}">?</div></div>`).join('<div class="versus">vs</div>')}</div>
+    <div class="panel"><div class="cue">${motionSeen && !roll ? phone('shake') : ''}<h2 id="head">${roll ? 'Here they come' : stake === 1 ? 'Showdown!' : `Now for ${stake}!`}</h2></div><p id="does">${stake === 1 ? `${who.map(name).join(' and ')}, both hold the phone and shake.` : 'Both hold on and shake again.'} The higher number takes ${stake} ${stake === 1 ? 'spark' : 'sparks'}.</p>${riding()}
+    <div id="acts">${roll ? '' : `<button class="go" data-do="clash">${motionSeen ? 'Shake, or tap' : 'Tap'} to roll</button>`}</div></div>`;
+  },
   roar() {
     return `<div class="wash hot"></div>${top()}<div class="poster snuff roars"><div><h2>The fire roars!</h2><p>Half of every die now burns</p></div><div class="fire">${bonfire(24)}</div><div class="six">${R.ROARING.map((f) => tile(f, '')).join('')}</div></div>`;
   },
@@ -152,7 +159,7 @@ const screens = {
   },
   shake() {
     const who = name(R.possessed(s) ? s.hauntedBy : s.turn), few = R.diceCount(s) < Math.min(R.MAX_DICE, s.players[s.turn].sparks);
-    const note = R.possessed(s) ? `<p class="hint">You're rolling for ${name(s.turn)}.</p>` : few ? `<p class="hint">Warming up: ${s.turns ? 'two dice' : 'one die'} this turn.</p>` : riding();
+    const note = R.possessed(s) ? `<p class="hint">You're rolling for ${name(s.turn)}.</p>` : few ? `<p class="hint">Warming up: ${s.turns ? 'two dice' : 'one die'} this turn.</p>` : '';
     return `${top()}${board()}<div class="panel"><div class="cue">${motionSeen ? phone('shake') : ''}<h2>${motionSeen ? `Shake it, ${who}!` : `Your roll, ${who}`}</h2></div>${note}${hidden()}<button class="${motionSeen ? '' : 'go'}" data-do="roll">${motionSeen ? 'Tap to roll instead' : 'Roll'}</button></div>`;
   },
   choose() {
@@ -166,10 +173,11 @@ const screens = {
   },
   done() {
     const ch = R.champions(s), P = s.players, top1 = (k) => { const m = Math.max(...P.map((p) => p[k] || 0)); return m ? [m, P.map((p, i) => (p[k] === m ? name(i) : 0)).filter(Boolean).join(' and ')] : null; };
-    const b = top1('burned'), t = top1('stolen'), c = top1('called'), h = top1('haunts');
+    const b = top1('burned'), t = top1('stolen'), c = top1('called'), h = top1('haunts'), g = R.grudges(s).slice(0, 3);
     const order = P.map((_, i) => i).sort((x, y) => P[y].score - P[x].score);
     return `<div class="panel full"><div class="champs">${ch.map((i) => pm(i, 'champ', 'hero', true)).join('')}</div><h2>${ch.map(name).join(' and ')} ${ch.length > 1 ? 'share' : 'wins'} the night</h2>
     <ul class="score">${order.map((i) => `<li class="${ch.includes(i) ? 'win' : ''}">${pm(i)}<span>${name(i)}<small>${P[i].wins} round${P[i].wins === 1 ? '' : 's'} won</small></span><b>${P[i].score}</b></li>`).join('')}</ul>
+    ${g.length ? `<div class="grudges"><h3>Grudges</h3>${g.map(({ loser, taker, n }, k) => `<div>${pm(loser, 'angry')}<span>${name(loser)} lost <b>${n}</b> to ${name(taker)}${k ? '' : `<small>${name(loser)}, never forgive them.</small>`}</span>${pm(taker, 'joy')}</div>`).join('')}</div>` : ''}
     <p>${[b && `Most sparks burned: ${b[1]}, ${b[0]}.`, t && `Most stolen back: ${t[1]}, ${t[0]}.`, c && `Best at calling it: ${c[1]}, ${c[0]} right.`, h && `Spookiest ghost: ${h[1]}, ${h[0]}.`].filter(Boolean).join('<br>')}</p>
     <button class="go" data-do="rematch">Rematch</button><button data-do="home">Done for tonight</button></div>`;
   },
@@ -178,20 +186,23 @@ const screens = {
 let page = 'home', heart, shown, editing = 0, hush = null;
 function render() {
   run++; motion.arm('off'); hush?.(); hush = null; closeMaker(); clearInterval(heart); sent = {}; $('#fly').replaceChildren();
-  const view = atHome ? page : s.phase, duel = !atHome && ['pass', 'shake', 'choose'].includes(view) && R.alive(s) === 2;
+  const view = atHome ? page : s.phase, duel = !atHome && view === 'showdown';
   document.body.classList.toggle('duel', duel); document.body.classList.toggle('roaring', !atHome && !!s.roaring && view !== 'done');
   app.innerHTML = screens[view]();
   // The panel only slides in when the screen really changes.
   app.classList.toggle('still', view === shown || (view === 'choose' && shown === 'shake') || (view === 'wild' && s.wild.what)); shown = view;
   if (view === 'shake' || view === 'wild') walkRing();
   if (view === 'call') seatedTurn = null;
+  if (view === 'showdown') {
+    if (s.duel.roll) playClash(); else { motion.arm('shake'); if (s.duel.stake === 1) { sfx.wild(); say('Showdown'); } }
+  }
   if (view === 'wild') {
     if (!s.wild.what) { sfx.wild(); burst([innerWidth / 2, innerHeight * 0.6], 16, { up: 260, wide: 200, size: 30, ms: 1400 }); say(`Wild turn, ${s.players[s.turn].name}`); }
     if (s.wild.who === null) motion.arm('shake'); else playWild();
   }
   if (view === 'invaded') { sfx.boo(); say(`${s.players[s.hauntedBy].name}'s ghost takes over the roll`); }
   if (view === 'roar') { sfx.roar(); say('The fire roars'); const me = run; wait(3400).then(() => { if (me === run) set(R.roared(s)); }); }
-  if (duel && view !== 'choose') { sfx.heart(); heart = setInterval(() => { if (!document.hidden) sfx.heart(); }, 1200); }
+  if (duel) { sfx.heart(); heart = setInterval(() => { if (!document.hidden) sfx.heart(); }, 1200); }
   if (view === 'shake') motion.arm('shake');
   if (view === 'choose') reveal();
   if (view === 'snuff' && save.mic === 'yes') hear();
@@ -249,6 +260,25 @@ async function playWild() {
     if (what === 'shelter') feel(who, 'joy');
   });
   await wait(700 + k * gap + ACT); if (me === run) set(R.wilded(s));
+}
+
+async function doClash() {
+  if (busy || s.phase !== 'showdown' || s.duel.roll) return;
+  busy = true; motion.arm('off'); document.querySelectorAll('.num').forEach((d) => d.classList.add('shake')); sfx.rattle(); await wait(300);
+  busy = false; if (!atHome) set(R.clash(s, rng));
+}
+async function playClash() {
+  const me = run, { who, roll, stake } = s.duel, c = R.clashResult(s);
+  for (const k of [0, 1]) {
+    await wait(k ? 900 : 600); if (me !== run) return;
+    const d = $(`#seat${who[k]} .num`); d.className = 'num pop'; d.textContent = roll[k]; sfx.keep();
+  }
+  await wait(450); if (me !== run) return;
+  if (!c) { $('#head').textContent = 'A tie!'; $('#does').textContent = `The stakes go up to ${stake + 1}.`; say(`A tie. Now for ${stake + 1}`); sfx.slap(); await wait(1500); if (me === run) set(R.clashed(s)); return; }
+  const from = $(`#seat${c.loser}`), to = $(`#seat${c.winner}`), all = c.n === s.players[c.loser].sparks;
+  to.querySelector('.num').classList.add('best'); $('#head').textContent = `${s.players[c.winner].name} takes ${all ? 'the lot' : c.n}!`; $('#does').textContent = ''; say($('#head').textContent);
+  for (let j = 0; j < c.n; j++) fly(from, to, j * 110, from.querySelector(':scope>b'), to.querySelector(':scope>b'), () => { if (!j) { react(c.winner, 'joy'); react(c.loser, all ? 'sad' : 'angry', to); } });
+  await wait(700 + c.n * 110 + ACT); if (me === run) set(R.clashed(s));
 }
 
 async function reveal() {
@@ -358,7 +388,7 @@ function react(i, feeling, at) {
     const way = at && middle(at)[0] < here[0] ? -1 : 1;
     m.animate(POSES[feeling].map(([x, y, r, w, h]) => ({ transform: `translate(${x * way}%,${y}%) rotate(${r * way}deg) scale(${w},${h})`, easing: 'steps(2)' })), { duration: ACT });
     // Swell (gx and gy undo how scaling moves the seat's own centring), nudged inwards so nobody leaves the table or the screen
-    const r = seat.getBoundingClientRect(), b = $('.board').getBoundingClientRect(), big = (i === s.turn ? 1.32 : 1.7) - (s.players.length > 5 ? 0.12 : 0), gx = r.width * (big - 1) / 2, gy = r.height * (big - 1) / 2;
+    const r = seat.getBoundingClientRect(), b = $('.board').getBoundingClientRect(), big = s.phase === 'showdown' ? 1.12 : (i === s.turn ? 1.32 : 1.7) - (s.players.length > 5 ? 0.12 : 0), gx = r.width * (big - 1) / 2, gy = r.height * (big - 1) / 2;
     const nudge = (lo, hi) => Math.max(0, lo) - Math.max(0, hi), dx = nudge(b.left + 6 - r.left + gx, r.right + gx - b.right + 6), dy = nudge(b.top - r.top + gy + 20, r.bottom + gy - b.bottom);
     const on = { scale: big, translate: `${dx + gx}px ${dy + gy}px` }, off = { scale: 1, translate: '0px 0px' };
     seat.animate([{ ...off }, { ...on, offset: 0.12 }, { ...on, offset: 0.86 }, { ...off }].map((k) => ({ ...k, easing: 'steps(3)' })), { duration: ACT });
@@ -489,7 +519,7 @@ const acts = {
   },
   bin(b) { const f = b.dataset.f; if (b.textContent !== 'Really?') { picker(f); return; } F.remove(f); save.faces = F.fill(save.faces, save.names.length); store(); render(); picker(); },
   spray(b) { doSpray(+b.dataset.i); }, mic() { $('#how').textContent = 'Say yes to the microphone'; hear(); }, pinch() { blowOut(); },
-  take() { set(R.take(s, rng)); }, spin() { doSpin(); }, roll() { doRoll(); }, push() { doRoll(true); },
+  take() { set(R.take(s, rng)); }, spin() { doSpin(); }, clash() { doClash(); }, roll() { doRoll(); }, push() { doRoll(true); },
   keep() { $('#acts').innerHTML = ''; if (R.outcome(s).steal) flySteal(); else { unpreview(); react(s.turn, 'joy'); finishTurn(1500); } }, async send() {
     // One at a time, so everyone gets their moment
     const me = run, o = R.outcome(s); motion.arm('off'); $('#acts').innerHTML = '';
@@ -497,7 +527,7 @@ const acts = {
   },
   next() { set(R.advance(s)); },
   how() {
-    menu.innerHTML = `<h2>How to play</h2><ul><li>You start with 3 sparks. Shake to roll a die for each, up to 3.</li><li><b>Spark:</b> keep it. <b>Arrow:</b> tilt to pass it. <b>Flame:</b> tip it into the fire.</li><li><b>Push your luck</b> once a round to roll again.</li><li>In about the second lap <b>the fire roars</b>: half of every die burns.</li><li><b>Wild turn:</b> spin for what happens, then who to. It can't put you out.</li><li>No sparks? You're a <b>ghost</b>, and may take over someone's roll. A neighbor's spark brings you back.</li><li><b>Three keeps:</b> steal a spark from the fire, or spray one ghost away for the round.</li><li>The last one lit scores the fire. A right guess scores 3. The final round counts double.</li></ul><button class="go" data-do="close">Got it</button>`;
+    menu.innerHTML = `<h2>How to play</h2><ul><li>You start with 3 sparks. Shake to roll a die for each, up to 3.</li><li><b>Spark:</b> keep it. <b>Arrow:</b> tilt to pass it. <b>Flame:</b> tip it into the fire.</li><li><b>Push your luck</b> once a round to roll again.</li><li>In about the second lap <b>the fire roars</b>: half of every die burns.</li><li><b>Wild turn:</b> spin for what happens, then who to. It can't put you out.</li><li>No sparks? You're a <b>ghost</b>, and may take over someone's roll. A neighbor's spark brings you back.</li><li><b>Three keeps:</b> steal a spark from the fire, or spray one ghost away for the round.</li><li><b>Final two:</b> a showdown. The higher number takes sparks.</li><li>The last one lit scores the fire. A right guess scores 3.</li></ul><button class="go" data-do="close">Got it</button>`;
     if (!menu.open) menu.showModal();
   },
   menu() {

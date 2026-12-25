@@ -118,7 +118,7 @@ button:disabled{background:#e4ddd2;border-color:#8d8577;color:#5d564b;box-shadow
 .ask{display:flex;align-items:center;gap:20px;text-align:left}.ask .mask{width:84px;height:84px;flex:none}.ask h2{font-size:32px}
 .full{flex:1;min-height:0;overflow-y:auto;justify-content:safe center;margin-top:12px}.full::before{display:none}
 .hero{width:min(40vw,20vh);height:min(40vw,20vh);margin:20px auto 0}
-.champs{display:flex;justify-content:center;gap:8px}.champs .hero{margin:20px 0 0}
+.champs{display:flex;justify-content:center;gap:8px}.champs .hero{margin:20px 0 0;height:auto;aspect-ratio:1}
 
 /* Home */
 .home{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:10px 16px 30px;min-height:0}
@@ -156,6 +156,18 @@ button:disabled{background:#e4ddd2;border-color:#8d8577;color:#5d564b;box-shadow
 .haunters button{flex-direction:row;justify-content:center;gap:6px;min-height:58px;background:#1b2347;border-color:#1b2347;color:#fff}.haunters .mask{width:44px;height:44px;flex:none}.haunters em{font-weight:800;white-space:normal;overflow-wrap:anywhere;line-height:1.1}
 .haunters:has(:nth-child(3)) button{flex-direction:column;gap:2px;padding:5px}.haunters:has(:nth-child(3)) em{white-space:nowrap}
 
+/* The showdown: two masks, two numbers */
+.ring{--c:#1b2347}.arena{display:flex;align-items:center;justify-content:center;gap:6px;padding:0 10px}
+.panel p{overflow-wrap:anywhere}.fighter{position:relative;flex:1;display:grid;grid-template-columns:100%;justify-items:center}.fighter .mask{width:min(29vw,17vh);height:min(29vw,17vh);margin-left:14px}.fighter .tag{background:var(--paper);color:var(--ink);font-size:18px;margin-top:10px}
+.fighter>b{position:absolute;left:2px;top:-14px;z-index:1;min-width:62px;height:62px;padding:0 6px;display:grid;place-items:center;border-radius:31px;background:var(--yellow);border:3px solid var(--ink);font:900 46px/1 Grandstander,sans-serif}
+.num{display:grid;place-items:center;width:min(26vw,13vh);height:min(26vw,13vh);margin-top:16px;border-radius:20px 23px 19px 22px;background:var(--paper);color:var(--ink);font:900 min(17vw,9vh)/1 Grandstander,sans-serif}
+.num.shake{animation:rattle .32s steps(1) infinite}.num.pop{animation:flip .3s steps(4)}.num.best{background:var(--yellow)}
+.arena+.panel{min-height:270px}.versus{color:#fff;font:900 36px/1 Londrina,Impact,sans-serif}
+
+/* Grudges */
+h3{margin:0;font:900 28px/1.1 Londrina,Impact,sans-serif}.grudges{display:grid;gap:6px;text-align:left}.grudges h3{text-align:center}
+.grudges>div{display:grid;grid-template-columns:48px 1fr 48px;gap:10px;align-items:center;text-align:center}.grudges .mask{width:48px;height:48px}.grudges small{display:block;font-size:15px}.grudges b{font-size:20px}
+
 /* Mask maker */
 .stage{position:relative;width:min(78vw,37vh,340px);aspect-ratio:1;margin:0 auto;flex:none}.stage>*{position:absolute;inset:0;width:100%;height:100%}.stage canvas{touch-action:none;cursor:crosshair}
 .stage video{object-fit:cover;transform:scaleX(-1);border-radius:24px;background:var(--ink)}#mkEyes,#mkGuide{pointer-events:none}#mkEyes img{width:100%;height:100%}
@@ -172,7 +184,7 @@ dialog::backdrop{background:#141022c8}dialog>button{width:100%;margin-top:10px}d
 dialog ul{padding-left:20px;margin:12px 0}dialog li{margin:8px 0}
 
 /* Short phones */
-@media(max-height:680px){.haunters{gap:6px}.haunters:has(:nth-child(3)) .mask{width:32px;height:32px}.haunters em{font-size:15px}.rows{gap:4px}.bet{grid-template-columns:54px repeat(var(--n),minmax(0,1fr));gap:3px}.bet b{font-size:14px}.reel{gap:0 6px}.reel i{width:40px;height:40px}.reel svg{width:25px;height:25px}.reel>div{padding:1px 2px;border-width:3px}.reel small{margin-top:1px;font-size:15px}#acts{gap:8px}.poster .swoop{width:29vh;height:29vh}dialog{padding:14px 16px;font-size:15px}dialog li{margin:5px 0}dialog ul{margin:8px 0}.big{min-height:66px}.big i{width:62px;height:62px}.big svg{width:40px;height:40px}.words{display:none}.board:not(.crowd) .fire{top:40%;width:19vh}.seat .mask{width:52px;height:52px}.seat.now .mask{width:64px;height:64px}.seat.now{width:116px}.seat.now>b{min-width:54px;height:54px;font-size:40px;top:4px}.phone{height:58px;width:52px}.phone i{height:56px;width:34px}.panel{gap:8px;padding-top:12px;padding-bottom:12px}.panel h2{font-size:31px}.hint{font-size:15px}
+@media(max-height:680px){.arena+.panel{min-height:0}.haunters{gap:6px}.haunters:has(:nth-child(3)) .mask{width:32px;height:32px}.haunters em{font-size:15px}.rows{gap:4px}.bet{grid-template-columns:54px repeat(var(--n),minmax(0,1fr));gap:3px}.bet b{font-size:14px}.reel{gap:0 6px}.reel i{width:40px;height:40px}.reel svg{width:25px;height:25px}.reel>div{padding:1px 2px;border-width:3px}.reel small{margin-top:1px;font-size:15px}#acts{gap:8px}.poster .swoop{width:29vh;height:29vh}dialog{padding:14px 16px;font-size:15px}dialog li{margin:5px 0}dialog ul{margin:8px 0}.big{min-height:66px}.big i{width:62px;height:62px}.big svg{width:40px;height:40px}.words{display:none}.board:not(.crowd) .fire{top:40%;width:19vh}.seat .mask{width:52px;height:52px}.seat.now .mask{width:64px;height:64px}.seat.now{width:116px}.seat.now>b{min-width:54px;height:54px;font-size:40px;top:4px}.phone{height:58px;width:52px}.phone i{height:56px;width:34px}.panel{gap:8px;padding-top:12px;padding-bottom:12px}.panel h2{font-size:31px}.hint{font-size:15px}
 .dice{min-height:92px}.die{width:84px}.die i{width:66px;height:66px}.die svg{width:42px;height:42px}.die small{margin-top:3px}.go{min-height:54px}.row button{font-size:17px;padding:6px 8px}.top{padding-top:6px}}
 
 /* Stop-motion: everything holds a pose, then snaps to the next */
@@ -192,5 +204,5 @@ dialog ul{padding-left:20px;margin:12px 0}dialog li{margin:8px 0}
 @keyframes slip{0%,30%{transform:none;opacity:1}80%{transform:var(--slip);opacity:1}81%,100%{transform:var(--slip);opacity:0}}
 @keyframes slide{0%{transform:translateY(60%) rotate(2deg)}70%{transform:translateY(-6px) rotate(-.5deg)}}
 @keyframes beat{0%,40%,100%{transform:none}15%{transform:scale(1.12) rotate(-2deg)}28%{transform:scale(1.04)}}
-.duel .seat.now .face{animation:beat 1.2s steps(1) infinite}
+.duel .fighter .face{animation:beat 1.2s steps(1) infinite}
 @media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}

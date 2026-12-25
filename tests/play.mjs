@@ -51,7 +51,7 @@ const fits = async (p, what) => {
   const bad = await p.evaluate(() => {
     const W = innerWidth, H = innerHeight, r = [];
     if (document.documentElement.scrollWidth > W) r.push('page scrolls sideways');
-    for (const e of document.querySelectorAll('button,.seat,.die,.delta,h2,.poster>*')) {
+    for (const e of document.querySelectorAll('button,.seat,.fighter,.num,.die,.delta,h2,.poster>*')) {
       const b = e.getBoundingClientRect();
       if (b.left < -1 || b.right > W + 1) r.push(`${e.className || e.textContent} off the side`);
       if (!e.closest('.full') && (b.top < -1 || b.bottom > H + 1)) r.push(`${e.className || e.textContent} off the end`);
@@ -108,7 +108,16 @@ await jump(p, { phase: 'wild', turn: 0, wild: { what: null, who: null }, fire: 6
 await move(p, 'shake', 700); await move(p, 'still', 900); const what = (await night(p)).wild.what; assert.ok(what);
 await p.waitForSelector('.big'); await p.reload(); await tap(p, 'resume'); assert.equal((await night(p)).wild.what, what, 'reloading keeps what was spun');
 await move(p, 'shake', 700); await move(p, 'still', 900); assert.notEqual((await night(p)).wild.who, null); await phase(p, 'wild', true);
-await jump(p, { phase: 'shake', turn: 0, dice: null }); assert.equal(await p.locator('.seat>b').count(), 4, 'names are text, not markup');
+// The showdown, shaken: Sam has one spark left and someone wins it, or a tie raises the stakes
+await jump(p, { phase: 'showdown', fire: 5, duel: { who: [0, 1], stake: 1, roll: null }, sparks: { 0: 4, 1: 3, 2: 0, 3: 0 } }); await move(p, 'still', 200); await p.screenshot({ path: `${out}6d-showdown.png` });
+await move(p, 'shake', 700); await move(p, 'still', 700); await p.waitForFunction(() => JSON.parse(localStorage.getItem('last-spark-1')).night.duel.roll); const duel = (await night(p)).duel; assert.equal(duel.roll.length, 2);
+await p.waitForSelector('.num.pop >> nth=1'); if (duel.roll[0] !== duel.roll[1]) { await p.waitForSelector('.fighter.acting'); await p.waitForTimeout(500); } await p.screenshot({ path: `${out}6e-clash.png` });
+await p.waitForFunction(() => JSON.parse(localStorage.getItem('last-spark-1')).night.duel.stake === 2);
+// The winning blow
+await jump(p, { phase: 'showdown', fire: 5, duel: { who: [0, 1], stake: 3, roll: [2, 6] }, sparks: { 0: 3, 1: 4 } });
+await p.waitForSelector('#seat0.acting img[src*="-sad"]'); assert.match(await p.textContent('#head'), /Sam takes the lot/); await p.waitForTimeout(600); await p.screenshot({ path: `${out}6f-lot.png` });
+await phase(p, 'snuff'); assert.equal((await night(p)).out, 0); assert.equal((await night(p)).result.winner, 1);
+await jump(p, { phase: 'shake', turn: 0, dice: null, sparks: { 0: 3, 1: 3, 2: 3, 3: 3 } }); assert.equal(await p.locator('.seat>b').count(), 4, 'names are text, not markup');
 console.log('ok motion turns, tilts used:', tilted);
 await p.context().close();
 }
@@ -117,17 +126,20 @@ await p.context().close();
 if (part === 'night') {
 p = await open(412, 839, { reducedMotion: 'reduce', deviceScaleFactor: 2 });
 await tap(p, 'setup'); await tap(p, 'drop', 3); await p.click('[data-r="3"]'); await tap(p, 'begin');
-let turns = 0, duel = false, pushed = 0; const saw = {}, roared = new Set();
+let turns = 0, duel = false, pushed = 0; const saw = {};
 for (;;) {
-  const st = await night(p); saw[st.phase] = (saw[st.phase] || 0) + 1; if (st.roaring) roared.add(st.round);
+  const st = await night(p); saw[st.phase] = (saw[st.phase] || 0) + 1;
   if (st.phase === 'done') break;
   if (st.phase === 'call') { await p.click(`[data-w="0"][data-i="${st.round - 1}"]`); await tap(p, 'light'); }
   else if (st.phase === 'snuff') { await tap(p, 'pinch'); await phase(p, 'snuff', true); }
   else if (st.phase === 'roar') await phase(p, 'roar', true);
   else if (st.phase === 'wild') { await tap(p, 'spin'); await p.waitForSelector('.big'); await tap(p, 'spin'); await phase(p, 'wild', true); }
+  else if (st.phase === 'showdown') {
+    if (!duel) { duel = true; await p.screenshot({ path: `${out}7-duel.png` }); }
+    if (!st.duel.roll) await tap(p, 'clash'); await p.waitForFunction((k) => { const n = JSON.parse(localStorage.getItem('last-spark-1')).night; return n.phase !== 'showdown' || n.duel.stake > k; }, st.duel.stake);
+  }
   else if (st.phase === 'pass' || st.phase === 'invaded') { await tap(p, 'take'); turns++; }
   else if (st.phase === 'shake') {
-    if (!duel && await p.locator('body.duel').count()) { duel = true; await p.screenshot({ path: `${out}7-duel.png` }); }
     await tap(p, 'roll'); await phase(p, 'choose');
   } else if (st.phase === 'choose') {
     const b = p.locator('[data-do=push],[data-do=send],[data-do=spray],[data-do=keep]').first(), gone = phase(p, 'choose', true).catch(() => {});
@@ -140,7 +152,7 @@ for (;;) {
 }
 await p.screenshot({ path: `${out}9-done.png` });
 assert.ok(duel && pushed);
-assert.ok(roared.size >= 2, 'the fire roars in nearly every round');
+assert.equal(saw.showdown >= 3, true, 'every round ends in a showdown'); assert.ok(await p.locator('.grudges>div').count() >= 1);
 console.log('ok whole night, turns:', turns, 'pushes:', pushed, 'invasions:', saw.invaded || 0, 'wild turns:', saw.wild || 0);
 await tap(p, 'rematch'); assert.equal((await night(p)).round, 1);
 await p.context().close();
@@ -159,7 +171,7 @@ for (const [w, h] of [[360, 640], [412, 839], [720, 900]]) for (const n of [3, 8
   await tap(p, 'light');
   await fits(p, `pass ${w}x${h} ${n}`); if (n === 8) await p.screenshot({ path: `${out}fit-pass-${w}.png` });
   for (const [what, patch, wait] of [['choose', { phase: 'choose', dice: ['left', 'fire', 'right'], turns: 3, fire: 4 }, '[data-do=send]'], ['spray', { phase: 'choose', dice: ['keep', 'keep', 'keep'], turns: 3, fire: 4, sparks: n === 8 ? { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 } : { 1: 0 } }, '[data-do=spray]'],
-    ['wild', { phase: 'wild', wild: { what: null, who: null } }, '.reel'], ['wild2', { phase: 'wild', wild: { what: 'shelter', who: null } }, '.big'], ['invaded', { phase: 'invaded', hauntedBy: 1 }, '.swoop']]) {
+    ['wild', { phase: 'wild', wild: { what: null, who: null } }, '.reel'], ['wild2', { phase: 'wild', wild: { what: 'shelter', who: null } }, '.big'], ['invaded', { phase: 'invaded', hauntedBy: 1 }, '.swoop'], ['showdown', { phase: 'showdown', duel: { who: [0, 2], stake: 1, roll: null } }, '.arena']]) {
     await jump(p, patch); await p.waitForSelector(wait); await fits(p, `${what} ${w}x${h} ${n}`); if (n === 8) await p.screenshot({ path: `${out}fit-${what}-${w}.png` });
   }
   // The tilt guide, with the longest names
@@ -197,7 +209,7 @@ await p.screenshot({ path: `${out}m5-setup.png` });
 await tap(p, 'begin'); await tap(p, 'light');
 
 // Sam (seat 1) has one spark and is about to lose it
-await jump(p, { turn: 1, turns: 5, roarAt: 99, fire: 5, phase: 'choose', dice: ['fire'], sparks: { 1: 1, 3: 0 } });
+await jump(p, { turn: 1, turns: 5, roarAt: 99, fire: 5, phase: 'choose', dice: ['fire'], sparks: { 1: 1 } });
 await p.click('[data-do=send]'); await p.waitForSelector('[data-do=mic]'); await p.screenshot({ path: `${out}m7-snuff.png` });
 await tap(p, 'mic');
 await p.waitForFunction(() => /rotate\((?!0deg)/.test(document.querySelector('#wick')?.style.transform || ''), null, { timeout: 6000 }); await p.screenshot({ path: `${out}m8-blow.png` });
@@ -210,9 +222,9 @@ await phase(p, 'invaded'); assert.match(await p.textContent('.poster h2'), /Sam'
 await tap(p, 'take'); assert.match(await p.textContent('.panel h2'), /Sam/); await p.screenshot({ path: `${out}n2-ghostroll.png` }); await tap(p, 'roll');
 await phase(p, 'choose'); assert.equal(await p.locator('[data-do=push]').count(), 0, 'no push on a ghost roll'); console.log('ok invasion');
 // Three keeps: spray, and the ghosts are gone from the table
-await jump(p, { phase: 'choose', turn: 0, hauntedBy: null, dice: ['keep', 'keep', 'keep'], sparks: { 0: 4 } });
+await jump(p, { phase: 'choose', turn: 0, hauntedBy: null, dice: ['keep', 'keep', 'keep'], sparks: { 0: 4, 3: 0 } });
 await p.waitForSelector('[data-do=spray]'); await p.screenshot({ path: `${out}n3-spray.png` }); assert.equal(await p.locator('[data-do=spray]').count(), 2, 'one button per ghost'); await tap(p, 'spray', 1); await p.waitForTimeout(800); await p.screenshot({ path: `${out}n4-spraying.png` });
-await phase(p, 'pass'); assert.deepEqual((await S()).night.banished, [1]); await jump(p, { phase: 'shake', turn: 0 }); assert.equal(await p.locator('#seat1 .asleep').count(), 1); assert.equal(await p.locator('#seat3 .ghost').count(), 1, 'the other ghost stays'); console.log('ok ghost spray');
+await phase(p, 'choose', true); assert.deepEqual((await S()).night.banished, [1]); await jump(p, { phase: 'shake', turn: 0 }); assert.equal(await p.locator('#seat1 .asleep').count(), 1); assert.equal(await p.locator('#seat3 .ghost').count(), 1, 'the other ghost stays'); console.log('ok ghost spray');
 // Removing a mask in use falls back to an animal
 await tap(p, 'menu'); await tap(p, 'leave'); await tap(p, 'setup'); await tap(p, 'pick', 0);
 await p.locator('[data-do=bin]').first().click(); await p.locator('text=Really?').click(); assert.equal((await masks()).length, 1);
@@ -238,7 +250,10 @@ for (const [w, h, n] of [[412, 839, 4], [412, 839, 8], [360, 640, 8]]) {
   await jump(p, { phase: 'invaded', hauntedBy: 2 }); await look('invaded'); await jump(p, { phase: 'roar' }); await look('roar');
   await jump(p, { phase: 'snuff', then: 'pass', out: 2 }); await look('snuff');
   await jump(p, { phase: 'over', result: { winner: 1, gains: Array.from({ length: n }, (_, i) => ({ fire: i === 1 ? 9 : 0, call: i === 1 ? 3 : 0 })) } }); await look('over');
+  await jump(p, { phase: 'showdown', duel: { who: [0, 1], stake: 1, roll: null } }); await look('showdown');
   await tap(p, 'menu'); await look('menu'); await p.click('dialog [data-do=how]'); await look('how');
+  await p.evaluate(() => { const v = JSON.parse(localStorage['last-spark-1']); Object.assign(v.night, { grudges: { '0-1': 7, '2-3': 4, '1-0': 1 } }); v.night.phase = 'over'; v.night.round = v.night.rounds; localStorage['last-spark-1'] = JSON.stringify(v); });
+  await p.reload(); await tap(p, 'resume'); await tap(p, 'next'); await look('done');
   await p.context().close();
 }
 assert.deepEqual(weak, []);

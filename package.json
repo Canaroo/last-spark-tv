@@ -1,6 +1,6 @@
 {
   "name": "last-spark",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "description": "A pass-the-phone family dice game: keep your sparks out of the fire.",
   "type": "module",
