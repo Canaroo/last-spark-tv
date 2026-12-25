@@ -85,9 +85,15 @@ for (let turn = 0; turn < 6; turn++) {
   await p.waitForSelector('[data-do=keep]');
   if (!turn) await p.screenshot({ path: `${out}6-choose.png` });
   await tap(p, 'keep'); const total = st.players.reduce((a, x) => a + x.sparks, 0) + st.fire;
-  for (const d of ['left', 'fire', 'right']) if (st.dice.includes(d)) { await move(p, 'still', 700); await move(p, d, 500); tilted++; }
+  for (const d of ['left', 'fire', 'right']) if (st.dice.includes(d)) {
+    await move(p, 'still', 700); assert.equal(await p.locator(`.phone.do-${d}`).count(), 1, 'the little phone shows this tilt');
+    await move(p, d, 500); tilted++;
+    // The fire leaps and the player is sad, or the neighbor's delighted and the player's cross
+    await p.waitForSelector(d === 'fire' ? '#fire.surge' : `.seat:not(.now).acting img[src*="-joy"]`, { timeout: 2000 });
+    await p.waitForSelector(`.seat.now.acting img[src*="-${d === 'fire' ? 'sad' : 'angry'}"]`, { timeout: 2000 });
+  }
   if (st.dice.some((d) => d !== 'keep')) {
-    await p.waitForFunction((n) => [...document.querySelectorAll('.seat b, #burnt')].reduce((a, e) => a + +e.textContent, 0) === n, total, { timeout: 3000 });
+    await p.waitForFunction((n) => [...document.querySelectorAll('.seat>b, #burnt')].reduce((a, e) => a + +e.textContent, 0) === n, total, { timeout: 3000 });
     if (!turn) await p.screenshot({ path: `${out}6b-sent.png` });
   }
   await p.waitForFunction((t) => JSON.parse(localStorage.getItem('last-spark-1')).night.dice === null, null, { timeout: 5000 });
@@ -95,7 +101,7 @@ for (let turn = 0; turn < 6; turn++) {
 assert.ok(tilted > 0, 'tilting sent sparks');
 if ((await night(p)).phase === 'snuff') { await tap(p, 'pinch'); await p.waitForFunction(() => JSON.parse(localStorage.getItem('last-spark-1')).night.phase !== 'snuff'); }
 if ((await night(p)).phase === 'pass') await tap(p, 'take'); // the poster hides the table
-assert.equal(await p.locator('.seat b').count(), 4, 'names are text, not markup');
+assert.equal(await p.locator('.seat>b').count(), 4, 'names are text, not markup');
 console.log('ok motion turns, tilts used:', tilted);
 await p.context().close();
 }
@@ -152,6 +158,10 @@ for (const [w, h] of [[360, 640], [412, 839], [720, 900]]) for (const n of [3, 8
   await fits(p, `pass ${w}x${h} ${n}`); if (n === 8) await p.screenshot({ path: `${out}fit-pass-${w}.png` });
   await tap(p, 'take'); await tap(p, 'roll'); await p.waitForSelector('[data-do=keep]');
   await fits(p, `choose ${w}x${h} ${n}`); if (n === 8) await p.screenshot({ path: `${out}fit-choose-${w}.png` });
+  // The tilt guide, with the longest names
+  await p.evaluate(() => { const v = JSON.parse(localStorage['last-spark-1']); Object.assign(v.night, { dice: ['left', 'fire', 'right'], pushedNow: true }); localStorage['last-spark-1'] = JSON.stringify(v); });
+  await p.reload(); await tap(p, 'resume'); await move(p, 'still', 60); await p.waitForSelector('.phone.do-left'); await p.waitForTimeout(100);
+  await fits(p, `tilt ${w}x${h} ${n}`); await p.screenshot({ path: `${out}fit-tilt-${w}-${n}.png` });
   await p.context().close();
 }
 console.log('ok layouts');

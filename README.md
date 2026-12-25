@@ -15,6 +15,10 @@ Phones only send motion readings over https, so shaking needs the hosted game, n
 - **Flat cut paper** is for everything you read or tap: solid colour, crisp edges, never a texture.
 - One meaning per colour: yellow is yours, blue is passed on, red burns, green means go.
 
+When sparks move, the masks act it out (`react` in `js/main.js`): joy for getting one, anger at the neighbor
+you had to give one to, tears for one lost to the fire, which leaps up (`flare`). `phone` in `js/art.js` draws the
+little phone that shows which way to tip.
+
 `tests/legible.mjs` measures the text on every main screen (part `clear` of `tests/play.mjs`). It fails if
 contrast drops under 4.5:1, the background behind a word is busy, or the letters are under 14px.
 

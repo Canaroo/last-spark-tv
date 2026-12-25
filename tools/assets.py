@@ -10,13 +10,29 @@ def line(d, w): return f'<path d="{d}" fill="none" stroke="#fff" stroke-width="{
 
 def eyes(mood, x=68, y=98, r=15, lid='#000000', gap=0):
     if mood == 'out': return [L(mir(line(f'M{x-r} {y}Q{x} {y+r} {x+r} {y}', 6)), INK, 3, 4, False)]
+    if mood in FEELINGS:
+        k, pr, dx, dy = dict(joy=(1.25, .8, 0, -1), sad=(1.12, .62, 0, 5), angry=(1.05, .5, 3, 3))[mood]
+        e = [L(mir(el(x, y, r * k, r * 1.1 * k)), WHITE, 6, 12, False, 1.5), L(mir(el(x + dx, y + dy, r * pr, r * pr * 1.08)), INK, 3, 6, False),
+             L(''.join(el(c - r * .25, y + dy - r * .3, r * .24, r * .24) + (el(c + r * .3, y + dy + r * .3, r * .14, r * .14) if mood != 'angry' else '') for c in (x + dx, 200 - x - dx)), '#ffffff', 1, 3, False)]
+        return e + brows(mood, x, y, r)
     k = 1.18 if mood == 'worried' else 1
     e = [L(mir(el(x, y, r * k, r * 1.1 * k)), WHITE, 6, 12, False, 1.5),
          L(el(x + 3, y + (3 if mood == 'happy' else -2), r * .6 / (k * k), r * .66 / (k * k)) + el(200 - x + 3, y + (3 if mood == 'happy' else -2), r * .6 / (k * k), r * .66 / (k * k)), INK, 3, 6, False),
          L(el(x, y - 2, 2.8, 2.8) + el(200 - x, y - 2, 2.8, 2.8), '#ffffff', 1, 3, False)]
     if mood == 'worried': e.append(L(mir(line(f'M{x-r-3} {y-r*1.1-3}L{x+r-3} {y-r*1.6-8}', 7)), INK, 5, 5, False, 1.5))
     return e
+FEELINGS = ('joy', 'sad', 'angry')
+def brows(mood, x=68, y=98, r=15):
+    if mood == 'joy': return [L(mir(line(f'M{x-r} {y-r*1.7}Q{x} {y-r*2.5} {x+r} {y-r*1.7}', 6)), INK, 5, 5, False, 1.5)]
+    if mood == 'angry': return [L(mir(f'<path d="M{x-r*1.5} {y-r*1.75}L{x+r*1.35} {y-r*.75}L{x+r*1.2} {y-r*.05}L{x-r*1.6} {y-r*1.05}Z" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>'), INK, 8, 7, False, 2)]
+    return [L(mir(line(f'M{x-r*1.3} {y-r*1.05}L{x+r*.9} {y-r*2.05}', 8)), INK, 6, 5, False, 1.5),
+            L(mir(f'<path d="M{x-r*.7} {y+r*.8}Q{x-r*1.5} {y+r*2.4} {x-r*.7} {y+r*2.7}Q{x+r*.1} {y+r*2.4} {x-r*.7} {y+r*.8}Z"/>'), '#5cb8ea', 9, 8, False, 2)]
 def mouth(mood, y=168, w=16):
+    if mood == 'joy':
+        a, h = w * 1.25, min(w * 1.5, 25); return [L(f'<path d="M{100-a} {y-9}Q100 {y-3} {100+a} {y-9}Q{100+a*.8} {y+h} 100 {y+h}Q{100-a*.8} {y+h} {100-a} {y-9}Z"/>', '#6d1623', 2, 6, False), L(el(100, y + h * .62, a * .5, h * .26), '#f0787c', 3, 5, False)]
+    if mood == 'sad': return [L(line(f'M{100-w} {y+9}Q100 {y-17} {100+w} {y+9}', 7), INK, 3, 4, False)]
+    if mood == 'angry':
+        a = w * 1.1; return [L(f'<rect x="{100-a-3}" y="{y-10}" width="{a*2+6}" height="19" rx="7"/>', INK, 2, 4, False), L(''.join(f'<rect x="{100-a+i*a/2+1}" y="{y-6}" width="{a/2-2}" height="11" rx="2"/>' for i in range(4)), '#ffffff', 2, 3, False)]
     if mood == 'happy': return [L(f'<path d="M{100-w} {y-5}Q100 {y+w*1.35} {100+w} {y-5}Q100 {y+3} {100-w} {y-5}Z"/>', '#7a1f2b', 2, 6, False)]
     if mood == 'worried': return [L(line(f'M{100-w*.7} {y+5}Q100 {y-9} {100+w*.7} {y+5}', 5.5), INK, 2, 4, False)]
     return [L(el(100, y, 5, 6), INK, 2, 4, False)]
@@ -66,9 +82,11 @@ def jobs():
     for k, (n, f) in enumerate(ANIMALS.items()):
         for m in ('happy', 'worried', 'out'):
             J[f'{n}-{m}'] = (f(m), *((200, 200) if m == 'out' else (400, 400)), dict(box='-4 -4 210 210', seed=20 + k, strip=32 if m == 'out' else 64, dark=.3 if m == 'out' else 0, wear=.55))
+        for m in FEELINGS: J[f'{n}-{m}'] = (f(m), 320, 320, dict(box='-4 -4 210 210', seed=20 + k, strip=52, wear=.55))
     # Stick-on parts for masks people make themselves, and the sheet every ghost wears
     for n, l in dict(happy=eyes('happy'), worried=eyes('worried'), out=eyes('out'), brows=eyes('worried')[-1:],
-                     lids=[L(mir(el(68, 98, 22, 17)), '#f3e2c0', 7, 14, cast=2), *eyes('out', 68, 96, 12)]).items():
+                     lids=[L(mir(el(68, 98, 22, 17)), '#f3e2c0', 7, 14, cast=2), *eyes('out', 68, 96, 12)],
+                     joy=eyes('joy'), sad=eyes('sad'), angry=eyes('angry'), frown=brows('angry'), tears=brows('sad'), blush=[L(mir(el(46, 128, 15, 11)), '#f0788a', 5, 9)] + brows('joy')).items():
         J[f'eyes-{n}'] = (l, 400, 400, dict(box='-4 -4 210 210', seed=90, strip=50, wear=.2, relief=.8))
     J['ghost'] = ([L('<path d="M100 6C154 6 170 52 170 92C184 84 200 92 202 108C194 118 178 122 172 126C172 152 176 176 184 198Q164 204 154 186Q138 212 122 190Q104 214 86 190Q68 212 52 188Q38 206 18 198C26 176 28 152 28 126C22 122 6 118 -2 108C0 92 16 84 30 92C30 52 46 6 100 6Z"/>', '#dfe9ee', 16, 30)], 400, 400, dict(box='-8 -4 216 216', seed=91, strip=72, wear=.5, lump=3))
     for i in range(3):

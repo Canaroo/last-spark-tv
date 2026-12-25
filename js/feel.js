@@ -26,6 +26,16 @@ export const sfx = {
   keep() { paper(0.08, 700, 0.8); tone(660, 0.18, { to: 880 }); buzz(20); },
   pass() { paper(0.22, 2600, 0.6); tone(420, 0.2, { to: 300, vol: 0.1 }); buzz(40); },
   fire() { tone(190, 0.45, { type: 'sawtooth', to: 50, vol: 0.16 }); buzz([70, 40, 110]); },
+  // The fire catching a spark: a fizz, a whoosh, then crackles that thin out
+  flare() {
+    paper(0.16, 6500, 0.9); paper(0.9, 420, 1.8, 0.05); paper(0.6, 1300, 0.8, 0.08); tone(90, 0.6, { type: 'sawtooth', to: 210, vol: 0.12, at: 0.04 });
+    for (let i = 0; i < 16; i++) paper(0.012 + Math.random() * 0.03, 2200 + Math.random() * 4200, 0.7 + Math.random() * 1.1, 0.12 + Math.random() ** 1.7 * 1.3);
+    buzz([90, 40, 40, 60, 25, 80, 20]);
+  },
+  // Little voices, a bit different every time
+  joy() { const f = 560 + Math.random() * 180; [1, 1.26, 1.5].forEach((k, i) => tone(f * k, 0.13, { to: f * k * 1.25, vol: 0.16, at: i * 0.12 })); },
+  sad() { const f = 420 + Math.random() * 80; tone(f, 0.35, { type: 'sine', to: f * 0.8, vol: 0.2 }); tone(f * 0.8, 0.6, { type: 'sine', to: f * 0.48, vol: 0.2, at: 0.36 }); },
+  angry() { const f = 120 + Math.random() * 40; [0, 0.17, 0.34].forEach((at) => tone(f, 0.14, { type: 'sawtooth', to: f * 1.4, vol: 0.13, at })); },
   boo() { tone(300, 0.7, { type: 'sine', to: 620, vol: 0.25 }); tone(620, 0.6, { type: 'sine', to: 240, vol: 0.22, at: 0.6 }); buzz([60, 50, 60, 50, 200]); },
   puff() { paper(0.5, 700, 1.3); tone(300, 0.5, { type: 'sine', to: 90, vol: 0.15, at: 0.1 }); buzz(90); },
   slap() { paper(0.12, 420, 1.2); },
