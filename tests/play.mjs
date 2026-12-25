@@ -43,11 +43,15 @@ const tap = async (p, d, i) => { await settled(p); await p.click(`[data-do="${d}
 const move = (p, kind, ms) => p.evaluate(([kind, ms]) => new Promise((done) => {
   const start = performance.now();
   const id = setInterval(() => {
-    const t = performance.now(), v = { still: [0, 0, 9.8], shake: [22 * Math.sin(t / 25), 2, 9.8], left: [6, 0, 7.7], right: [-6, 0, 7.7], fire: [0, -6, 7.7] }[kind];
+    const t = performance.now(), v = { still: [0, 0, 9.8], shake: [22 * Math.sin(t / 25), 2, 9.8], left: [6, 0, 7.7], right: [-6, 0, 7.7], fire: [0, -6, 7.7], pass: [16 * Math.exp(-(((t - start - 300) / 60) ** 2)) - 17 * Math.exp(-(((t - start - 900) / 70) ** 2)), 3 * Math.sin(t / 200), 9.8] }[kind];
     dispatchEvent(new DeviceMotionEvent('devicemotion', { accelerationIncludingGravity: { x: v[0], y: v[1], z: v[2] } }));
     if (t - start > ms) { clearInterval(id); done(); }
   }, 16);
 }), [kind, ms]);
+const seats = async (p, n) => { while (await p.locator('.camp .seat').count() < n) await tap(p, 'add'); while (await p.locator('.camp .seat').count() > n) await tap(p, 'less'); };
+// Buttons and headlines are five words at most, not counting names
+const wordy = (p) => p.evaluate(() => { const names = [...new Set([...document.querySelectorAll('[data-name]')].map((i) => i.value).concat((JSON.parse(localStorage.getItem('last-spark-1'))?.night?.players || []).map((q) => q.name)))].filter(Boolean);
+  return [...document.querySelectorAll('#app button,#app h2')].map((e) => { let t = [...e.childNodes].filter((n) => n.nodeName !== 'SMALL').map((n) => n.textContent).join(' '); for (const n of names) t = t.replaceAll(n, 'Name'); return t.trim(); }).filter((t) => t.split(/\s+/).length > 5); });
 const fits = async (p, what) => {
   const bad = await p.evaluate(() => {
     const W = innerWidth, H = innerHeight, r = [];
@@ -68,7 +72,6 @@ let p;
 if (part === 'motion') {
 p = await open(412, 839, { deviceScaleFactor: 2 });
 await p.screenshot({ path: `${out}1-home.png` });
-await tap(p, 'setup');
 for (const [i, n] of ['Maya', 'Sam', 'Jo', '<b>Al</b>'].entries()) await p.fill(`#name${i}`, n);
 await p.screenshot({ path: `${out}2-setup.png` });
 await tap(p, 'begin');
@@ -104,6 +107,17 @@ assert.equal(tilted, 5);
 // Nobody tilts: after a while the button turns up by itself
 await jump(p, { phase: 'choose', turn: 0, dice: ['left', 'keep', 'keep'], sparks: { 0: 3 } }); await move(p, 'still', 100);
 await p.waitForSelector('.phone.do-left'); await p.waitForSelector('[data-do=send]', { timeout: 11000 }); await tap(p, 'send'); await phase(p, 'pass');
+// The one reroll asks first, and tilting does nothing until that's answered
+await jump(p, { phase: 'choose', turn: 0, dice: ['left', 'keep', 'keep'], pushed: false, sparks: { 0: 3 } }); await move(p, 'still', 100); await p.waitForSelector('.phone.do-left'); await tap(p, 'push');
+assert.match(await p.textContent('#acts .note'), /only reroll/); await p.screenshot({ path: `${out}6h-reroll.png` }); await move(p, 'still', 500); await move(p, 'left', 500); assert.equal((await night(p)).phase, 'choose', 'no tilt while deciding');
+await tap(p, 'unpush'); await move(p, 'still', 700); await move(p, 'left', 500); await phase(p, 'pass');
+// The wrong person tapped: hand it back, and passing the phone on never rolls
+await jump(p, { phase: 'shake', turn: 0, turns: 9, roarAt: 99, dice: null, sparks: { 0: 3, 1: 3, 2: 3, 3: 3 } }); await move(p, 'still', 200); await move(p, 'pass', 1500); await move(p, 'still', 700);
+assert.equal((await night(p)).phase, 'shake', 'moving the phone across the table is not a shake'); await tap(p, 'untake'); await phase(p, 'pass'); await tap(p, 'take'); assert.equal((await night(p)).phase, 'shake');
+// Shaking for too long: a countdown, then it rolls without waiting for a stop
+const long = move(p, 'shake', 11600); await p.waitForSelector('#time', { timeout: 9500 }); await p.waitForTimeout(450); assert.equal(await p.textContent('#time b'), '3'); await p.screenshot({ path: `${out}6i-count.png` });
+await p.waitForFunction(() => document.querySelector('#time b')?.textContent === '1'); assert.equal((await night(p)).phase, 'shake'); await p.waitForFunction(() => JSON.parse(localStorage.getItem('last-spark-1')).night.phase !== 'shake', null, { timeout: 2500 });
+assert.equal(await p.locator('#time').count(), 0); await long;
 // A wild turn by shaking twice
 await jump(p, { phase: 'wild', turn: 0, wild: { what: null, who: null }, fire: 6 }); await move(p, 'still', 200);
 await move(p, 'shake', 700); await move(p, 'still', 900); const what = (await night(p)).wild.what; assert.ok(what);
@@ -131,7 +145,7 @@ await p.context().close();
 // 2. A whole night with buttons only, pushing sometimes
 if (part === 'night') {
 p = await open(412, 839, { reducedMotion: 'reduce', deviceScaleFactor: 2 });
-await tap(p, 'setup'); await tap(p, 'drop', 3); await p.click('[data-r="3"]'); await tap(p, 'begin');
+await tap(p, 'less'); await p.click('[data-r="3"]'); await tap(p, 'begin');
 let barges = 0, turns = 0, duel = false, pushed = 0; const saw = {};
 for (;;) {
   const st = await night(p); saw[st.phase] = (saw[st.phase] || 0) + 1;
@@ -153,7 +167,7 @@ for (;;) {
     const b = p.locator('[data-do=push],[data-do=send],[data-do=spray],[data-do=keep]').first(), gone = phase(p, 'choose', true).catch(() => {});
     await Promise.race([b.waitFor({ timeout: 6000 }).catch(() => {}), gone]);
     if ((await night(p)).phase !== 'choose') continue;
-    if (turns % 2 && await p.locator('[data-do=push]').count()) { await tap(p, 'push'); pushed++; await p.waitForFunction(() => { const n = JSON.parse(localStorage.getItem('last-spark-1')).night; return n.pushedNow || n.phase !== 'choose'; }); continue; }
+    if (turns % 2 && await p.locator('[data-do=push]').count()) { await tap(p, 'push'); assert.match(await p.textContent('#acts .note'), /only reroll/); await tap(p, 'repush'); pushed++; await p.waitForFunction(() => { const n = JSON.parse(localStorage.getItem('last-spark-1')).night; return n.pushedNow || n.phase !== 'choose'; }); continue; }
     for (const d of ['send', 'spray']) if (await p.locator(`[data-do=${d}]`).count()) { await tap(p, d); break; }
     await gone; await phase(p, 'choose', true);
   } else { if (st.round === 3) await p.screenshot({ path: `${out}8b-double.png` }); if (st.round === 1) await p.screenshot({ path: `${out}8-over.png` }); await tap(p, 'next'); }
@@ -170,9 +184,7 @@ await p.context().close();
 if (part === 'fit') {
 for (const [w, h] of [[360, 640], [412, 839], [720, 900]]) for (const n of [3, 8]) {
   p = await open(w, h, { reducedMotion: 'reduce' });
-  await tap(p, 'setup');
-  while (await p.locator('.names li').count() < n) await tap(p, 'add');
-  while (await p.locator('.names li').count() > n) await tap(p, 'drop', 0);
+  await seats(p, n);
   for (let i = 0; i < n; i++) await p.fill(`#name${i}`, 'Wwwwwwwwwwww');
   await fits(p, `setup ${w}`); await tap(p, 'begin');
   await fits(p, `call ${w}x${h} ${n}`); if (n === 8) await p.screenshot({ path: `${out}fit-call-${w}.png` });
@@ -195,7 +207,7 @@ p = await open(412, 839, { deviceScaleFactor: 2 });
 const S = () => p.evaluate(() => JSON.parse(localStorage.getItem('last-spark-1')));
 const masks = () => p.evaluate(() => JSON.parse(localStorage.getItem('last-spark-masks') || '[]'));
 const mk = (v, x) => p.click(`[data-mk="${v}"]${x ? `[data-v="${x}"]` : ''}`);
-await tap(p, 'setup'); await p.fill('#name0', 'Maya'); await p.fill('#name1', 'Sam');
+await p.fill('#name0', 'Maya'); await p.fill('#name1', 'Sam');
 await tap(p, 'pick', 0); await p.waitForTimeout(400); await p.screenshot({ path: `${out}m1-picker.png` }); await tap(p, 'make');
 await p.waitForSelector('[data-mk=shape][aria-pressed=true]');
 await mk('shape', 'cat'); await mk('paint', '#2c8f9b'); await mk('fill'); await mk('paint', '#f3c02f');
@@ -206,11 +218,11 @@ await drag([.12, .55], [.3, .6]); await drag([.12, .66], [.3, .65]); await drag(
 await p.waitForTimeout(200); await p.screenshot({ path: `${out}m2-maker.png` });
 const px = await p.evaluate(() => { const c = document.querySelector('#mk').getContext('2d'); return [[200, 90], [5, 200], [120, 260]].map(([x, y]) => [...c.getImageData(x, y, 1, 1).data]); });
 assert.ok(px[0][0] > 120 && px[0][2] < 140, 'yellow paint is yellow'); assert.equal(px[1][3], 0, 'outside the mask is empty');
-await mk('save'); await p.waitForSelector('.names');
+await mk('save'); await p.waitForSelector('.camp');
 assert.equal((await masks()).length, 1); assert.equal((await S()).faces[0], (await masks())[0].id);
 await tap(p, 'pick', 1); await tap(p, 'make'); await p.waitForSelector('[data-mk=shape][aria-pressed=true]');
 await mk('camera'); await p.waitForSelector('#mkSnap:not([hidden])'); await p.waitForTimeout(500); await p.screenshot({ path: `${out}m3-selfie.png` });
-await mk('snap'); await p.waitForTimeout(300); await p.screenshot({ path: `${out}m4-photo.png` }); await mk('save'); await p.waitForSelector('.names');
+await mk('snap'); await p.waitForTimeout(300); await p.screenshot({ path: `${out}m4-photo.png` }); await mk('save'); await p.waitForSelector('.camp');
 assert.equal((await masks()).length, 2); assert.equal((await masks())[1].eyes, false);
 console.log('ok masks, bytes each:', (await masks()).map((m) => m.src.length).join(' '));
 await p.screenshot({ path: `${out}m5-setup.png` });
@@ -234,11 +246,11 @@ await jump(p, { phase: 'choose', turn: 0, hauntedBy: null, dice: ['keep', 'keep'
 await p.waitForSelector('[data-do=spray]'); await p.screenshot({ path: `${out}n3-spray.png` }); assert.equal(await p.locator('[data-do=spray]').count(), 2, 'one button per ghost'); await tap(p, 'spray', 1); await p.waitForTimeout(800); await p.screenshot({ path: `${out}n4-spraying.png` });
 await phase(p, 'choose', true); assert.deepEqual((await S()).night.banished, [1]); await jump(p, { phase: 'shake', turn: 0 }); assert.equal(await p.locator('#seat1 .asleep').count(), 1); assert.equal(await p.textContent('#seat1>b'), 'Out'); assert.equal(await p.locator('#seat3 .ghost').count(), 1, 'the other ghost stays'); console.log('ok ghost spray');
 // Removing a mask in use falls back to an animal
-await tap(p, 'menu'); await tap(p, 'leave'); await tap(p, 'setup'); await tap(p, 'pick', 0);
+await tap(p, 'menu'); await tap(p, 'leave'); await tap(p, 'pick', 0);
 await p.locator('[data-do=bin]').first().click(); await p.locator('text=Really?').click(); assert.equal((await masks()).length, 1);
 await tap(p, 'close'); await p.reload(); await tap(p, 'resume'); await p.waitForSelector('.mask');
 for (const [w, h] of [[360, 640], [412, 839]]) {
-  const q = await open(w, h, { reducedMotion: 'reduce' }); await tap(q, 'setup'); await tap(q, 'pick', 0); await tap(q, 'make'); await q.waitForSelector('[data-mk=shape][aria-pressed=true]');
+  const q = await open(w, h, { reducedMotion: 'reduce' });  await tap(q, 'pick', 0); await tap(q, 'make'); await q.waitForSelector('[data-mk=shape][aria-pressed=true]');
   await fits(q, `maker ${w}`); await q.screenshot({ path: `${out}fit-maker-${w}.png` }); await q.context().close();
 }
 }
@@ -247,10 +259,10 @@ if (part === 'clear') {
 const weak = []; let count = 0;
 for (const [w, h, n] of [[412, 839, 4], [412, 839, 8], [360, 640, 8]]) {
   p = await open(w, h, { reducedMotion: 'reduce' });
-  const look = async (what) => { const r = await legible(p); count += r.length; assert.ok(r.length > 1, what); for (const t of r) if (t.contrast < 4.5 || t.busy > 12 || t.size < 14) weak.push(`${what} ${w}x${h} ${n}p: "${t.text}" contrast ${t.contrast}, busy ${t.busy}, size ${t.size}`); await p.screenshot({ path: `${out}clear-${what}-${w}-${n}.png` }); };
-  await look('home'); await tap(p, 'setup'); while (await p.locator('.names li').count() < n) await tap(p, 'add');
+  const look = async (what) => { const long = await wordy(p); assert.deepEqual(long, [], `${what}: more than five words`); const r = await legible(p); count += r.length; assert.ok(r.length > 1, what); for (const t of r) if (t.contrast < 4.5 || t.busy > 12 || t.size < 16) weak.push(`${what} ${w}x${h} ${n}p: "${t.text}" contrast ${t.contrast}, busy ${t.busy}, size ${t.size}`); await p.screenshot({ path: `${out}clear-${what}-${w}-${n}.png` }); };
+  await look('home'); await seats(p, n);
   for (let i = 0; i < n; i++) await p.fill(`#name${i}`, ['Maya', 'Sam', 'Jo', 'Grandma', 'Al', 'Uncle Rob', 'Christopher', 'Bea'][i]);
-  await look('setup'); await tap(p, 'pick', 0); await look('picker'); await tap(p, 'close'); await tap(p, 'begin'); await look('call');
+  await look('camp'); await tap(p, 'pick', 0); await look('picker'); await tap(p, 'close'); await tap(p, 'begin'); await look('call');
   await tap(p, 'light'); await look('pass'); await tap(p, 'take'); await look('shake');
   await jump(p, { phase: 'choose', turns: 3, dice: ['left', 'fire', 'right'], fire: 3 }); await p.waitForSelector('[data-do=send]'); await look('choose');
   await jump(p, { roaring: true, phase: 'choose', dice: ['keep', 'keep', 'keep'], sparks: { 2: 0, 3: 0 } }); await p.waitForSelector('[data-do=spray]'); await look('spray');

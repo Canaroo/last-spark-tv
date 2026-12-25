@@ -1,6 +1,8 @@
 # Phase 2 plan: look, words and motion
 
-Status: waiting for approval. Nothing here is built yet. Rules are locked as of version 0.9.0.
+Status: approved and built in version 0.10.0. Added on the way: 16 animal masks, painted selfie masks, a shake that has
+to be deliberate ("Not Maya?" hands the phone back), a warning before the round's one reroll, and a before-and-after
+picture of the dice when the fire roars.
 
 ## 1. Screens
 

@@ -1,5 +1,5 @@
-// Two styles on purpose. Anything alive or scenery is sculpted (pictures from tools/assets.py, in art/).
-// Anything you read or tap is flat cut paper: solid colours and the plain shapes below, never textured.
+// Masks, scenery and dice are sculpted (pictures from tools/assets.py, in art/). Symbols are flat and bold on top,
+// and the surface behind any word stays plain.
 const ARROW = '<path d="M21 5 3 24l18 19V31h24V17H21Z"/>';
 const SHAPE = {
   keep: '<path d="M24 1q3 20 23 23-20 3-23 23Q21 27 1 24 21 21 24 1Z"/>', left: ARROW, right: `<g transform="matrix(-1 0 0 1 48 0)">${ARROW}</g>`,
@@ -12,10 +12,12 @@ const SHAPE = {
   shelter: '<path d="M24 3C10 3 2 14 2 25q5-5 11 0 5-5 11 0 6-5 11 0 6-5 11 0C46 14 38 3 24 3Z"/><path d="M21 25h6v14c0 9-13 9-13 0h5c0 3 2 3 2 0Z"/>',
   back: '<path d="M14 17Q15 5 25 5q11 0 11 10c0 8-9 9-9 16h-7c0-10 8-10 8-15 0-3-2-4-4-4-3 0-4 2-4 5ZM19 36h9v8h-9Z"/>',
 };
-export const tile = (f, label = '&nbsp;') => `<i class="t-${f}"><svg viewBox="0 0 48 48" aria-hidden="true">${SHAPE[f]}</svg></i><small>${label}</small>`;
+const DIE = { keep: 'keep', left: 'send', right: 'send', fire: 'fire', back: 'back' };
+export const tile = (f, label = '&nbsp;') => `<i class="cube t-${f} c-${DIE[f] || 'wild'}"><svg viewBox="0 0 48 48" aria-hidden="true">${SHAPE[f]}</svg></i><small>${label}</small>`;
 
 export const ANIMALS = [['fox', '#ffb27a'], ['frog', '#c9ea8e'], ['owl', '#d3bbf2'], ['lion', '#ffd96b'],
-  ['rabbit', '#ffbccb'], ['elephant', '#aadcf2'], ['bear', '#e0b48c'], ['cow', '#efe8da']];
+  ['rabbit', '#ffbccb'], ['elephant', '#aadcf2'], ['bear', '#e0b48c'], ['cow', '#efe8da'],
+  ['panda', '#cfe3b4'], ['pig', '#ffc9b8'], ['tiger', '#ffcf7d'], ['penguin', '#bcdcf5'], ['monkey', '#ecc9a0'], ['shark', '#9fd8dc'], ['dragon', '#a5e0c6'], ['chicken', '#f7dc8a']];
 const src = (n) => `art/${n}.webp`;
 export const img = (n, cls = '', alt = '') => `<img class="${cls}" src="${src(n)}" alt="${alt}" draggable="false">`;
 
@@ -34,10 +36,11 @@ export function mask(face, mood = 'happy', cls = '', candle = false, i = 0) {
 export const fireSize = (n) => 0.5 + (1 - Math.exp(-n / 6)) * 0.85;   // the first few sparks show the most
 // A little phone that acts out what to do: 'shake', or tip 'left', 'right' or 'fire' (top edge away from you).
 export const phone = (does) => `<span class="phone do-${does}" aria-hidden="true"><i><svg viewBox="0 0 48 48">${SHAPE.keep}</svg></i></span>`;
+export const arrow = (way) => `<svg class="arrow" viewBox="0 0 48 48" aria-hidden="true">${SHAPE[way]}</svg>`;
 export const bonfire = (n) => `<div class="glow"></div><i class="flames" style="--k:${fireSize(n)}"></i>${img('logs', 'logs')}`;
 
-export function preload() {
-  const names = [...ANIMALS.flatMap(([a]) => ['happy', 'worried', 'out', 'joy', 'sad', 'angry'].map((m) => `${a}-${m}`)), 'ghost', 'eyes-happy', 'eyes-worried', 'eyes-out', 'eyes-brows', 'eyes-lids', 'eyes-joy', 'eyes-sad', 'eyes-angry', 'eyes-blush', 'eyes-tears', 'eyes-frown', 'candle', 'smoke', 'wick', 'spark', 'crown', 'spray', 'puff',
-];
+// Only the animals being worn, so a phone never holds all sixteen at once.
+export function preload(faces) {
+  const names = [...ANIMALS.filter(([a]) => faces.includes(a)).flatMap(([a]) => ['happy', 'worried', 'out', 'joy', 'sad', 'angry'].map((m) => `${a}-${m}`)), 'ghost', 'eyes-happy', 'eyes-worried', 'eyes-out', 'eyes-brows', 'eyes-lids', 'eyes-joy', 'eyes-sad', 'eyes-angry', 'eyes-blush', 'eyes-tears', 'eyes-frown', 'candle', 'smoke', 'wick', 'spark', 'crown', 'spray', 'puff', 'die-keep', 'die-send', 'die-fire', 'die-back', 'die-wild', 'card', 'edge', 'grain'];
   return names.map((n) => { const i = new Image(); i.src = src(n); return i; });
 }

@@ -25,7 +25,7 @@ function startRound(s, rng) {
   const n = s.players.length, last = worth({ ...s, round: s.round + 1 }) > 1;
   return {
     ...s, round: s.round + 1, fire: 0, phase: last ? 'final' : 'call', calls: s.players.map((_, i) => i),   // everyone backs themselves until they say otherwise
-    turns: 0, roaring: false, roarAt: Math.round(n * 1.5) + Math.floor(rng() * n), invader: null, lastInvaded: -INVADE_GAP, banished: [], sprayed: false, wild: null, lastWild: 0, duel: null,
+    turns: 0, roaring: false, roarAt: Math.round(n * 1.5) + Math.floor(rng() * n), invader: null, lastInvaded: -INVADE_GAP, banished: [], sprayed: false, wild: null, lastWild: 0, took: null, duel: null,
     turn: s.round % s.players.length, dice: null, pushedNow: false, hauntedBy: null, result: null,
     players: s.players.map((p) => ({ ...p, sparks: START, pushed: false })),
   };
@@ -52,8 +52,13 @@ export function light(s) { need(s, 'call'); return { ...s, phase: 'pass' }; }
 export function take(s, rng = Math.random) {
   if (s.phase === 'invaded') return { ...s, phase: 'shake' };
   need(s, 'pass');
-  const t = s.turns || 0, ready = t >= s.players.length && t - (s.lastWild || 0) >= WILD_GAP && s.fire >= WILD_FIRE;
+  const t = s.turns || 0, ready = s.took !== t && t >= s.players.length && t - (s.lastWild || 0) >= WILD_GAP && s.fire >= WILD_FIRE;
   return ready && rng() < WILD ? { ...s, phase: 'wild', wild: { what: null, who: null }, lastWild: t } : { ...s, phase: 'shake' };
+}
+// Wrong person tapped: back to the hand-over. Taking the phone again can't be used to fish for a wild turn.
+export function untake(s) {
+  need(s, 'shake'); if (possessed(s)) throw new Error('The ghost has it');
+  return { ...s, phase: 'pass', took: s.turns || 0 };
 }
 const pickOne = (list, rng) => list[Math.floor(rng() * list.length)];
 // Who an event could land on: anyone still lit, the player included, as long as it would do something.

@@ -5,11 +5,11 @@ export function wake() {
   try { ctx ||= new AudioContext(); if (ctx.state === 'suspended') ctx.resume(); } catch { /* no audio */ }
 }
 export function buzz(p) { if (on) try { navigator.vibrate?.(p); } catch { /* not allowed */ } }
-function tone(f, len = 0.15, { type = 'triangle', vol = 0.2, to = f, at = 0 } = {}) {
+function tone(f, len = 0.15, { type = 'triangle', vol = 0.2, to = f, at = 0, hold = false } = {}) {
   if (!on || !ctx || ctx.state !== 'running') return;
   const t = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain();
   o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + len);
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
+  g.gain.setValueAtTime(vol, t); if (hold) g.gain.setValueAtTime(vol, t + len * 0.85); g.gain.exponentialRampToValueAtTime(0.001, t + len);
   o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + len);
 }
 // A burst of filtered noise: paper rustles when high and long, a knock when low and short.
@@ -42,6 +42,13 @@ export const sfx = {
   spray() { [0, 0.42, 0.84].forEach((at) => paper(0.55, 5200, 1.5, at)); buzz([200, 60, 200, 60, 300]); },
   roar() { sfx.flare(); paper(2, 260, 2.6, 0.1); tone(55, 1.8, { type: 'sawtooth', to: 130, vol: 0.2, at: 0.1 }); buzz([200, 60, 300, 60, 500]); },
   puff() { paper(0.5, 700, 1.3); tone(300, 0.5, { type: 'sine', to: 90, vol: 0.15, at: 0.1 }); buzz(90); },
+  // Cardboard landing on a table
+  thud() { paper(0.09, 210, 2.2); paper(0.05, 900, 0.6); buzz(25); },
+  // Time's nearly up: a sour, sinking pair of notes for 3, 2 and 1, then a long beep. High enough for a phone speaker.
+  count(n) {
+    if (n) { const f = { 3: 392, 2: 330, 1: 262 }[n]; [f, f * 1.06, f / 2].forEach((k) => tone(k, 0.6, { type: 'sawtooth', to: k * 0.94, vol: 0.2 })); buzz(140); }
+    else { [932, 988].forEach((k) => tone(k, 0.9, { type: 'square', vol: 0.16, hold: true })); buzz(700); }
+  },
   slap() { paper(0.12, 420, 1.2); },
   land() { paper(0.06, 900, 0.7); buzz(12); },
   steal() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.2, { at: i * 0.08 })); buzz([30, 30, 30, 30, 90]); },

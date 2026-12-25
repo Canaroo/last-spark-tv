@@ -13,8 +13,9 @@ Phones only send motion readings over https, so shaking needs the hosted game, n
 
 The numbers are at the top of `js/rules.js`; run `npm run simulate` after changing any of them.
 
-- **The fire roars** at a random turn around lap two, and half of every die burns. The first two turns roll one die,
-  then two. Together these keep every seat's chances about equal.
+- **The fire roars** once a round, at a random turn around lap two. From then on 3 sides of every die burn instead of 1,
+  so sparks run out and the showdown comes. The card shows the die before and after. The first two turns of a round roll
+  one die, then two. Together these keep every seat's chances about equal.
 - **Invasions:** a ghost may take over a roll after everyone has seen it. All keeps scares ghosts off, and the player
   can steal a spark from the fire or spray one ghost, who is then out until the next round: sparks skip over them.
 - **The showdown:** when two are left they roll a die each. The higher takes the stake, which rises every clash. Once a showdown, a ghost may
@@ -28,16 +29,19 @@ paying off (the sum on the score screen). The fire always says what the winner g
 
 ## Two styles, on purpose
 
-- **Sculpted papier-mache** is for what's alive or scenery: masks, candles, ghosts, the fire, the title.
-- **Flat cut paper** is for everything you read or tap: solid colour, crisp edges, never a texture.
-- One meaning per colour: yellow is yours, blue is passed on, red burns, green means go.
+- **Sculpted papier-mache** is for masks, candles, ghosts, the fire, the title and the dice.
+- **Paper and card** is for everything you read or tap. Torn edges and grain go on borders and backdrops only; behind a
+  word it's always one plain colour. Dice carry a flat, bold symbol on their front face.
+- Characters move in held poses (`steps()`). Things you touch, throw or drop move smoothly.
+- One meaning per colour: mustard is yours and prizes, blue is passed on, red burns, orange is the fire, teal is ghosts, green means go.
 
 When sparks move, the masks act it out (`react` in `js/main.js`): joy for getting one, anger at the neighbor
 you had to give one to, tears for one lost to the fire, which leaps up (`flare`). `phone` in `js/art.js` draws the
 little phone that shows which way to tip.
 
 `tests/legible.mjs` measures the text on every main screen (part `clear` of `tests/play.mjs`). It fails if
-contrast drops under 4.5:1, the background behind a word is busy, or the letters are under 14px.
+contrast drops under 4.5:1, the background behind a word is busy, or the letters are under 16px.
+It also fails if a button or headline is over five words, not counting names.
 
 ## The papier-mache look
 
@@ -46,14 +50,24 @@ contrast drops under 4.5:1, the background behind a word is busy, or the letters
 flat shapes, covers them in torn newsprint, paints and lights them. `tools/assets.py` holds the shapes and
 colours. `python3 tools/assets.py fox` redoes only names containing "fox". The game just moves finished
 pictures, always in held poses (CSS `steps()`), so it stays quick on phones.
+There are 16 animals, two for each of 8 players; only the ones being worn are loaded.
 
 Fonts: Londrina Solid and Grandstander (SIL Open Font License, see `fonts/`). All art and sound is made in code.
+
+## A shake has to be meant
+
+`js/motion.js` wants at least six hard swings that keep reversing, over about half a second, and then a rest. Passing,
+turning, bumping or carrying the phone doesn't add up to that (`tests/motion.test.mjs` tries each). The numbers are at the
+top of the file: lower `HARD` if real shakes are missed, raise it if passing the phone ever rolls.
+After 8 seconds of shaking comes a loud 3, 2, 1 and a long beep, and then the dice roll by themselves (`LONG`).
+"Not Maya?" takes back a mistaken tap, and handing back never changes the odds.
 
 ## Ghosts, masks and candles
 
 - **Ghosts:** a player with no sparks may take over someone's roll. Rules in `js/rules.js`.
 - **Home-made masks:** `js/maker.js` is the painting screen; `js/papier.js` turns a drawing or photo into
-  papier-mache on the phone, using `art/tex.webp`. Masks are saved in the phone's browser only (`js/faces.js`).
+  papier-mache on the phone, using `art/tex.webp`. Photos are repainted first
+  (`behind` paints out the room, `repaint` mixes seven paints and draws dark lines), so they never look like a photo. Masks are saved in the phone's browser only (`js/faces.js`).
 - **Blowing out the candle:** `js/blow.js` listens for a steady, low rush of air. Nothing is recorded or sent,
   and there is always a button instead.
 

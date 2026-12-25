@@ -63,7 +63,25 @@ def bear(m): return [L(mir(el(44, 56, 27, 27)), '#7c4a2b', 16, 22), L(mir(el(45,
 def cow(m): return [L(mir('<path d="M58 54Q34 40 40 14Q62 22 78 46Z"/>'), '#d9b36a', 12, 12), L(mir('<path d="M46 74Q16 58 8 80Q18 108 48 100Z"/>'), '#2f2a35', 12, 15),
     L('<path d="M100 42C146 42 160 74 154 112C150 156 132 178 100 178S50 156 46 112C40 74 54 42 100 42Z"/>', '#f3ead6', 28, 52, cast=3), L('<path d="M46 108C40 72 54 46 84 43C96 70 92 108 72 128C58 130 50 122 46 108Z"/>', '#2f2a35', 3, 12),
     L(el(100, 152, 46, 31), '#eb9c9a', 16, 24, cast=2), *eyes(m, 73, 92, 14), L(mir(el(82, 142, 6, 7)), '#8c3b47', -2, 5, False), *mouth(m, 164, 14)]
-ANIMALS = dict(fox=fox, frog=frog, owl=owl, lion=lion, rabbit=rabbit, elephant=elephant, bear=bear, cow=cow)
+def panda(m): return [L(mir(el(42, 52, 27, 27)), '#2f2a35', 16, 22), HEAD('#f6eedd', 76, 70, 112), L(mir(el(66, 102, 25, 29, 'transform="rotate(28 66 102)"')), '#2f2a35', 6, 14, cast=1),
+    *([L(mir(line('M56 98Q69 111 82 98', 6)), WHITE, 3, 4, False)] if m == 'out' else eyes(m, 69, 100, 13)), L(el(100, 130, 14, 9), INK, 9, 9, False, 1.5), *mouth(m, 154, 13)]
+def pig(m): return [L(mir('<path d="M36 78Q14 40 26 22Q66 24 84 58Z"/>'), '#d9687f', 14, 16), L(mir('<path d="M42 66Q30 46 35 36Q56 40 68 56Z"/>'), '#f7b3bb', 3, 8), HEAD('#f08fa0', 76, 70, 114),
+    *eyes(m, 62, 94, 14), L(el(100, 128, 33, 24), '#f9b7be', 18, 16, cast=3), L(mir(el(88, 128, 6, 9)), '#8c3b47', -3, 5, False), *mouth(m, 166, 14)]
+def tiger(m): return [L(mir(el(44, 52, 24, 24)), '#e98a1c', 14, 20), L(mir(el(45, 53, 12, 12)), WHITE, 3, 8), HEAD('#f39a26', 76, 70, 112), L(mir(el(84, 146, 27, 22)), WHITE, 10, 18, cast=1.5),
+    L('<path d="M90 42H110L104 74H96Z"/>' + mir('<path d="M62 50L78 44L80 68ZM24 104L52 112L25 120ZM29 130L56 132L36 146Z"/>'), INK, 4, 6, cast=1), *eyes(m, 66, 98, 14), L('<path d="M86 124H114Q111 137 100 140Q89 137 86 124Z"/>', '#b63a55', 8, 8, False, 1.5), *mouth(m, 160, 13)]
+def penguin(m): return [L('<path d="M100 26C156 26 180 72 176 122C172 166 140 188 100 188S28 166 24 122C20 72 44 26 100 26Z"/>', '#2d4a66', 28, 54, cast=3),
+    L('<path d="M100 78C116 52 160 58 160 106C160 150 132 176 100 176S40 150 40 106C40 58 84 52 100 78Z"/>', '#f6eedd', 8, 20, cast=2), *eyes(m, 70, 104, 14), L(mir(el(54, 136, 12, 8)), '#f2a59a', 3, 8), L('<path d="M78 124Q100 108 122 124Q114 144 100 148Q86 144 78 124Z"/>', '#f29a1f', 16, 12, False, 2.5), *mouth(m, 162, 10)]
+def monkey(m): return [L(mir(el(24, 104, 23, 26)), '#7a4a30', 14, 20), L(mir(el(25, 105, 12, 14)), '#eab98c', 3, 8), HEAD('#8a5638', 72, 74, 106), L('<path d="M86 20Q100 2 118 14Q108 20 112 42H88Z"/>', '#7a4a30', 9, 9, cast=1),
+    L('<path d="M100 74C118 56 152 66 150 98C150 112 146 118 152 138C152 168 126 180 100 180S48 168 48 138C54 118 50 112 50 98C48 66 82 56 100 74Z"/>', '#f0c79c', 9, 20, cast=2), *eyes(m, 74, 98, 14), L(mir(el(93, 126, 4, 3)), '#7a4a30', -2, 3, False), *mouth(m, 152, 24)]
+def shark(m): return [L('<path d="M84 60Q92 14 126 4Q116 34 122 62Z"/>', '#4f7288', 12, 14), L(mir('<path d="M40 120Q8 118 2 150Q24 156 50 146Z"/>'), '#4f7288', 11, 14), HEAD('#64899f', 72, 72, 114),
+    L('<path d="M36 136Q100 104 164 136Q152 184 100 186Q48 184 36 136Z"/>', '#f1efe6', 6, 16, cast=1.5), *eyes(m, 64, 98, 14), L(mir(el(92, 118, 3.5, 3)), INK, 1, 3, False), L('<path d="M54 146Q100 128 146 146Q136 174 100 176Q64 174 54 146Z"/>', '#7d2232', 3, 8, False),
+    L(''.join(f'<path d="M{x} {y}h17l-8.5 15Z"/>' for x, y in [(60, 142), (77, 138), (106, 138), (123, 142)]) + '<path d="M91.500 137h17l-8.500 15Z"/>', '#ffffff', 4, 5, False, 1)]
+def dragon(m): return [L(mir('<path d="M60 60Q30 42 26 4Q56 14 84 48Z"/>'), '#f0b83a', 12, 12), L(mir('<path d="M36 92L4 74L14 104L0 124L24 128L18 150L46 142Z"/>'), '#d9531e', 9, 12), HEAD('#2f9c86', 70, 66, 106),
+    L('<path d="M100 26L112 48L100 74L88 48Z"/>', '#f0b83a', 8, 9, cast=1.5), *eyes(m, 68, 92, 15), L(el(100, 146, 48, 32), '#5cc0a4', 18, 24, cast=3), L(mir(el(82, 134, 6, 5)), '#1d5c50', -2, 5, False), *mouth(m, 156, 22),
+    *([L(mir('<path d="M70 156h12l-6 14Z"/>'), '#ffffff', 4, 4, False, 1)] if m != 'out' else [])]
+def chicken(m): return [L('<path d="M66 56Q54 22 78 24Q84 2 102 14Q122 0 126 24Q148 22 134 56Z"/>', '#d3321f', 13, 14), L('<path d="M100 42C146 42 172 78 170 118C168 160 138 188 100 188S32 160 30 118C28 78 54 42 100 42Z"/>', '#fbf0d6', 28, 54, cast=3),
+    L(mir(el(46, 132, 13, 9)), '#f2a59a', 3, 8), L('<path d="M100 138Q122 144 114 168Q100 184 86 168Q78 144 100 138Z"/>', '#d3321f', 10, 11, cast=1.5), *eyes(m, 68, 100, 15), L('<path d="M78 120Q100 100 122 120L100 146Z"/>', '#f29a1f', 18, 13, False, 2.5), *(mouth(m, 172, 8) if m in ('joy', 'sad') else [])]
+ANIMALS = dict(panda=panda, pig=pig, tiger=tiger, penguin=penguin, monkey=monkey, shark=shark, dragon=dragon, chicken=chicken, fox=fox, frog=frog, owl=owl, lion=lion, rabbit=rabbit, elephant=elephant, bear=bear, cow=cow)
 
 def flamey(i, big):
     """Three hand-cut flame poses. Tissue layers from red out to pale yellow in."""
@@ -102,7 +120,29 @@ def jobs():
     J['crown'] = ([L('<path d="M24 104L12 26L58 62L100 10L142 62L188 26L176 104Q100 122 24 104Z"/>', '#eeb02a', 11, 14), L(el(100, 74, 11, 13) + el(56, 84, 8, 9) + el(144, 84, 8, 9), '#c93a22', 7, 9, False, 2)], 200, 124, dict(seed=3, strip=34, wear=.4))
     J['spark'] = ([L(STAR, '#f2ab1e', 14, 18)], 120, 120, dict(box='0 0 200 200', seed=6, strip=24, wear=.35))
     J['paper'] = ([L('<rect width="800" height="800"/>', '#ecd9b0', 0, 1)], 800, 800, dict(strip=110, wear=.6, relief=.7, shadow=False, tile=True, seed=14))
+    # Dice: a slightly wonky cube seen from just above. The symbol is drawn flat on top by the game.
+    for k, (face, lid) in dict(keep=('#ffc93c', '#ffe08a'), send=('#2467b5', '#5a93d3'), fire=('#cc2f1d', '#ea6a4c'), back=('#33253f', '#5b4a69'), wild=('#66319a', '#9565c4')).items():
+        J[f'die-{k}'] = ([L('<path d="M34 16Q100 8 168 15Q178 18 184 44L182 70H18L17 44Q22 20 34 16Z"/>', lid, 7, 12), L('<path d="M22 42Q100 34 178 43Q188 45 187 58Q191 116 185 172Q184 186 170 187Q100 193 32 187Q17 186 16 172Q10 112 14 56Q14 44 22 42Z"/>', face, 9, 15, cast=2)],
+            200, 200, dict(seed=20 + len(k) * 3, strip=62, wear=.18, relief=.8, lump=1.4))
+    J['grain'] = ([L('<rect width="400" height="400"/>', '#f4efe6', 0, 1)], 400, 400, dict(strip=90, wear=0, relief=.9, shadow=False, tile=True, seed=15))
     J.update(scenery()); return J
+
+# Torn paper: a flat parchment middle, with fibres only along the rip.
+def torn():
+    from scipy.ndimage import gaussian_filter, distance_transform_edt as edt
+    r = np.random.default_rng(9); P = np.array([255, 250, 240.])
+    def finish(inside):
+        d = edt(inside); h, w = inside.shape; fuzz = gaussian_filter(r.normal(size=(h, w)), 1.1, mode='wrap'); fuzz /= fuzz.std()
+        rim = np.clip(1 - d / 13, 0, 1)[..., None]; shade = 1 - rim * (.10 + .07 * fuzz[..., None])
+        a = np.clip(d / 1.6, 0, 1); sh = gaussian_filter(np.roll(a, -3, 0), 4, mode='wrap') * .4
+        col = np.where(a[..., None] > 0, P * shade * np.array([1, .985, .94]) ** rim, 29); A = a + (1 - a) * sh
+        col = (col * a[..., None] + np.array([29, 20, 38.]) * (1 - a[..., None]) * sh[..., None]) / np.maximum(A, 1e-3)[..., None]
+        return Image.fromarray(np.dstack([np.clip(col, 0, 255), A * 255]).astype('uint8'))
+    def rip(n, amp, wrap=True):
+        v = sum(k * (lambda g: g / g.std())(gaussian_filter(r.normal(size=n), q, mode='wrap')) for k, q in ((1, 34), (.45, 9), (.28, 2))); return v * amp
+    W, H = 900, 72; y = np.arange(H)[:, None]; finish(np.pad(y > 30 + rip(W, 6), ((0, 0), (0, 0)))).resize((W // 2 * 2, H)).save(f'{OUT}/edge.webp', quality=88, method=6)
+    N = 480; y, x = np.mgrid[0:N, 0:N]; e = [26 + rip(N, 5) for _ in range(4)]
+    finish((y > e[0][x]) & (N - y > e[1][x]) & (x > e[2][y]) & (N - x > e[3][y])).save(f'{OUT}/card.webp', quality=88, method=6)
 
 def scenery():
     import random; r = random.Random(4)
@@ -138,6 +178,7 @@ if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True); J = {**jobs(), **title()}
     if len(sys.argv) > 1: J = {k: v for k, v in J.items() if sys.argv[1] in k}
     if len(sys.argv) < 2 or 'tex' in sys.argv[1]: texture().save(f'{OUT}/tex.webp', quality=92, method=6)
+    if len(sys.argv) < 2 or sys.argv[1] in ('edge', 'card', 'torn'): torn()
     with Pool(4) as p: print(len(p.map(make, J.items(), chunksize=1)), 'made')
     for n, s in (('fire', 400), ('wick', 160)):   # three poses side by side
         if f'_{n}0' in J:

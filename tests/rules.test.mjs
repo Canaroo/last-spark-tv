@@ -180,3 +180,9 @@ test('a ghost can barge into a clash once and re-roll one number', () => {
   assert.equal(R.barged(R.clash(duo(4, 4), last(v(3), v(3), 0, 0))), false, 'never on a tie');
   assert.equal(R.clash({ ...duo(4, 4), banished: [0, 2] }, last(v(5), v(2), 0, 0)).duel.ghost, null, 'sprayed ghosts stay away');
 });
+test('taking the phone by mistake can be undone, but not to fish for a wild turn', () => {
+  const s = { ...ready(), phase: 'pass', turns: 9, fire: 9, roarAt: 99 }, on = R.take(s, () => 0.9); assert.equal(on.phase, 'shake');
+  const back = R.untake(on); assert.equal(back.phase, 'pass'); assert.equal(back.turn, on.turn);
+  assert.equal(R.take(back, () => 0).phase, 'shake'); assert.equal(R.take({ ...back, turns: 10 }, () => 0).phase, 'wild');
+  assert.throws(() => R.untake(s));
+});

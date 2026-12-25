@@ -1,12 +1,12 @@
 {
   "name": "last-spark",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
   "description": "A pass-the-phone family dice game: keep your sparks out of the fire.",
   "type": "module",
   "scripts": {
     "start": "node tools/serve.mjs",
-    "test": "node --test tests/rules.test.mjs tests/motion.test.mjs tests/files.test.mjs tests/senses.test.mjs && node tests/play.mjs",
+    "test": "node --test tests/rules.test.mjs tests/motion.test.mjs tests/files.test.mjs tests/senses.test.mjs tests/papier.test.mjs && node tests/play.mjs",
     "art": "python3 tools/assets.py",
     "simulate": "node tools/simulate.mjs"
   }

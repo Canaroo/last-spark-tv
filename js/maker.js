@@ -1,5 +1,5 @@
 // The mask maker: paint with a finger or use a photo, and it turns into papier-mache when you lift your finger.
-import { SIZE, distances, sculpt, posterize } from './papier.js';
+import { SIZE, distances, sculpt, repaint, behind } from './papier.js';
 import { img } from './art.js';
 
 const PAINTS = ['#c93a22', '#ef8a1f', '#f3c02f', '#6cae3a', '#2c8f9b', '#2f5fa8', '#7d55ad', '#ee94aa', '#8f5732', '#fbf3df', '#2b1d2e'];
@@ -26,7 +26,7 @@ export function closeMaker() { live?.stop(); live = null; }
 
 export const makerHtml = (who) => `<div class="panel full maker"><h2>A mask for ${who}</h2>
   <div class="stage"><canvas id="mk" width="${SIZE}" height="${SIZE}"></canvas><video id="mkCam" playsinline muted hidden></video><span id="mkEyes">${img('eyes-happy')}</span>
-    <svg id="mkGuide" viewBox="-4 -4 210 210" hidden><path d="${HEAD}" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="8 7"/><circle cx="68" cy="98" r="13" fill="none" stroke="#fff" stroke-width="3"/><circle cx="132" cy="98" r="13" fill="none" stroke="#fff" stroke-width="3"/></svg></div>
+    <svg id="mkGuide" viewBox="-4 -4 210 210" hidden><path d="${HEAD}" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="8 7"/><circle cx="79" cy="104" r="11" fill="none" stroke="#fff" stroke-width="3"/><circle cx="121" cy="104" r="11" fill="none" stroke="#fff" stroke-width="3"/></svg></div>
   <p class="hint" id="mkSay">Paint with your finger.</p>
   <div id="mkTools"><div class="shapes">${Object.entries(SHAPES).map(([n, d]) => `<button class="plain" data-mk="shape" data-v="${n}" aria-label="${n} shape"><svg viewBox="-4 -4 210 210">${d.split('Z').filter(Boolean).map((q) => `<path d="${q}Z"/>`).join('')}</svg></button>`).join('')}</div>
     <div class="paints">${PAINTS.map((c) => `<button class="plain" data-mk="paint" data-v="${c}" aria-label="Paint ${c}" style="--p:${c}"></button>`).join('')}<button class="plain word" data-mk="size">Thin</button></div>
@@ -34,14 +34,14 @@ export const makerHtml = (who) => `<div class="panel full maker"><h2>A mask for 
     <div class="row"><button data-mk="fill">Fill</button><button data-mk="undo">Undo</button><button data-mk="eyes">Eyes</button></div>
     <div class="row"><button data-mk="camera">Selfie</button><button data-mk="file">Photo</button></div></div>
   <div class="row" id="mkSnap" hidden><button data-mk="cancelCam">Back</button><button class="go" data-mk="snap">Snap</button></div>
-  <div class="row stick" id="mkDone"><button data-do="setup">Cancel</button><button class="go" data-mk="save">Wear it</button></div>
+  <div class="row stick" id="mkDone"><button data-do="home">Cancel</button><button class="go" data-mk="save">Wear it</button></div>
   <input id="mkFile" type="file" accept="image/*" hidden></div>`;
 
 export async function startMaker({ onSave, rustle }) {
   closeMaker();
   const $ = (q) => document.querySelector(q), cv = $('#mk'), cx = cv.getContext('2d', { willReadFrequently: true });
   const flat = canvas(), fx = flat.getContext('2d', { willReadFrequently: true });
-  let shape = 'round', dist, ops = [{ fill: '#ef8a1f' }], paint = '#2b1d2e', wide = true, eyes = true, tool = 'brush', stroke = null, stream = null, dead = false;
+  let shape = 'round', dist, ops = [{ fill: '#ef8a1f' }], paint = '#2b1d2e', wide = true, eyes = true, tool = 'brush', stroke = null, stream = null, dead = false, high = null;
   live = { stop() { dead = true; stream?.getTracks().forEach((t) => t.stop()); stream = null; } };
   const data = await loadTex(); if (dead) return;
   const say = (t) => { $('#mkSay').textContent = t; };
@@ -56,16 +56,27 @@ export async function startMaker({ onSave, rustle }) {
     x.beginPath(); x.moveTo(...s.pts[0]); x.lineTo(s.pts[0][0] + 0.1, s.pts[0][1]); for (const p of s.pts) x.lineTo(...p); x.stroke();
   }
   function photo(p) {
-    // Shrink then grow, so the picture softens like thick paint.
-    const small = canvas(150), sx = small.getContext('2d'), w = p.src.width || p.src.videoWidth, h = p.src.height || p.src.videoHeight;
-    const k = 150 / Math.min(w, h) * p.k; sx.fillStyle = '#e9dcc0'; sx.fillRect(0, 0, 150, 150);
-    sx.drawImage(p.src, 75 - w * k / 2 + p.x * 150, 75 - h * k / 2 + p.y * 150, w * k, h * k);
-    const d = sx.getImageData(0, 0, 150, 150); posterize(d.data); sx.putImageData(d, 0, 0);
+    // Painted at half size, then grown, so every dab is chunky
+    const n = SIZE / 2, small = canvas(n), sx = small.getContext('2d'), w = p.src.width || p.src.videoWidth, h = p.src.height || p.src.videoHeight;
+    const k = n / Math.min(w, h) * p.k; 
+    sx.drawImage(p.src, n / 2 - w * k / 2 + p.x * n, n / 2 - h * k / 2 + p.y * n, w * k, h * k);
+    const d = sx.getImageData(0, 0, n, n), room = behind(d.data, n); for (let i = 0; i < d.data.length; i += 4) if (d.data[i + 3] < 250) d.data.set([233, 220, 192, 255], i);
+    const small2 = repaint(d.data, n, (x, y) => [Math.sin(y * 23 + x * 5) * 1.5 + Math.sin(y * 61) * 0.7, Math.sin(x * 19 + 2 + y * 7) * 1.5 + Math.sin(x * 53) * 0.7]); sx.putImageData(d, 0, 0);
     fx.imageSmoothingQuality = 'high'; fx.drawImage(small, 0, 0, SIZE, SIZE);
+    // Rosy cheeks, like every good puppet, and plain paint instead of the room behind them
+    fx.fillStyle = '#d8453a3d'; for (const c of [70, 130]) { fx.beginPath(); fx.ellipse((c + 4) * K, 137 * K, 12 * K, 9 * K, 0, 0, 7); fx.fill(); }
+    const f = fx.getImageData(0, 0, SIZE, SIZE), sum = [0, 0, 0]; let count = 0;
+    for (let i = 0; i < dist.length; i += 9) if (dist[i] > 60) { count++; for (let c = 0; c < 3; c++) sum[c] += f.data[i * 4 + c]; }
+    const rgb = (c) => [1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16)), rim = PAINTS.slice(0, 8).map(rgb).sort((a, b) => [b, a].map((q) => q.reduce((t, v, c) => t + (v - sum[c] / (count || 1)) ** 2, 0)).reduce((x, y) => x - y))[0];
+    for (let i = 0; i < dist.length; i++) { const x = i % SIZE, y = (i / SIZE) | 0; const w = (Math.sin(x / 13) + Math.sin(y / 9)) * 0.02, away = ((x / K - 104) / 64) ** 2 + ((y / K - 111) / 82) ** 2; if (away > 1 + w || room[(y >> 1) * n + (x >> 1)] || (dist[i] && dist[i] < 12 + w * 100)) for (let c = 0; c < 3; c++) f.data[i * 4 + c] = rim[c]; }
+    fx.putImageData(f, 0, 0);
+    high = new Float32Array(SIZE * SIZE); const at = (x, y) => small2[Math.min(n - 1, y) * n + Math.min(n - 1, x)];
+    for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) { const a = x >> 1, b = y >> 1, u = (x & 1) / 2, v = (y & 1) / 2; high[y * SIZE + x] = (at(a, b) * (1 - u) + at(a + 1, b) * u) * (1 - v) + (at(a, b + 1) * (1 - u) + at(a + 1, b + 1) * u) * v; }
   }
   function render() {
+    high = null;
     for (const o of ops) { if (o.fill) { fx.fillStyle = o.fill; fx.fillRect(0, 0, SIZE, SIZE); } else if (o.photo) photo(o.photo); else line(fx, o); }
-    const out = cx.createImageData(SIZE, SIZE); sculpt(fx.getImageData(0, 0, SIZE, SIZE).data, dist, data, out.data); cx.putImageData(out, 0, 0);
+    const out = cx.createImageData(SIZE, SIZE); sculpt(fx.getImageData(0, 0, SIZE, SIZE).data, dist, data, out.data, SIZE, high); cx.putImageData(out, 0, 0);
     $('#mkEyes').hidden = !eyes;
     document.querySelectorAll('[data-mk=shape]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === shape));
     document.querySelectorAll('[data-mk=paint]').forEach((b) => b.setAttribute('aria-pressed', tool === 'brush' && b.dataset.v === paint));
