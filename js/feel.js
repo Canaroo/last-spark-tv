@@ -26,6 +26,8 @@ export const sfx = {
   keep() { paper(0.08, 700, 0.8); tone(660, 0.18, { to: 880 }); buzz(20); },
   pass() { paper(0.22, 2600, 0.6); tone(420, 0.2, { to: 300, vol: 0.1 }); buzz(40); },
   fire() { tone(190, 0.45, { type: 'sawtooth', to: 50, vol: 0.16 }); buzz([70, 40, 110]); },
+  boo() { tone(300, 0.7, { type: 'sine', to: 620, vol: 0.25 }); tone(620, 0.6, { type: 'sine', to: 240, vol: 0.22, at: 0.6 }); buzz([60, 50, 60, 50, 200]); },
+  puff() { paper(0.5, 700, 1.3); tone(300, 0.5, { type: 'sine', to: 90, vol: 0.15, at: 0.1 }); buzz(90); },
   slap() { paper(0.12, 420, 1.2); },
   land() { paper(0.06, 900, 0.7); buzz(12); },
   steal() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.2, { at: i * 0.08 })); buzz([30, 30, 30, 30, 90]); },

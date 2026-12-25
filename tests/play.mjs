@@ -1,19 +1,27 @@
-// Browser checks in phone-sized Chromium. Parts: motion, night, fit. `npm test` runs all three side by side;
+// Browser checks in phone-sized Chromium. Parts: motion, night, fit, family. `npm test` runs all three side by side;
 // `node tests/play.mjs fit` runs one.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { serve } from '../tools/serve.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const PARTS = ['motion', 'night', 'fit'], part = process.argv[2];
+const PARTS = ['motion', 'night', 'fit', 'family'], part = process.argv[2];
 if (!part) {
   const { spawn } = await import('node:child_process');
   const codes = await Promise.all(PARTS.map((x) => new Promise((r) => spawn(process.execPath, [process.argv[1], x], { stdio: 'inherit' }).on('exit', r))));
   process.exit(codes.every((c) => c === 0) ? 0 : 1);
 }
+// A made-up recording: a second of quiet, then two seconds of low, rushing air.
+function blowing() {
+  const rate = 48000, n = rate * 3, b = Buffer.alloc(44 + n * 2); let v = 0;
+  b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) { v += (Math.random() * 2 - 1 - v) * 0.02; b.writeInt16LE(Math.max(-1, Math.min(1, v * (i < rate ? 0.02 : 5))) * 30000, 44 + i * 2); }
+  const f = new URL('./out/blow.wav', import.meta.url).pathname; fs.mkdirSync(new URL('./out/', import.meta.url), { recursive: true }); fs.writeFileSync(f, b); return f;
+}
 const port = 8123 + PARTS.indexOf(part);
 const out = new URL('./out/', import.meta.url).pathname; fs.mkdirSync(out, { recursive: true });
-const server = await serve(port), browser = await chromium.launch();
+const server = await serve(port), browser = await chromium.launch(part === 'family' ? { args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${blowing()}`] } : {});
 const errors = [];
 async function open(w, h, extra = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, ...extra });
@@ -65,6 +73,7 @@ assert.equal((await night(p)).phase, 'pass', 'shaking while the phone is handed 
 await p.screenshot({ path: `${out}4-pass.png` });
 let tilted = 0;
 for (let turn = 0; turn < 6; turn++) {
+  if ((await night(p)).phase === 'snuff') { await tap(p, 'pinch'); await p.waitForFunction(() => JSON.parse(localStorage.getItem('last-spark-1')).night.phase !== 'snuff'); }
   if ((await night(p)).phase !== 'pass') break;
   await tap(p, 'take'); await move(p, 'still', 300);
   if (!turn) await p.screenshot({ path: `${out}5-shake.png` });
@@ -83,6 +92,7 @@ for (let turn = 0; turn < 6; turn++) {
   await p.waitForFunction((t) => JSON.parse(localStorage.getItem('last-spark-1')).night.dice === null, null, { timeout: 5000 });
 }
 assert.ok(tilted > 0, 'tilting sent sparks');
+if ((await night(p)).phase === 'snuff') { await tap(p, 'pinch'); await p.waitForFunction(() => JSON.parse(localStorage.getItem('last-spark-1')).night.phase !== 'snuff'); }
 if ((await night(p)).phase === 'pass') await tap(p, 'take'); // the poster hides the table
 assert.equal(await p.locator('.seat b').count(), 4, 'names are text, not markup');
 console.log('ok motion turns, tilts used:', tilted);
@@ -93,21 +103,27 @@ await p.context().close();
 if (part === 'night') {
 p = await open(412, 839, { reducedMotion: 'reduce', deviceScaleFactor: 2 });
 await tap(p, 'setup'); await tap(p, 'drop', 3); await p.click('[data-r="3"]'); await tap(p, 'begin');
-let turns = 0, duel = false, pushed = 0;
+let turns = 0, duel = false, pushed = 0, haunts = 0;
 for (;;) {
   const st = await night(p);
   if (st.phase === 'done') break;
   if (st.phase === 'call') await tap(p, 'call', st.calls.indexOf(null));
+  else if (st.phase === 'snuff') { await tap(p, 'pinch'); await p.waitForFunction(() => JSON.parse(localStorage.getItem('last-spark-1')).night.phase !== 'snuff'); }
   else if (st.phase === 'pass') { await tap(p, 'take'); turns++; }
   else if (st.phase === 'shake') {
     if (!duel && await p.locator('body.duel').count()) { duel = true; await p.screenshot({ path: `${out}7-duel.png` }); }
     await tap(p, 'roll'); await p.waitForFunction(() => JSON.parse(localStorage.getItem('last-spark-1')).night.phase === 'choose');
   } else if (st.phase === 'choose') {
-    const b = p.locator('[data-do=push],[data-do=send]').first();
+    const b = p.locator('[data-do=push],[data-do=send],[data-do=keep]').first();
     await Promise.race([b.waitFor({ timeout: 6000 }).catch(() => {}), p.waitForFunction(() => JSON.parse(localStorage.getItem('last-spark-1')).night.phase !== 'choose', null, { timeout: 6000 }).catch(() => {})]);
     if ((await night(p)).phase !== 'choose') continue;
-    if (await p.locator('[data-do=push]').count()) {
-      if (turns % 2) { await tap(p, 'push'); pushed++; await p.waitForFunction(() => JSON.parse(localStorage.getItem('last-spark-1')).night.pushedNow); continue; }
+    if (turns % 3 === 0 && await p.locator('.spooky .boo').count()) {
+      const dead = st.players.length; await p.locator('.spooky .boo').first().click({ timeout: 900 }).then(() => haunts++, () => {});
+      if (haunts) { await p.waitForFunction((d) => { const n = JSON.parse(localStorage.getItem('last-spark-1')).night; return n.phase !== 'choose' || n.hauntedBy !== null || !d; }, dead).catch(() => {}); }
+      if (Number.isInteger((await night(p)).hauntedBy) && !Number.isInteger(st.hauntedBy)) continue;
+    }
+    if (await p.locator('[data-do=push],[data-do=keep]').count()) {
+      if (turns % 2 && await p.locator('[data-do=push]').count()) { await tap(p, 'push'); pushed++; await p.waitForFunction(() => JSON.parse(localStorage.getItem('last-spark-1')).night.pushedNow); continue; }
       await tap(p, 'keep');
     }
     if (await p.locator('[data-do=send]').count()) await tap(p, 'send');
@@ -116,7 +132,7 @@ for (;;) {
 }
 await p.screenshot({ path: `${out}9-done.png` });
 assert.ok(duel && pushed);
-console.log('ok whole night, turns:', turns, 'pushes:', pushed);
+console.log('ok whole night, turns:', turns, 'pushes:', pushed, 'hauntings:', haunts);
 await tap(p, 'rematch'); assert.equal((await night(p)).round, 1);
 await p.context().close();
 }
@@ -138,6 +154,59 @@ for (const [w, h] of [[360, 640], [412, 839], [720, 900]]) for (const n of [3, 8
   await p.context().close();
 }
 console.log('ok layouts');
+}
+// 4. Home-made masks, ghosts and blowing out the candle
+if (part === 'family') {
+p = await open(412, 839, { deviceScaleFactor: 2 });
+const S = () => p.evaluate(() => JSON.parse(localStorage.getItem('last-spark-1')));
+const masks = () => p.evaluate(() => JSON.parse(localStorage.getItem('last-spark-masks') || '[]'));
+const mk = (v, x) => p.click(`[data-mk="${v}"]${x ? `[data-v="${x}"]` : ''}`);
+await tap(p, 'setup'); await p.fill('#name0', 'Maya'); await p.fill('#name1', 'Sam');
+await tap(p, 'pick', 0); await p.waitForTimeout(400); await p.screenshot({ path: `${out}m1-picker.png` }); await tap(p, 'make');
+await p.waitForSelector('[data-mk=shape][aria-pressed=true]');
+await mk('shape', 'cat'); await mk('paint', '#2c8f9b'); await mk('fill'); await mk('paint', '#f3c02f');
+const box = await p.locator('#mk').boundingBox(), at = (x, y) => [box.x + box.width * x, box.y + box.height * y];
+const drag = async (...pts) => { await p.mouse.move(...at(...pts[0])); await p.mouse.down(); for (const q of pts.slice(1)) await p.mouse.move(...at(...q), { steps: 5 }); await p.mouse.up(); };
+await drag([.3, .3], [.5, .22], [.7, .3]); await mk('paint', '#c93a22'); await drag([.35, .7], [.5, .8], [.65, .7]); await mk('size'); await mk('paint', '#2b1d2e');
+await drag([.12, .55], [.3, .6]); await drag([.12, .66], [.3, .65]); await drag([.88, .55], [.7, .6]); await drag([.88, .66], [.7, .65]);
+await p.waitForTimeout(200); await p.screenshot({ path: `${out}m2-maker.png` });
+const px = await p.evaluate(() => { const c = document.querySelector('#mk').getContext('2d'); return [[200, 90], [5, 200], [120, 260]].map(([x, y]) => [...c.getImageData(x, y, 1, 1).data]); });
+assert.ok(px[0][0] > 120 && px[0][2] < 140, 'yellow paint is yellow'); assert.equal(px[1][3], 0, 'outside the mask is empty');
+await mk('save'); await p.waitForSelector('.names');
+assert.equal((await masks()).length, 1); assert.equal((await S()).faces[0], (await masks())[0].id);
+await tap(p, 'pick', 1); await tap(p, 'make'); await p.waitForSelector('[data-mk=shape][aria-pressed=true]');
+await mk('camera'); await p.waitForSelector('#mkSnap:not([hidden])'); await p.waitForTimeout(500); await p.screenshot({ path: `${out}m3-selfie.png` });
+await mk('snap'); await p.waitForTimeout(300); await p.screenshot({ path: `${out}m4-photo.png` }); await mk('save'); await p.waitForSelector('.names');
+assert.equal((await masks()).length, 2); assert.equal((await masks())[1].eyes, false);
+console.log('ok masks, bytes each:', (await masks()).map((m) => m.src.length).join(' '));
+await p.screenshot({ path: `${out}m5-setup.png` });
+await tap(p, 'begin'); for (let i = 0; i < 4; i++) await tap(p, 'call', 0);
+
+// Sam (seat 1) has one spark and is about to lose it. Jump there by editing the save.
+const jump = async (f) => { const v = await S(); f(v.night); await p.evaluate((x) => localStorage.setItem('last-spark-1', JSON.stringify(x)), v); await p.reload(); await tap(p, 'resume'); };
+await jump((n) => { n.turn = 1; n.players[1].sparks = 1; n.players[3].sparks = 0; n.fire = 5; n.phase = 'choose'; n.dice = ['fire']; });
+await p.waitForSelector('.spooky .boo'); await p.screenshot({ path: `${out}m6-ghosts.png` });
+assert.equal(await p.locator('[data-do=keep]').isDisabled(), true, 'ghosts get a moment first');
+await p.click('[data-do=keep]'); await p.click('[data-do=send]');
+await p.waitForSelector('[data-do=mic]'); await p.screenshot({ path: `${out}m7-snuff.png` });
+await tap(p, 'mic');
+await p.waitForFunction(() => /rotate\((?!0deg)/.test(document.querySelector('#wick')?.style.transform || ''), null, { timeout: 6000 }); await p.screenshot({ path: `${out}m8-blow.png` });
+await p.waitForSelector('.snuff .ghost', { timeout: 6000 }); await p.waitForTimeout(900); await p.screenshot({ path: `${out}m9-ghost.png` });
+await p.waitForFunction(() => JSON.parse(localStorage.getItem('last-spark-1')).night.phase === 'pass'); assert.equal((await S()).mic, 'yes');
+console.log('ok blew the candle out');
+await jump((n) => { n.turn = 0; n.players[0].sparks = 4; n.phase = 'choose'; n.dice = ['keep', 'keep', 'keep']; });
+await p.waitForSelector('.spooky .boo'); await p.click('.boo[data-i="1"]'); await p.waitForTimeout(450); await p.screenshot({ path: `${out}n1-haunt.png` });
+await p.waitForFunction(() => JSON.parse(localStorage.getItem('last-spark-1')).night.hauntedBy === 1);
+await p.waitForSelector('[data-do=keep]:enabled'); assert.equal(await p.locator('.boo').count(), 0, 'one haunting per turn'); await p.screenshot({ path: `${out}n2-haunted.png` });
+console.log('ok haunting');
+// Removing a mask in use falls back to an animal
+await tap(p, 'menu'); await tap(p, 'leave'); await tap(p, 'setup'); await tap(p, 'pick', 0);
+await p.locator('[data-do=bin]').first().click(); await p.locator('text=Really?').click(); assert.equal((await masks()).length, 1);
+await tap(p, 'close'); await p.reload(); await tap(p, 'resume'); await p.waitForSelector('.seat');
+for (const [w, h] of [[360, 640], [412, 839]]) {
+  const q = await open(w, h, { reducedMotion: 'reduce' }); await tap(q, 'setup'); await tap(q, 'pick', 0); await tap(q, 'make'); await q.waitForSelector('[data-mk=shape][aria-pressed=true]');
+  await fits(q, `maker ${w}`); await q.screenshot({ path: `${out}fit-maker-${w}.png` }); await q.context().close();
+}
 }
 assert.deepEqual(errors, []);
 await browser.close(); server.close();

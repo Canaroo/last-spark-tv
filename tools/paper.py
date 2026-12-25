@@ -115,3 +115,14 @@ def sculpt(layers, w, h, box=None, seed=1, strip=46, lump=2.2, wear=.5, relief=1
         a = A + s * (1 - A); c = c * (A / np.maximum(a, 1e-4))[..., None] + rgb('#1a1420') * ((a - A) / np.maximum(a, 1e-4))[..., None]; A = a
     out = np.dstack([c, A]); im = Image.fromarray((np.clip(out, 0, 1) * 255).astype('uint8'), 'RGBA')
     return im.resize((w, h), Image.LANCZOS)
+
+def texture(n=400, seed=77, strip=64):
+    """Bump and newsprint data for masks made on the phone (js/papier.js). Left half: slope x, slope y, tone.
+    Right half: ink, thin paint, lumpiness of the outline. 128 is zero."""
+    rng = np.random.default_rng(seed); s = 2; shp = (n * s, n * s)
+    hs, tone, ink, edge = strips(shp, strip * s, rng)
+    z = nd.gaussian_filter(hs * 1.6 * s + noise(shp, 13 * s, rng) * .55 * s * 1.6, .7 * s); gy, gx = np.gradient(z)
+    thin = smooth(.9, 1.9, noise(shp, 30 * s, rng) + tone * .55 + edge * .5)
+    lump = noise(shp, 24 * s, rng) * .8 + noise(shp, 7 * s, rng) * .3
+    def half(*c): return Image.fromarray((np.clip(np.dstack(c), 0, 1) * 255).astype('uint8')).resize((n, n), Image.LANCZOS)
+    o = Image.new('RGB', (n * 2, n)); o.paste(half(.5 + gx / 4, .5 + gy / 4, .5 + tone / 2), (0, 0)); o.paste(half(ink, thin, .5 + lump / 6), (n, 0)); return o

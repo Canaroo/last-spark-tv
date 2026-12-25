@@ -70,6 +70,11 @@ def jobs():
     for k, (n, f) in enumerate(ANIMALS.items()):
         for m in ('happy', 'worried', 'out'):
             J[f'{n}-{m}'] = (f(m), *((200, 200) if m == 'out' else (400, 400)), dict(box='-4 -4 210 210', seed=20 + k, strip=32 if m == 'out' else 64, dark=.3 if m == 'out' else 0, wear=.55))
+    # Stick-on parts for masks people make themselves, and the sheet every ghost wears
+    for n, l in dict(happy=eyes('happy'), worried=eyes('worried'), out=eyes('out'), brows=eyes('worried')[-1:],
+                     lids=[L(mir(el(68, 98, 22, 17)), '#f3e2c0', 7, 14, cast=2), *eyes('out', 68, 96, 12)]).items():
+        J[f'eyes-{n}'] = (l, 400, 400, dict(box='-4 -4 210 210', seed=90, strip=50, wear=.2, relief=.8))
+    J['ghost'] = ([L('<path d="M100 6C154 6 170 52 170 92C184 84 200 92 202 108C194 118 178 122 172 126C172 152 176 176 184 198Q164 204 154 186Q138 212 122 190Q104 214 86 190Q68 212 52 188Q38 206 18 198C26 176 28 152 28 126C22 122 6 118 -2 108C0 92 16 84 30 92C30 52 46 6 100 6Z"/>', '#dfe9ee', 16, 30)], 400, 400, dict(box='-8 -4 216 216', seed=91, strip=72, wear=.5, lump=3))
     for i in range(3):
         J[f'_fire{i}'] = (flamey(i, 1), 400, 400, dict(box='10 0 184 184', seed=60 + i, strip=58, shadow=False, wear=.3))
         J[f'_wick{i}'] = (flamey(i, 0), 64, 64, dict(box='10 0 184 184', seed=70 + i, strip=16, shadow=False, wear=0, relief=.6, lump=1))
@@ -132,6 +137,7 @@ def make(job):
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True); J = {**jobs(), **title()}
     if len(sys.argv) > 1: J = {k: v for k, v in J.items() if sys.argv[1] in k}
+    if len(sys.argv) < 2 or 'tex' in sys.argv[1]: texture().save(f'{OUT}/tex.webp', quality=92, method=6)
     with Pool(4) as p: print(len(p.map(make, J.items(), chunksize=1)), 'made')
     for n, s in (('fire', 400), ('wick', 64)):   # three poses side by side
         if f'_{n}0' in J:

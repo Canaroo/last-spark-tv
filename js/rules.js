@@ -7,7 +7,7 @@ export function newNight(names, rounds = ROUNDS) {
   if (names.length < MIN_PLAYERS || names.length > MAX_PLAYERS) throw new Error('Needs 3 to 8 players');
   return startRound({
     rounds, round: 0,
-    players: names.map((name) => ({ name, score: 0, wins: 0, burned: 0, stolen: 0, called: 0 })),
+    players: names.map((name) => ({ name, score: 0, wins: 0, burned: 0, stolen: 0, called: 0, haunts: 0 })),
   });
 }
 
@@ -15,8 +15,8 @@ export function newNight(names, rounds = ROUNDS) {
 function startRound(s) {
   return {
     ...s, round: s.round + 1, fire: 0, phase: 'call', calls: s.players.map(() => null),
-    turn: s.round % s.players.length, dice: null, pushedNow: false, result: null,
-    players: s.players.map((p) => ({ ...p, sparks: START, pushed: false })),
+    turn: s.round % s.players.length, dice: null, pushedNow: false, hauntedBy: null, result: null,
+    players: s.players.map((p) => ({ ...p, sparks: START, pushed: false, haunted: false })),
   };
 }
 
@@ -40,7 +40,7 @@ const throwDice = (n, rng) => Array.from({ length: n }, () => FACES[Math.floor(r
 
 export function roll(s, rng) {
   need(s, 'shake');
-  return { ...s, dice: throwDice(diceCount(s), rng), pushedNow: false, phase: 'choose' };
+  return { ...s, dice: throwDice(diceCount(s), rng), pushedNow: false, hauntedBy: null, phase: 'choose' };
 }
 
 export const canPush = (s) => s.phase === 'choose' && !s.pushedNow && !s.players[s.turn].pushed;
@@ -51,6 +51,18 @@ export function push(s, rng) {
   return {
     ...s, dice: throwDice(diceCount(s), rng), pushedNow: true,
     players: s.players.map((p, i) => (i === s.turn ? { ...p, pushed: true } : p)),
+  };
+}
+
+// Players with no sparks are ghosts. Each may force one reroll a round, one haunting per turn.
+export const ghosts = (s) => (s.phase !== 'choose' || Number.isInteger(s.hauntedBy) ? []
+  : s.players.map((_, i) => i).filter((i) => i !== s.turn && !s.players[i].sparks && !s.players[i].haunted));
+
+export function haunt(s, ghost, rng) {
+  if (!ghosts(s).includes(ghost)) throw new Error('That ghost cannot haunt now');
+  return {
+    ...s, dice: throwDice(diceCount(s), rng), pushedNow: false, hauntedBy: ghost,
+    players: s.players.map((p, i) => (i === ghost ? { ...p, haunted: true, haunts: (p.haunts || 0) + 1 } : p)),
   };
 }
 
@@ -72,12 +84,16 @@ export function settle(s) {
   players[me].stolen += o.steal;
   players[leftOf(s)].sparks += o.left;
   players[rightOf(s)].sparks += o.right;
-  const next = { ...s, players, fire: s.fire + o.fire - o.steal, dice: null, pushedNow: false };
-  if (alive(next) === 1) return finish(next);
+  const next = { ...s, players, fire: s.fire + o.fire - o.steal, dice: null, pushedNow: false, hauntedBy: null };
+  // Losing your last spark means blowing out your candle before the game goes on.
+  const snuff = (n) => (players[me].sparks ? n : { ...n, phase: 'snuff', then: n.phase, out: me });
+  if (alive(next) === 1) return snuff(finish(next));
   let t = leftOf(next, me);
   while (!players[t].sparks) t = (t + 1) % players.length;
-  return { ...next, turn: t, phase: 'pass' };
+  return snuff({ ...next, turn: t, phase: 'pass' });
 }
+
+export function snuffed(s) { need(s, 'snuff'); return { ...s, phase: s.then }; }
 
 function finish(s) {
   const winner = s.players.findIndex((p) => p.sparks > 0);

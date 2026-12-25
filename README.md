@@ -18,3 +18,13 @@ colours. `python3 tools/assets.py fox` redoes only names containing "fox". The g
 pictures, always in held poses (CSS `steps()`), so it stays quick on phones.
 
 Fonts: Londrina Solid and Grandstander (SIL Open Font License, see `fonts/`). All art and sound is made in code.
+
+## Ghosts, masks and candles
+
+- **Ghosts:** a player with no sparks can force one reroll a round (one haunting per turn). Rules in `js/rules.js`.
+- **Home-made masks:** `js/maker.js` is the painting screen; `js/papier.js` turns a drawing or photo into
+  papier-mache on the phone, using `art/tex.webp`. Masks are saved in the phone's browser only (`js/faces.js`).
+- **Blowing out the candle:** `js/blow.js` listens for a steady, low rush of air. Nothing is recorded or sent,
+  and there is always a button instead.
+
+After adding or removing files, run `node tools/offline-list.mjs`. `node tests/play.mjs family` tests this section.

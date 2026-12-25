@@ -28,7 +28,7 @@ jobs:
         with:
           node-version: 22
       - name: Rules and shake tests
-        run: node --test tests/rules.test.mjs tests/motion.test.mjs tests/files.test.mjs
+        run: node --test tests/rules.test.mjs tests/motion.test.mjs tests/files.test.mjs tests/senses.test.mjs
       - name: Collect the game files
         run: |
           mkdir _site
