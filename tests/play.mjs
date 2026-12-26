@@ -116,7 +116,7 @@ await jump(p, { phase: 'choose', turn: 0, dice: ['left', 'keep', 'keep'], sparks
 await p.waitForSelector('.phone.do-left'); await p.waitForSelector('[data-do=send]', { timeout: 11000 }); await tap(p, 'send'); await phase(p, 'pass');
 // The one reroll asks first, and tilting does nothing until that's answered
 await jump(p, { phase: 'choose', turn: 0, dice: ['left', 'keep', 'keep'], pushed: false, sparks: { 0: 3 } }); await move(p, 'still', 100); await p.waitForSelector('.phone.do-left'); await tap(p, 'push');
-assert.match(await p.textContent('#head'), /only match/); await p.screenshot({ path: `${out}6h-reroll.png` }); await move(p, 'still', 500); await move(p, 'left', 500); assert.equal((await night(p)).phase, 'choose', 'no tilt while deciding');
+assert.match(await p.textContent('#head'), /ONLY match/); await p.screenshot({ path: `${out}6h-reroll.png` }); await move(p, 'still', 500); await move(p, 'left', 500); assert.equal((await night(p)).phase, 'choose', 'no tilt while deciding');
 await tap(p, 'unpush'); await move(p, 'still', 700); await move(p, 'left', 500); await phase(p, 'pass');
 // The wrong person tapped: hand it back, and passing the phone on never rolls
 await jump(p, { phase: 'shake', turn: 0, turns: 9, roarAt: 99, dice: null, sparks: { 0: 3, 1: 3, 2: 3, 3: 3 } }); await move(p, 'still', 200); await move(p, 'pass', 1500); await move(p, 'still', 700);
@@ -170,7 +170,7 @@ for (;;) {
     const b = p.locator('[data-do=push],[data-do=send],[data-do=spray],[data-do=keep]').first(), gone = phase(p, 'choose', true).catch(() => {});
     await Promise.race([b.waitFor({ timeout: 6000 }).catch(() => {}), gone]);
     if ((await night(p)).phase !== 'choose') continue;
-    if (turns % 2 && await p.locator('[data-do=push]').count()) { await tap(p, 'push'); assert.match(await p.textContent('#head'), /only match/); await tap(p, 'repush'); pushed++; await p.waitForFunction(() => { const n = JSON.parse(localStorage.getItem('last-spark-1')).night; return n.pushedNow || n.phase !== 'choose'; }); continue; }
+    if (turns % 2 && await p.locator('[data-do=push]').count()) { await tap(p, 'push'); assert.match(await p.textContent('#head'), /ONLY match/); await tap(p, 'repush'); pushed++; await p.waitForFunction(() => { const n = JSON.parse(localStorage.getItem('last-spark-1')).night; return n.pushedNow || n.phase !== 'choose'; }); continue; }
     for (const d of ['send', 'spray']) if (await p.locator(`[data-do=${d}]`).count()) { await tap(p, d); break; }
     await gone; await phase(p, 'choose', true);
   } else { if (st.round === 3) await p.screenshot({ path: `${out}8b-double.png` }); if (st.round === 1) await p.screenshot({ path: `${out}8-over.png` }); await tap(p, 'next'); }
@@ -436,14 +436,14 @@ const swipe = async (p, dx = 150, dy = -60) => { const b = await p.locator('#d20
 const shot = (n) => p.screenshot({ path: `${out}${n}.png` }), start = { phase: 'showdown', fire: 12, turns: 9, turn: 3, wild: null, hauntedBy: null, duel: D([0, 1]), sparks: { 0: 2, 1: 3, 2: 0, 3: 0 } };
 const until = (sel) => p.waitForSelector(sel), says = async (re) => assert.match(await p.textContent('#head') + ' ' + await p.textContent('#does'), re);
 // Exactly the way it was described: Dad rolls 10, tries again, gets 4 and is stuck with it. Lena beats it first time.
-await jump(p, start); await force(p, die(10), die(4), die(11), 0.99); await says(/Dad, flick the die!.*Highest number wins/); await p.waitForTimeout(500); await shot('d1-start');
+await jump(p, start); await force(p, die(10), die(4), die(11), 0.99); await says(/Dad, flick the die!.*Sparks don't count here.*Highest number wins/); await p.waitForTimeout(500); await shot('d1-start');
 await swipe(p); await p.waitForTimeout(500); await shot('d2-spin'); await until('[data-do=again]'); assert.equal(await p.textContent('#seat0 .num'), '10'); await says(/Only a 10, Dad.*must keep it/); await shot('d3-ten');
 await swipe(p); await p.waitForTimeout(300); assert.deepEqual((await night(p)).duel.tries, [1, 0], 'a stray swipe throws nothing away'); await p.reload(); await tap(p, 'resume'); await force(p, die(4), die(11), 0.99); assert.equal(await p.textContent('#seat0 .num'), '10', 'a reload remembers'); await tap(p, 'again'); await swipe(p, -160, 20);
-await p.waitForFunction(() => /beat that 4/.test(document.querySelector('#head').textContent)); await says(/Pass Lena the phone.*5 or more/); await shot('d4-beat'); await swipe(p); await until('.total'); await says(/Lena wins the fire/); assert.match(await p.textContent('.total'), /\+12.*New total: 12/); await p.waitForTimeout(900); await shot('d5-win'); await phase(p, 'snuff'); let st = await night(p); assert.equal(st.out, 0); assert.equal(st.players[1].score, 12);
+await p.waitForFunction(() => /beat that 4/.test(document.querySelector('#head').textContent)); await says(/Pass Lena the phone.*5 or more/); await shot('d4-beat'); await swipe(p); await until('.total'); await says(/Lena wins the round/); assert.match(await p.textContent('.total'), /Score: 0 \+ 12 = 12/); await p.waitForTimeout(900); await shot('d5-win'); await phase(p, 'snuff'); let st = await night(p); assert.equal(st.out, 0); assert.equal(st.players[1].score, 12);
 // Lena misses twice, and a tie is a miss. Then a ghost: help Dad, help Lena, or stay out.
 const end = async (...n) => { await jump(p, { ...start, players: st.players.map((q) => ({ ...q, score: 0, haunts: 0 })), duel: D([0, 1], { up: 1, rolls: [14, 9], tries: [1, 1] }) }); await force(p, ...n); await says(/Last chance, Lena.*15 or more/); await swipe(p); };
 await end(die(14), 0, 0); await until('[data-do=meddle]'); await says(/Jo's ghost barges in.*Dad is winning.*you score 2/); assert.equal(await p.locator('[data-do=meddle]').count(), 3); await p.waitForTimeout(400); await shot('d6-ghost'); await p.reload(); await tap(p, 'resume'); await until('[data-do=meddle]'); await force(p, die(3)); await p.click('[data-do=meddle][data-i="1"]'); await until('.total'); await says(/Lena wins.*Jo backed the winner: \+2/); await p.waitForTimeout(500); await shot('d7-backed'); await phase(p, 'snuff'); st = await night(p); assert.deepEqual(st.players.map((q) => q.score), [0, 12, 2, 0]);
-await end(die(14), 0, 0); await until('[data-do=meddle]'); await p.click('[data-do=meddle][data-i=""]'); await until('.total'); await says(/Dad wins the fire/); await phase(p, 'snuff'); st = await night(p); assert.deepEqual(st.players.map((q) => q.score), [12, 0, 0, 0]);
+await end(die(14), 0, 0); await until('[data-do=meddle]'); await p.click('[data-do=meddle][data-i=""]'); await until('.total'); await says(/Dad wins the round/); await phase(p, 'snuff'); st = await night(p); assert.deepEqual(st.players.map((q) => q.score), [12, 0, 0, 0]);
 // A 20
 await jump(p, start); await force(p, die(20)); await swipe(p); await p.waitForFunction(() => /TWENTY/.test(document.querySelector('#head').textContent)); await p.waitForTimeout(300); await shot('d8-twenty'); await p.waitForFunction(() => /a 20/.test(document.querySelector('#does').textContent));
 // A game saved by the last version, mid-showdown and mid-guess

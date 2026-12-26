@@ -190,7 +190,7 @@ const screens = {
   // The final two take turns with the 20-sided die
   showdown() {
     const { who, rolls, up, done } = s.duel;
-    return `<div class="wash ring"></div>${top()}<div class="flick duelling" id="flick"><div class="prize">Winner gets <b>${prize()}</b> points</div><div class="arena">${who.map((i, k) => `<div class="fighter ${!done && k === up ? 'up' : ''}" id="seat${i}">${pm(i, mood(s.players[i]), '', true)}<div class="num ${rolls[k] === null ? 'none' : ''}">${rolls[k] ?? '?'}</div><div class="tag"><span>${name(i)}</span></div></div>`).join('<div class="versus">vs</div>')}</div>
+    return `<div class="wash ring"></div>${top()}<div class="flick duelling" id="flick"><div class="prize">Winner adds <b>${prize()}</b> point${prize() === 1 ? '' : 's'}</div><div class="arena">${who.map((i, k) => `<div class="fighter ${!done && k === up ? 'up' : ''}" id="seat${i}">${pm(i, mood(s.players[i]), '', true)}<div class="num ${rolls[k] === null ? 'none' : ''}">${rolls[k] ?? '?'}</div><div class="tag"><span>${name(i)}</span></div><small class="sofar"><b>${s.players[i].score}</b> point${s.players[i].score === 1 ? '' : 's'}</small></div>`).join('<div class="versus">vs</div>')}</div>
     <h2 id="head"></h2><div class="stand"><canvas id="d20" aria-hidden="true"></canvas><div id="spook"></div></div><p id="does"></p><div id="acts"></div></div>`;
   },
   // Before the last round: what's different, and who everyone has to catch
@@ -533,7 +533,7 @@ function duelTurn() {
   const { who, up, rolls, tries } = s.duel, n = name(who[up]), goal = rolls[0] === R.SIDES ? 'a 20' : `${rolls[0] + 1} or more`, flick = '<button data-do="toss">Tap to roll</button>';
   who.forEach((i, k) => $(`#seat${i}`).classList.toggle('up', k === up)); let head, does, acts = flick;
   if (R.canHold(s) && !again) { head = rolls[0] > 11 ? `${n}, keep that ${rolls[0]}?` : `Only a ${rolls[0]}, ${n}?`; does = `One more roll allowed, but you must keep it.`; acts = `<div class="row"><button data-do="hold">Keep the ${rolls[0]}</button><button class="go" data-do="again">Roll again</button></div>`; }
-  else if (!up) { head = tries[0] ? 'Last one. It counts!' : `${n}, flick the die!`; does = tries[0] ? 'Whatever you roll now, you keep.' : 'Highest number wins the fire.'; }
+  else if (!up) { head = tries[0] ? 'Last one. It counts!' : `${n}, flick the die!`; does = tries[0] ? 'Whatever you roll now, you keep.' : `Sparks don't count here. Highest number wins the fire.${s.round === s.rounds ? ' <b>Then most points wins the game!</b>' : ''}`; }
   else { head = tries[1] ? `Last chance, ${n}!` : `${n}, beat that ${rolls[0]}!`; does = tries[1] ? `You need ${goal}.` : `Pass ${n} the phone. Two tries to roll ${goal}.`; }
   holder = who[up]; $('#head').innerHTML = head; $('#does').innerHTML = does; $('#acts').innerHTML = acts; say(`${$('#head').textContent} ${$('#does').textContent}`);
 }
@@ -562,7 +562,7 @@ async function conclude() {
     return;
   }
   const win = who[k], lose = who[1 - k], pot = prize(), b = s.duel.backed, right = b && who[b.side] === win; $(`#seat${win} .num`).classList.add('best'); $(`#seat${lose}`).classList.add('beaten');
-  $('#head').innerHTML = `${n} wins the fire!`; $('#acts').innerHTML = `<p class="total"><b>+${pot}</b> New total: <b>${s.players[win].score + pot}</b></p>`; $('#does').innerHTML = b ? `${name(b.ghost)} backed ${right ? `the winner: +${R.BACKING * R.worth(s)}` : 'the wrong one. Oh well.'}` : tie && !k ? 'A tie goes to the first roll.' : ''; say(`${$('#head').textContent} ${$('#acts').textContent}`);
+  $('#head').innerHTML = `${n} wins the round!`; $('#acts').innerHTML = `<p class="total">Score: ${s.players[win].score} + ${pot} = <b>${s.players[win].score + pot}</b></p>`; $('#does').innerHTML = b ? `${name(b.ghost)} backed ${right ? `the winner: +${R.BACKING * R.worth(s)}` : 'the wrong one. Oh well.'}` : tie && !k ? 'A tie goes to the first roll.' : ''; say(`${$('#head').textContent} ${$('#acts').textContent}`);
   for (let j = 0; j < Math.min(6, s.fire); j++) fly($('.prize'), $(`#seat${win}`), j * 110, null, null, () => { if (!j) { react(win, 'joy'); react(lose, 'angry', $(`#seat${win}`)); } });
   await wait(2600 + ACT); if (me === run) set(R.crown(s));
 }
@@ -627,7 +627,7 @@ function options() {
 function askPush() {
   if (!R.canPush(s)) return;
   const n = R.canAim(s) ? s.dice.filter((d) => d === 'left' || d === 'right').length : 0;
-  motion.arm('off'); clearCue(); $('#head').textContent = 'Strike your only match?'; say('One match a round. Reroll everything, or aim your arrows at anyone'); sfx.breath();
+  motion.arm('off'); clearCue(); $('#head').innerHTML = 'Strike your <em class="only">ONLY</em> match?'; say('One match a round. Reroll everything, or aim your arrows at anyone'); sfx.breath();
   $('#acts').innerHTML = `<div class="row strike"><button data-do="unpush">Save it</button>${n ? `<button class="go" data-do="aim">Aim<small>${n} spark${n > 1 ? 's' : ''}</small></button>` : ''}<button class="go" data-do="repush">Reroll<small>All dice</small></button></div>`;
 }
 function help() {
