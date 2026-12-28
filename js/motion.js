@@ -9,6 +9,7 @@ export function createMotion({ onJolt = () => {}, onShake = () => {}, onTilt = (
   // Any countdown is over: 0 means time ran out, null means they stopped or the game moved on
   const quit = (n) => { if (count < 4) { count = 4; onCount(n); } };
   return {
+    get mode() { return mode; },
     // 'shake' listens for a shake, 'tilt' for a tip left, right or away, 'off' ignores everything.
     arm(m) { quit(null); mode = m; armedAt = null; base = null; swings = 0; way = null; last = -1e9; },
     feed(x, y, z, t) {

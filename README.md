@@ -7,7 +7,7 @@ and to the center. Plain static files: no build step, no dependencies.
 - `npm test` runs the rules and shake tests, then plays the game in a phone-sized browser (about a minute)
 - `npm run simulate` plays thousands of rounds to check pacing and whether pushing is worth it
 
-Rules are pure functions in `js/rules.js`; shake and tilt detection is in `js/motion.js`.
+Rules are pure functions in `js/rules.js`; shake and tilt detection is in `js/motion.js`, and swipes to send sparks are read in `js/swipe.js`.
 Phones only send motion readings over https, so shaking needs the hosted game, not a local address.
 For a new version, change the number in `package.json`, `js/version.js` (shown on the home screen and in the menu) and the
 cache name in `sw.js`; a test checks they agree.
@@ -35,16 +35,15 @@ The numbers are at the top of `js/rules.js`; run `npm run simulate` after changi
   The result is picked and saved before the cube moves, so the swipe only changes the show. They never put anyone out. The
   odds depend on the table size (`WILD`), so every size sees about one a round. After 8 seconds a cube spins itself.
 
-- **Matches:** one a round each, spent on a reroll (`push`) or on aiming that roll's arrows at anyone else (`aim`). A throw
-  never misses: `js/aim.js` picks the mask it points at. Haunted rolls and a ghost's own rescue can't be aimed.
-- **The Council** (`js/council.js`) sits when the fire roars in the last round, and in round 3 of 5. Secret votes; most votes
+- **Matches:** one a round each, spent on rerolling every die (`push`). The second roll stands. Haunted rolls can't be changed.
+- **The Council** (`js/council.js`; `js/aim.js` picks the mask a slip points at) sits when the fire roars in the last round, and in round 3 of 5. Secret votes; most votes
   burns 2, never the last spark; a tie burns nobody. If everyone else agrees (4+ players), the target may fight on one die:
   win and each voter burns 1, lose and they burn 3. What they can't cover is `owes`: the next sparks they get burn. The
   debt goes when they run out of sparks or the round ends.
 
 ## Learning as you go
 
-Each new thing introduces itself on a card the first time it happens (`js/tips.js`): the goal, the dice, your match, aiming,
+Each new thing introduces itself on a card the first time it happens (`js/tips.js`): the goal, the dice, your match,
 becoming a ghost, being haunted, coming back, spraying, wild turns, the Council and the showdown. Each shows once per phone
 (`seen` in the save), and timers and motion wait until it's closed. "Replay tips" under How to play brings them back.
 Add a card for any new mechanic; the `tips` test fails if one is never met.

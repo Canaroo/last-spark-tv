@@ -8,16 +8,10 @@ const table = (sparks, more = {}) => { const s = { ...R.newNight(sparks.map((_, 
 const sparks = (s) => s.players.map((p) => p.sparks), all = (s) => sparks(s).reduce((a, x) => a + x, 0) + s.fire;
 const poll = (s, votes) => { s = C.argued(s); while (s.phase === 'ballot') s = C.vote(s, votes[C.voter(s)]); return s; };
 const sitting = (list, more) => C.summon(table(list, { phase: 'pass', round: 5, ...more }));
-test('a match aims every arrow of this roll at anyone, split however you like', () => {
-  let s = table([4, 3, 0, 3], { dice: ['left', 'fire', 'right'] }); assert.ok(R.canAim(s)); assert.deepEqual(R.aimable(s), [1, 2, 3]);
-  assert.throws(() => R.aim(s, 0)); const sum = all(s); s = R.aim(s, 2); assert.equal(R.toAim(s), 1); assert.equal(R.canPush(s), false); assert.throws(() => R.settle(s)); assert.equal(s.players[0].pushed, true);
-  s = R.aim(s, 1); assert.equal(R.toAim(s), 0); assert.throws(() => R.aim(s, 1)); s = R.settle(s); assert.deepEqual(sparks(s), [1, 4, 1, 3]); assert.equal(s.fire, 5); assert.equal(all(s), sum); assert.equal(s.players[2].revived, 1); assert.equal(s.aims, null);
-  assert.deepEqual(R.grudges(s).map((g) => [g.loser, g.taker, g.n]).sort(), [[0, 1, 1], [0, 2, 1]]);
-});
 test('one match a round, and never on a roll that is not yours to change', () => {
-  const s = table([4, 3, 0, 3], { dice: ['left', 'fire', 'right'] }); assert.equal(R.canAim(R.push(s, () => 0)), false);
-  assert.equal(R.canAim({ ...s, hauntedBy: 2 }), false); assert.equal(R.canAim({ ...s, invader: 2 }), false); assert.equal(R.canAim({ ...s, dice: ['fire', 'keep', 'keep'] }), false); assert.deepEqual(R.aimable({ ...s, banished: [2] }), [1, 3]);
-  const t = table([4, 0, 3, 3], { dice: ['left', 'keep', 'keep'], invader: 1 }); assert.equal(R.canAim(R.decline(t)), false, "a ghost's rescue can't be thrown elsewhere");
+  const s = table([4, 3, 0, 3], { dice: ['left', 'fire', 'right'] }); assert.ok(R.canPush(s)); const t = R.push(s, () => 0); assert.equal(R.canPush(t), false); assert.equal(R.canPush({ ...t, pushedNow: false }), false, 'burnt for the round');
+  assert.equal(R.canPush({ ...s, hauntedBy: 2 }), false); assert.equal(R.canPush({ ...s, invader: 2 }), false); assert.equal(R.canPush({ ...s, dice: ['keep', 'keep', 'keep'] }), false);
+  const u = R.settle(s); assert.deepEqual(sparks(u), [1, 4, 0, 4], 'arrows only ever go to the neighbors'); assert.equal(all(u), all(s));
 });
 test('the Council sits in the final round, and the third of five', () => {
   for (const [rounds, sits] of [[1, [1]], [3, [3]], [5, [3, 5]]]) assert.deepEqual([1, 2, 3, 4, 5].filter((round) => round <= rounds && C.due({ round, rounds })), sits);

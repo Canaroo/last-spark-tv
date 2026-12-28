@@ -27,7 +27,7 @@ function startRound(s, rng) {
   return {
     ...s, round: s.round + 1, fire: 0, phase: worth({ ...s, round: s.round + 1 }) > 1 ? 'final' : 'pass',
     turns: 0, roaring: false, roarAt: Math.round(n * 1.5) + Math.floor(rng() * n), invader: null, lastInvaded: -INVADE_GAP, banished: [], sprayed: false, wild: null, lastWild: 0, took: null, duel: null,
-    turn: s.round % s.players.length, dice: null, aims: null, council: null, pushedNow: false, hauntedBy: null, result: null, someoneOut: false,
+    turn: s.round % s.players.length, dice: null, council: null, pushedNow: false, hauntedBy: null, result: null, someoneOut: false,
     players: s.players.map((p) => ({ ...p, sparks: START, pushed: false, owes: 0 })),
   };
 }
@@ -154,7 +154,7 @@ export const ghosts = (s) => s.players.map((_, i) => i).filter((i) => i !== s.tu
 
 export function roll(s, rng) {
   need(s, 'shake');
-  const next = { ...s, dice: throwDice(s, rng), aims: null, pushedNow: false, invader: null, phase: 'choose' };
+  const next = { ...s, dice: throwDice(s, rng), pushedNow: false, invader: null, phase: 'choose' };
   if (possessed(s)) return next;   // the ghost's own roll
   // A ghost may be about to snatch this roll. All keeps scares them off.
   const g = ghosts(next), turns = s.turns || 0;
@@ -187,19 +187,8 @@ export function decline(s) {
   return { ...s, invader: null, lastInvaded: s.turns || 0, pushedNow: true };
 }
 
-// Everyone has one match a round (`pushed` once it's burnt). It buys a reroll, or the right to aim this roll's arrows at anyone.
+// Everyone has one match a round (`pushed` once it's burnt). It buys one reroll.
 export const canPush = (s) => s.phase === 'choose' && !allKeep(s) && !s.pushedNow && !possessed(s) && !invaded(s) && !s.players[s.turn].pushed;
-
-const arrows = (s) => s.dice.filter((d) => d === 'left' || d === 'right').length;
-// Anyone but yourself, and nobody who's been sprayed. A ghost will do nicely.
-export const aimable = (s) => s.players.map((_, i) => i).filter((i) => i !== s.turn && !banished(s, i));
-export const canAim = (s) => canPush(s) && arrows(s) > 0;
-export const toAim = (s) => (s.aims ? arrows(s) - s.aims.length : 0);
-// Throws one arrow's spark. The first throw burns the match, and from then on every arrow has to be aimed.
-export function aim(s, to) {
-  if (!(s.aims ? toAim(s) : canAim(s)) || !aimable(s).includes(to)) throw new Error('Nothing to aim');
-  return { ...s, aims: [...(s.aims || []), to], pushedNow: true, players: s.players.map((p, i) => (i === s.turn ? { ...p, pushed: true } : p)) };
-}
 
 // Reject the roll and shake again. The second result stands.
 export function push(s, rng) {
@@ -214,28 +203,28 @@ export function push(s, rng) {
 export function outcome(s) {
   const count = (f) => s.dice.filter((d) => d === f).length;
   return {
-    left: s.aims ? 0 : count('left'), right: s.aims ? 0 : count('right'), fire: count('fire'),
+    left: count('left'), right: count('right'), fire: count('fire'),
     steal: !s.sprayed && clean(s) && s.fire > 0 ? 1 : 0,
   };
 }
 
 // Accept the dice: sparks move, then either the round ends or the next player with sparks is up.
 export function settle(s) {
-  need(s, 'choose'); if (toAim(s)) throw new Error('Still aiming');
-  const o = outcome(s), me = s.turn, aims = s.aims || [];
+  need(s, 'choose');
+  const o = outcome(s), me = s.turn;
   const players = s.players.map((p) => ({ ...p }));
-  players[me].sparks -= o.left + o.right + o.fire + aims.length;
+  players[me].sparks -= o.left + o.right + o.fire;
   let singed = gain(players, me, o.steal), mad = s.grudges; const wrong = possessed(s) ? s.hauntedBy : null;
   // A ghost's roll is the ghost's fault, wherever the sparks went. A spark that burned on arrival is nobody's.
   const give = (to, n) => { const b = gain(players, to, n); singed += b; mad = rob(mad, me, wrong ?? to, wrong === null ? n - b : n); };
-  give(leftOf(s), o.left); give(rightOf(s), o.right); for (const to of aims) give(to, 1); if (wrong !== null) mad = rob(mad, me, wrong, o.fire);
+  give(leftOf(s), o.left); give(rightOf(s), o.right); if (wrong !== null) mad = rob(mad, me, wrong, o.fire);
   players[me].burned += o.fire;
   players[me].stolen += o.steal;
   // Kept for the headlines at the end: who came back, and who went out before anyone else this round
   players.forEach((p, i) => { if (p.sparks && !s.players[i].sparks) p.revived = (p.revived || 0) + 1; });
   const first = !players[me].sparks && !s.someoneOut; if (first) players[me].firsts = (players[me].firsts || 0) + 1;
   if (!players[me].sparks) players[me].owes = 0;   // out of sparks, out of debt
-  const next = { ...s, players, someoneOut: s.someoneOut || first, grudges: mad, fire: s.fire + o.fire - o.steal + singed, dice: null, aims: null, pushedNow: false, hauntedBy: null, invader: null, sprayed: false, turns: (s.turns || 0) + 1 };
+  const next = { ...s, players, someoneOut: s.someoneOut || first, grudges: mad, fire: s.fire + o.fire - o.steal + singed, dice: null, pushedNow: false, hauntedBy: null, invader: null, sprayed: false, turns: (s.turns || 0) + 1 };
   // Losing your last spark means blowing out your candle before the game goes on.
   const snuff = (n) => (players[me].sparks ? n : { ...n, phase: 'snuff', then: n.phase, out: me, ghosted: possessed(s) });
   if (alive(next) === 1) return snuff(finish(next));
