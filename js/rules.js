@@ -9,6 +9,8 @@ export const INVADE = 0.4, INVADE_GAP = 3;
 // The chance a turn depends on the table size, so every size sees about one a round (see tools/simulate.mjs).
 export const WILD = { 3: 0.5, 4: 0.17, 5: 0.1, 6: 0.07, 7: 0.055, 8: 0.045 }, WILD_GAP = 4;   // and the fewest turns between two
 export const EVENTS = ['steal', 'give', 'swap', 'burn', 'split', 'raid'];
+// The Chaos Die: anyone may add it to one roll a round. `staked` while it's waiting to be rolled, `chaos` once it has landed.
+export const CHAOS = ['double', 'reverse', 'potato', 'mercy'];
 export const MEDDLE = 0.6, BACKING = 2;   // how often a ghost barges into the showdown, and what backing the winner scores
 export const START = 3, MAX_DICE = 3, ROUNDS = 5, SIDES = 20;
 export const MIN_PLAYERS = 3, MAX_PLAYERS = 8;
@@ -27,8 +29,8 @@ function startRound(s, rng) {
   return {
     ...s, round: s.round + 1, fire: 0, phase: worth({ ...s, round: s.round + 1 }) > 1 ? 'final' : 'pass',
     turns: 0, roaring: false, roarAt: Math.round(n * 1.5) + Math.floor(rng() * n), invader: null, lastInvaded: -INVADE_GAP, banished: [], sprayed: false, wild: null, lastWild: 0, took: null, duel: null,
-    turn: s.round % s.players.length, dice: null, council: null, pushedNow: false, hauntedBy: null, result: null, someoneOut: false,
-    players: s.players.map((p) => ({ ...p, sparks: START, pushed: false, owes: 0 })),
+    turn: s.round % s.players.length, dice: null, staked: false, chaos: null, potato: null, council: null, pushedNow: false, hauntedBy: null, result: null, someoneOut: false,
+    players: s.players.map((p) => ({ ...p, sparks: START, pushed: false, wildcard: false, owes: 0 })),
   };
 }
 
@@ -60,7 +62,7 @@ export function take(s, rng = Math.random) {
 // Wrong person tapped: back to the hand-over. Taking the phone again can't be used to fish for a wild turn.
 export function untake(s) {
   need(s, 'shake'); if (possessed(s)) throw new Error('The ghost has it');
-  return { ...s, phase: 'pass', took: s.turns || 0 };
+  return { ...s, phase: 'pass', staked: false, took: s.turns || 0 };
 }
 const pickOne = (list, rng) => list[Math.floor(rng() * list.length)];
 // What `who` doing `what` to `to` moves, as [from, to, how many], where a place is a player's number or 'fire'.
@@ -154,8 +156,10 @@ export const ghosts = (s) => s.players.map((_, i) => i).filter((i) => i !== s.tu
 
 export function roll(s, rng) {
   need(s, 'shake');
-  const next = { ...s, dice: throwDice(s, rng), pushedNow: false, invader: null, phase: 'choose' };
+  const next = { ...s, dice: throwDice(s, rng), pushedNow: false, invader: null, staked: false, chaos: null, potato: null, phase: 'choose' };
   if (possessed(s)) return next;   // the ghost's own roll
+  // Ghosts won't touch a roll with the Chaos Die in it
+  if (s.staked) return { ...next, chaos: pickOne(CHAOS, rng), players: s.players.map((p, i) => (i === s.turn ? { ...p, wildcard: true } : p)) };
   // A ghost may be about to snatch this roll. All keeps scares them off.
   const g = ghosts(next), turns = s.turns || 0;
   if (g.length && !clean(next) && turns - (s.lastInvaded ?? -INVADE_GAP) >= INVADE_GAP && rng() < INVADE) next.invader = g[Math.floor(rng() * g.length)];
@@ -163,7 +167,7 @@ export function roll(s, rng) {
 }
 // All keeps, however many dice: take a spark back from the fire, or spray one ghost away.
 export const clean = (s) => allKeep(s) && !possessed(s);
-export const canSpray = (s) => s.phase === 'choose' && !s.sprayed && clean(s) && ghosts(s).length > 0;
+export const canSpray = (s) => s.phase === 'choose' && !s.chaos && !s.sprayed && clean(s) && ghosts(s).length > 0;
 export function spray(s, ghost) {
   if (!canSpray(s) || !ghosts(s).includes(ghost)) throw new Error('No spray');
   return { ...s, sprayed: true, banished: [...(s.banished || []), ghost] };
@@ -200,6 +204,26 @@ export function push(s, rng) {
   };
 }
 
+// ---- the Chaos Die ----
+export const canStake = (s) => s.phase === 'shake' && !possessed(s) && !s.players[s.turn].wildcard;
+export function stake(s) { if (!canStake(s)) throw new Error('Not now'); return { ...s, staked: !s.staked }; }   // in, or back out again
+const leaving = (s) => s.dice.filter((d) => d !== 'keep');
+// Who could be handed the whole roll: anyone with a spark to spare
+export const catchers = (s) => (s.chaos === 'potato' && leaving(s).length ? s.players.map((_, i) => i).filter((i) => i !== s.turn && s.players[i].sparks > 1) : []);
+// Every spark a chaos roll moves, one at a time and in order, as [from, to]. It can take the roller's last spark but never anyone else's.
+export function chaosMoves(s, to = s.potato) {
+  const me = s.turn, held = s.players.map((p) => p.sparks), moves = [], out = leaving(s); let fire = s.fire;
+  const move = (a, b) => { if (a === b) return; if (a === 'fire') { if (fire < 1) return; fire--; } else { if (held[a] <= (a === me ? 0 : 1)) return; held[a]--; } moves.push([a, b]); };
+  const goes = (i, d) => (d === 'fire' ? 'fire' : d === 'left' ? leftOf(s, i) : rightOf(s, i));
+  if (!out.length) for (let k = 0; k < (s.chaos === 'double' ? 2 : 1); k++) move('fire', me);
+  if (s.chaos === 'double') for (const d of [...out, ...out]) move(me, goes(me, d));
+  else if (s.chaos === 'reverse') for (const d of out) if (d === 'fire') move(me, 'fire'); else move(goes(me, d), me);
+  else if (s.chaos === 'potato') { const who = Number.isInteger(to) ? to : me; for (const d of out) move(who, goes(who, d)); }
+  else { for (const d of out) move(me, goes(me, d)); for (let k = 1; k < s.players.length; k++) move((me + k) % s.players.length, 'fire'); }
+  return moves;
+}
+export function handOver(s, to) { if (!catchers(s).includes(to)) throw new Error("They can't take it"); return { ...s, potato: to }; }
+
 export function outcome(s) {
   const count = (f) => s.dice.filter((d) => d === f).length;
   return {
@@ -211,7 +235,8 @@ export function outcome(s) {
 // Accept the dice: sparks move, then either the round ends or the next player with sparks is up.
 export function settle(s) {
   need(s, 'choose');
-  const o = outcome(s), me = s.turn;
+  if (s.chaos && s.potato === null && catchers(s).length) throw new Error('Who gets the potato?');
+  const o = s.chaos ? { left: 0, right: 0, fire: 0, steal: 0 } : outcome(s), me = s.turn;
   const players = s.players.map((p) => ({ ...p }));
   players[me].sparks -= o.left + o.right + o.fire;
   let singed = gain(players, me, o.steal), mad = s.grudges; const wrong = possessed(s) ? s.hauntedBy : null;
@@ -220,11 +245,16 @@ export function settle(s) {
   give(leftOf(s), o.left); give(rightOf(s), o.right); if (wrong !== null) mad = rob(mad, me, wrong, o.fire);
   players[me].burned += o.fire;
   players[me].stolen += o.steal;
+  if (s.chaos) {
+    const moves = chaosMoves(s); for (const [a, b] of moves) { if (a === 'fire') { singed--; players[me].stolen++; } else players[a].sparks--; if (b === 'fire') { singed++; players[a].burned++; } }
+    // Whatever one player does to another with it is the roller's doing
+    for (const [a, b] of moves) { const lost = b === 'fire' ? 0 : gain(players, b, 1); singed += lost; if (a !== 'fire' && !lost) mad = a === me ? (b === 'fire' ? mad : rob(mad, me, b, 1)) : rob(mad, a, me, 1); }
+  }
   // Kept for the headlines at the end: who came back, and who went out before anyone else this round
   players.forEach((p, i) => { if (p.sparks && !s.players[i].sparks) p.revived = (p.revived || 0) + 1; });
   const first = !players[me].sparks && !s.someoneOut; if (first) players[me].firsts = (players[me].firsts || 0) + 1;
   if (!players[me].sparks) players[me].owes = 0;   // out of sparks, out of debt
-  const next = { ...s, players, someoneOut: s.someoneOut || first, grudges: mad, fire: s.fire + o.fire - o.steal + singed, dice: null, pushedNow: false, hauntedBy: null, invader: null, sprayed: false, turns: (s.turns || 0) + 1 };
+  const next = { ...s, players, someoneOut: s.someoneOut || first, grudges: mad, fire: s.fire + o.fire - o.steal + singed, dice: null, chaos: null, potato: null, pushedNow: false, hauntedBy: null, invader: null, sprayed: false, turns: (s.turns || 0) + 1 };
   // Losing your last spark means blowing out your candle before the game goes on.
   const snuff = (n) => (players[me].sparks ? n : { ...n, phase: 'snuff', then: n.phase, out: me, ghosted: possessed(s) });
   if (alive(next) === 1) return snuff(finish(next));

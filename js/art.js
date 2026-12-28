@@ -9,6 +9,11 @@ const SHAPE = {
   swap: '<path d="M32 3 46 15 32 27v-8H4v-8h28ZM16 21v8h28v8H16v8L2 33Z"/>',
   split: '<path d="M21 4v40A20 20 0 0 1 21 4ZM27 4a20 20 0 0 1 0 40Z"/>',
   raid: '<path d="M4 21v-5C4 9 9 5 15 5h18c6 0 11 4 11 11v5H31v-3H17v3ZM4 25h13v6h14v-6h13v18H4ZM21 21h6v7h-6Z"/>',
+  chaos: '<path d="M27 1 6 27h13l-5 20 28-29H27L36 1Z"/>',
+  double: '<path d="M4 18l5-5 6 6 6-6 5 5-6 6 6 6-5 5-6-6-6 6-5-5 6-6ZM28 18C28 10 32 6 38 6s9 4 9 10c0 7-7 10-10 15h10v8H27v-6c0-9 11-13 11-18 0-2-3-2-3 3Z"/>',
+  reverse: '<path d="M17 3 2 17l15 14v-9h12c4 0 7 2 7 6s-3 6-7 6H12v9h18c9 0 16-6 16-15s-7-15-16-15H17Z"/>',
+  potato: '<path fill-rule="evenodd" d="M8 25c7-10 25-12 33-3 7 8 3 21-10 23-16 3-32-5-23-20ZM17 29a3 3 0 1 0 .1 0ZM30 26a3 3 0 1 0 .1 0ZM26 36a3 3 0 1 0 .1 0ZM14 14c-5-5 3-7 0-13h6c3 6-4 8 0 13ZM28 13c-5-5 3-7 0-12h6c3 6-4 8 0 12Z"/>',
+  mercy: '<path fill-rule="evenodd" d="M24 2C12 2 4 10 4 21c0 7 3 11 8 14v10h6v-5h3v5h6v-5h3v5h6V35c5-3 8-7 8-14C44 10 36 2 24 2ZM16 17a5.500 5.500 0 1 0 .1 0ZM32 17a5.500 5.500 0 1 0 .1 0ZM24 28l3 6h-6Z"/>',
   back: '<path d="M14 17Q15 5 25 5q11 0 11 10c0 8-9 9-9 16h-7c0-10 8-10 8-15 0-3-2-4-4-4-3 0-4 2-4 5ZM19 36h9v8h-9Z"/>',
 };
 const DIE = { keep: 'keep', left: 'send', right: 'send', fire: 'fire', back: 'back' };

@@ -36,6 +36,9 @@ The numbers are at the top of `js/rules.js`; run `npm run simulate` after changi
   odds depend on the table size (`WILD`), so every size sees about one a round. After 8 seconds a cube spins itself.
 
 - **Matches:** one a round each, spent on rerolling every die (`push`). The second roll stands. Haunted rolls can't be changed.
+- **The Chaos Die** (`CHAOS`, `stake`, `chaosMoves` in `js/rules.js`): once a round, before a roll, anyone may add it. Double,
+  Reverse, Hot potato or No mercy. It never takes anyone else's last spark, a match can't change it, and ghosts won't haunt it.
+  In simulations saving it for when the fire roars beats using it at once, and never using it is worst.
 - **The Council** (`js/council.js`; `js/aim.js` picks the mask a slip points at) sits when the fire roars in the last round, and in round 3 of 5. Secret votes; most votes
   burns 2, never the last spark; a tie burns nobody. If everyone else agrees (4+ players), the target may fight on one die:
   win and each voter burns 1, lose and they burn 3. What they can't cover is `owes`: the next sparks they get burn. The

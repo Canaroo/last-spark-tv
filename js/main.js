@@ -134,7 +134,7 @@ function walkRing() {
 const speaker = (cls = '') => `<button class="mute ${cls}" data-do="mute" aria-label="Sound" aria-pressed="${save.sound}"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 18L16 17L27 8L28 40L16 31L7 30Z"/><path class="on" d="M33 18Q38 24 33 31M38 12Q47 24 38 37"/><path class="off" d="M6 6L42 43"/></svg></button>`;
 const top = () => `<div class="top"><span><b>Round ${s.round}${s.roaring && R.worth(s) === 2 ? '/' : ' of '}${s.rounds}</b></span><div class="chips">${R.worth(s) === 2 && s.phase !== 'final' ? '<em class="x2" aria-label="Double points">&times;2</em>' : ''}${s.roaring && s.phase !== 'over' ? '<em class="hot">Roaring</em>' : ''}</div><div class="tools">${speaker()}<button class="more" data-do="menu" aria-label="Menu"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 13L40 12M8 24L40 25M8 36L40 35"/></svg></button></div></div>`;
 const label = { keep: () => 'Keep', left: () => `To ${name(R.leftOf(s))}`, right: () => `To ${name(R.rightOf(s))}`, fire: () => 'Burns' };
-const hidden = () => `<div class="dice">${`<div class="die hid">${tile('back')}</div>`.repeat(R.diceCount(s))}</div>`;
+const hidden = () => `<div class="dice">${`<div class="die hid">${tile('back')}</div>`.repeat(R.diceCount(s))}${s.staked ? `<div class="die hid odd">${tile('chaos')}</div>` : ''}</div>`;
 const minutes = (n, r) => Math.max(5, Math.round((n * 5.3 - 7) * 15 * r / 60 / 5) * 5);
 const rounds = () => save.rounds || (save.names.length > 4 ? 3 : 5);
 
@@ -223,7 +223,7 @@ const screens = {
     const who = name(R.possessed(s) ? s.hauntedBy : s.turn), few = R.diceCount(s) < Math.min(R.MAX_DICE, s.players[s.turn].sparks);
     const owes = R.possessed(s) ? 0 : s.players[s.turn].owes;
     const note = owes ? `<p class="note hot">You owe ${owes}. Next spark${owes > 1 ? 's burn' : ' burns'}.</p>` : R.possessed(s) ? `<p class="note">Rolling for ${name(s.turn)}</p>` : few ? `<p class="note">${s.turns ? 'Second turn: two dice' : 'Going first? Risk just one'}</p>` : s.roaring ? '<p class="note hot">Roaring: 3 sides burn</p>' : '';
-    return `${top()}${board()}<div class="panel"><div class="cue">${motionSeen ? phone('shake') : ''}<h2>${motionSeen ? 'Shake it.' : `Your roll, ${who}`}</h2></div>${note}${hidden()}<div class="row">${R.possessed(s) ? '' : `<button data-do="untake">Not ${who}?</button>`}<button class="${motionSeen ? '' : 'go'}" data-do="roll">${motionSeen ? 'Tap to roll' : 'Roll'}</button></div></div>`;
+    return `${top()}${board()}<div class="panel"><div class="cue">${motionSeen ? phone('shake') : ''}<h2>${motionSeen ? 'Shake it.' : `Your roll, ${who}`}</h2></div>${note}${hidden()}${R.canStake(s) ? `<button class="odds" data-do="stake" aria-pressed="${s.staked}">${icon('chaos')}${s.staked ? 'Chaos Die is in!' : 'Add the Chaos Die'}<small>${s.staked ? 'Tap to take it out' : 'Once a round'}</small></button>` : ''}<div class="row">${R.possessed(s) ? '' : `<button data-do="untake">Not ${who}?</button>`}<button class="${motionSeen ? '' : 'go'}" data-do="roll">${motionSeen ? 'Tap to roll' : 'Roll'}</button></div></div>`;
   },
   council() {
     return `${top()}${board()}<div class="panel council"><h2>The Council meets!</h2><p class="hint">The fire wants feeding. Argue over who pays, then vote in secret.</p><div class="clock" id="clock" aria-hidden="true">${C.ARGUE}</div><p class="hint">Most votes: burns ${C.PAY}. A tie: nobody does.</p><button class="go" data-do="argued">Vote now</button></div>`;
@@ -245,7 +245,7 @@ const screens = {
     return `${top()}${board(who)}<div class="panel council"><p class="hint">Hand ${n} the phone</p><h2 id="head">Everybody, ${n}. Rude.</h2><p class="hint"><b>Fight:</b> one die, even odds. Win, and every voter burns ${C.BACKFIRE}. Lose, and you burn ${C.LOSE}.${short > 0 ? ` You're ${short} short, so you'd owe the fire.` : ''}</p><div class="row"><button data-do="settle">Pay up<small>Burn ${Math.min(C.PAY, have - 1)}</small></button><button class="go" data-do="fight">Fight<small>50/50</small></button></div></div>`;
   },
   choose() {
-    return `${top()}${board()}<div class="panel"><div class="cue" id="cue"><h2 id="head">Here they come</h2></div><div class="dice">${s.dice.map(() => `<div class="die hid">${tile('back')}</div>`).join('')}</div><div id="acts" style="min-height:92px"></div></div>`;
+    return `${top()}${board()}<div class="panel"><div class="cue" id="cue"><h2 id="head">Here they come</h2></div><div class="dice">${s.dice.map(() => `<div class="die hid">${tile('back')}</div>`).join('')}${s.chaos ? `<div class="die hid odd" id="odd">${tile('chaos')}</div>` : ''}</div><div id="acts" style="min-height:92px"></div></div>`;
   },
   over() {
     // Doubled points show their sum, so the score never looks like a mistake
@@ -389,6 +389,70 @@ function hurlIt(el = $('.throw')) { if (!hurl || hurl.on === null || !el) return
 function tick(secs, end) {
   let left = secs; const me = run; clearInterval(ticking);
   ticking = setInterval(() => { if (me !== run) return; if (paused()) return; left--; const c = $('#clock'); if (c) { c.textContent = Math.max(0, left); c.classList.toggle('late', left <= 3); } if (left > 0 && left <= 3) sfx.clack(0.8); if (left <= 0) { clearInterval(ticking); end(); } }, 1000);
+}
+
+// ---- the Chaos Die ----
+const TWIST = { double: 'Double trouble!', reverse: 'Reverse!', potato: 'Hot potato!', mercy: 'No mercy!' };
+// Every number this roll would change, as badges on the masks
+function forecast(moves) {
+  unpreview(); $('.board').classList.add('tally'); const by = new Map(); for (const [a, b] of moves) { by.set(a, (by.get(a) || 0) - 1); by.set(b, (by.get(b) || 0) + 1); }
+  for (const [k, n] of by) if (n) (k === 'fire' ? $('#fire') : $(`#seat${k}`)).insertAdjacentHTML('beforeend', `<em class="delta ${k === 'fire' ? (n > 0 ? 'down' : 'up') : n > 0 ? 'up' : 'down'}">${n > 0 ? '+' : '\u2212'}${Math.abs(n) * (k === 'fire' ? R.worth(s) : 1)}</em>`);
+}
+// What this roll does, in plain words
+function meaning() {
+  const me = s.turn, moves = R.chaosMoves(s), mine = moves.filter(([a]) => a === me).length, got = moves.filter(([a, b]) => b === me && a !== 'fire').length, loot = moves.filter(([a]) => a === 'fire').length, arrows = s.dice.filter((d) => d === 'left' || d === 'right').length, out = s.dice.some((d) => d !== 'keep');
+  const burns = s.dice.filter((d) => d === 'fire').length, prize = loot ? ` You rob the fire of <b>${loot}</b>.` : '';
+  if (s.chaos === 'double') return out ? `Every die counts twice. You lose <b>${mine === s.players[me].sparks ? `all ${mine}` : mine}</b>.` : loot ? `Every die counts twice.${prize}` : 'Twice nothing is still nothing.';
+  if (s.chaos === 'reverse') return !arrows ? `No arrows to turn around.${burns ? ` ${burns} still burn${burns > 1 ? '' : 's'}.` : prize}` : `Your arrows take instead of give. ${got ? `You grab <b>${got}</b>.` : 'But your neighbors have none to spare.'}${mine ? ` ${mine} still burn${mine > 1 ? '' : 's'}.` : ''}`;
+  if (s.chaos === 'potato') return !out ? `Nothing to pay, so nothing to throw.${prize}` : 'Nobody has a spark to spare. You pay.';
+  const hit = moves.filter(([a]) => a !== me && a !== 'fire').length; return `${hit ? `Everyone else burns <b>1</b>, but never their last.` : 'Everyone else is on their last spark.'}${mine ? ` You still lose ${mine}.` : prize}`;
+}
+// The Chaos Die lands last, after flickering through what it could be
+async function twist() {
+  const me = run, d = $('#odd'); if (s.potato !== null) { d.outerHTML = `<div class="die odd" id="odd">${tile(s.chaos, '')}</div>`; twisted(); return; }
+  if (!s.pushedNow) {
+    $('#head').textContent = 'And the Chaos Die...'; say($('#head').textContent); d.classList.add('shake');
+    for (let k = 0; k < 9; k++) { d.innerHTML = tile(R.CHAOS[k % 4], '???'); sfx.clack(0.5); if (!await pause(90 + k * 28, me)) return; }
+  }
+  d.className = 'die odd pop'; d.innerHTML = tile(s.chaos, 'Chaos'); thud('die'); sfx.wild(); burst(middle(d), 12, { up: 120, wide: 110, size: 22 }); $('#head').textContent = TWIST[s.chaos]; say(TWIST[s.chaos]);
+  if (await pause(700, me)) twisted();
+}
+const relabel = (f) => document.querySelectorAll('.die:not(.odd)').forEach((e, i) => { if (s.dice[i] === 'left' || s.dice[i] === 'right') e.querySelector('small').innerHTML = f(s.dice[i]); });
+function twisted() {
+  if (s.potato !== null) { unleash(); return; }   // closed halfway through: carry on
+  const who = R.catchers(s), me = run, push = R.canPush(s) ? '<button data-do="push">Strike a match<small>Reroll your dice</small></button>' : '';
+  if (s.chaos === 'reverse') relabel((d) => `From ${name(d === 'left' ? R.leftOf(s) : R.rightOf(s))}`);
+  $('#head').textContent = TWIST[s.chaos]; $('#acts').style.minHeight = 0;
+  $('#acts').innerHTML = `<p class="hint" id="tell">${who.length ? '' : meaning()}</p><div class="row">${push}${who.length ? '<button class="go" data-do="hurl" disabled>Pick a mask</button>' : `<button class="go" data-do="unleash">${s.chaos === 'mercy' ? 'Show no mercy' : 'Let it rip'}</button>`}</div>`;
+  if (!who.length) { forecast(R.chaosMoves(s)); say($('#tell').textContent); return; }
+  $('#odd').classList.add('throw'); unpreview(); say('Throw this roll at someone');
+  throwing(who, { word: 'Throw it', blank: () => { unpreview(); return 'Someone else pays for this roll. <b>Throw it at a mask!</b>'; },
+    tell: (i) => { const t = R.handOver(s, i), pays = R.chaosMoves(t).length; forecast(R.chaosMoves(t)); return `${name(i)} pays <b>${pays}</b>${pays < s.dice.filter((d) => d !== 'keep').length ? ', all but their last' : ''}.`; },
+    done: async (i, el) => { calmDown(); const [x, y] = middle($(`#seat${i}`)), r = el.getBoundingClientRect(), a = new DOMMatrix(getComputedStyle(el).transform); s = save.night = R.handOver(s, i); store(); $('#acts').innerHTML = ''; sfx.whoosh(0.6);
+      if (!calm) await el.animate([{ transform: getComputedStyle(el).transform }, { transform: `translate(${x - r.left - r.width / 2 + a.e}px,${y - r.top - r.height / 2 + a.f}px) rotate(260deg) scale(.6)` }], { duration: 420, easing: 'steps(9)' }).finished.catch(() => {});
+      el.style.transform = ''; if (me === run) unleash(); } });
+}
+// Puts the throwing away again
+function calmDown() { hurl = null; $('#odd')?.classList.remove('throw', 'held'); $('.board').classList.remove('picking'); document.querySelectorAll('.seat').forEach((e) => e.classList.remove('open', 'lit')); }
+// It all happens, one spark at a time, and then says who ended up with what
+async function unleash() {
+  if (s.phase !== 'choose' || !s.chaos || (s.potato === null && R.catchers(s).length)) return;
+  const me = run, after = R.settle(s), moves = R.chaosMoves(s), to = s.potato, place = (x) => (x === 'fire' ? $('#fire') : $(`#seat${x}`)), count = (x) => (x === 'fire' ? $('#burnt') : $(`#seat${x}>b`));
+  const tell = (t) => { $('#acts').innerHTML = `<p class="hint" id="tell">${t}</p>`; say($('#tell').textContent); };
+  $('.board').classList.add('chaotic'); if (to !== null) { relabel((d) => `To ${name(d === 'left' ? R.leftOf(s, to) : R.rightOf(s, to))}`); $('#head').textContent = `${s.players[to].name} pays!`; $(`#seat${to}`).classList.add('chosen'); tell(`They got your whole roll.`); } else tell(meaning());
+  forecast(moves); if (!await pause(to === null ? 500 : 1500, me)) return; unpreview();
+  document.querySelectorAll('.die:not(.odd)').forEach((e, i) => { if (s.dice[i] !== 'keep') e.classList.add('gone'); });
+  // The rest of the table burning at once is quicker, so it feels like one big whoosh
+  for (const [a, b] of moves) { fly(place(a), place(b), 0, count(a), count(b), () => { if (b === 'fire') flare(); }, { size: 70, ms: 750 }); if (!await pause(s.chaos === 'mercy' && a !== s.turn ? 260 : 620, me)) return; }
+  if (!await pause(moves.length ? 900 + (debt.some(Boolean) ? 900 : 0) : 300, me)) return;
+  const had = (i) => s.players[i].sparks, now = (i) => after.players[i].sparks, d = (i) => now(i) - had(i), i = s.turn;
+  if (to !== null) { react(to, 'angry', $(`#seat${i}`)); react(i, 'joy'); tell(`${name(to)} had ${had(to)}. Now <b>${now(to)}</b>. Thanks, ${name(i)}.`); }
+  else {
+    if (d(i)) react(i, d(i) > 0 ? 'joy' : 'sad'); else if (s.chaos === 'mercy') react(i, 'joy');
+    const hurt = s.players.map((_, k) => k).filter((k) => k !== i && d(k) < 0); if (hurt.length) react(hurt.reduce((x, y) => (had(y) > had(x) ? y : x)), 'angry', $(`#seat${i}`));
+    tell(`${name(i)} had ${had(i)}. ${d(i) ? `Now <b>${now(i)}</b>.` : `Still <b>${now(i)}</b>.`}${s.chaos === 'mercy' && hurt.length ? ` ${hurt.length} other${hurt.length > 1 ? 's' : ''} got burned.` : ''}`);
+  }
+  if (await pause(2600, me)) finishTurn(0);
 }
 
 // ---- the Council ----
@@ -558,7 +622,7 @@ async function doMeddle(side) {
 }
 
 async function reveal() {
-  const me = run, dice = [...document.querySelectorAll('.die')];
+  const me = run, dice = [...document.querySelectorAll('.die:not(.odd)')];
   for (let i = 0; i < dice.length; i++) {
     dice[i].classList.add('shake');
     await wait(i === dice.length - 1 ? 850 : 450);
@@ -570,6 +634,7 @@ async function reveal() {
   }
   await wait(350);
   if (me !== run) return;
+  if (s.chaos) { twist(); return; }
   const o = R.outcome(s), out = o.left + o.right + o.fire;
   const victim = s.players[s.turn].name, ghost = R.possessed(s);
   const head = R.canSpray(s) ? 'Ghost spray!' : o.steal ? (dice.length > 1 ? 'All sparks!' : 'A spark!') : out === 0 ? (ghost ? `${victim}'s untouchable.` : 'Untouchable.') : ghost ? `${victim} loses ${out}` : `You lose ${out}`;
@@ -606,8 +671,8 @@ function options() {
 // One match, two uses. Nobody should burn it by mistake, so it asks first.
 function askPush() {
   if (!R.canPush(s)) return;
-  motion.arm('off'); clearCue(); $('#head').innerHTML = 'Strike your <em class="only">ONLY</em> match?'; say('One match a round. Reroll everything, and the new roll stands'); sfx.breath();
-  $('#acts').innerHTML = `<div class="row strike"><button data-do="unpush">Save it</button><button class="go" data-do="repush">Reroll<small>All dice</small></button></div>`;
+  calmDown(); motion.arm('off'); clearCue(); $('#head').innerHTML = 'Strike your <em class="only">ONLY</em> match?'; say('One match a round. Reroll everything, and the new roll stands'); sfx.breath();
+  $('#acts').innerHTML = `<div class="row strike"><button data-do="unpush">Save it</button><button class="go" data-do="repush">Reroll<small>${s.chaos ? 'Chaos Die stays' : 'All dice'}</small></button></div>`;
 }
 function help() {
   if (!$('#acts') || $('#acts [data-do=send],#acts [data-do=repush]') || s.phase !== 'choose' || !WAYS.some((k) => R.outcome(s)[k] && !sent[k])) return;
@@ -702,7 +767,7 @@ function react(i, feeling, at) {
     const way = at && middle(at)[0] < here[0] ? -1 : 1;
     m.animate(POSES[feeling].map(([x, y, r, w, h]) => ({ transform: `translate(${x * way}%,${y}%) rotate(${r * way}deg) scale(${w},${h})`, easing: 'steps(2)' })), { duration: ACT });
     // Swell (gx and gy undo how scaling moves the seat's own centring), nudged inwards so nobody leaves the table or the screen
-    const r = seat.getBoundingClientRect(), b = $('.board,.duelling').getBoundingClientRect(), big = s.phase === 'showdown' ? 1 : s.phase === 'wild' ? 1.2 : (i === s.turn ? 1.32 : 1.7) - (s.players.length > 5 ? 0.12 : 0), gx = r.width * (big - 1) / 2, gy = r.height * (big - 1) / 2;
+    const r = seat.getBoundingClientRect(), b = $('.board,.duelling').getBoundingClientRect(), big = s.phase === 'showdown' ? 1 : s.phase === 'wild' || s.chaos ? 1.2 : (i === s.turn ? 1.32 : 1.7) - (s.players.length > 5 ? 0.12 : 0), gx = r.width * (big - 1) / 2, gy = r.height * (big - 1) / 2;
     const nudge = (lo, hi) => Math.max(0, lo) - Math.max(0, hi), dx = nudge(b.left + 6 - r.left + gx, r.right + gx - b.right + 6), dy = nudge(b.top - r.top + gy + 20, r.bottom + gy - b.bottom);
     const on = { scale: big, translate: `${dx + gx}px ${dy + gy}px` }, off = { scale: 1, translate: '0px 0px' };
     seat.animate([{ ...off }, { ...on, offset: 0.12 }, { ...on, offset: 0.86 }, { ...off }].map((k) => ({ ...k, easing: 'steps(3)' })), { duration: ACT });
@@ -885,7 +950,7 @@ const acts = {
   },
   bin(b) { const f = b.dataset.f; if (b.textContent !== 'Really?') { picker(f); return; } F.remove(f); save.faces = F.fill(save.faces, save.names.length); store(); render(); picker(); },
   spray(b) { doSpray(+b.dataset.i); }, mic() { $('#how').textContent = 'Say yes to the microphone'; hear(); }, pinch() { blowOut(); },
-  take() { holder = s.phase === 'invaded' ? s.hauntedBy : s.turn; set(R.take(s, rng)); }, untake() { if (s.phase === 'shake') set(R.untake(s)); }, flick() { doFlick([1, -0.25], 0, 0.9 + Math.random() * 1.3); }, toss() { doToss([1, -0.25], 0, 0.9 + Math.random() * 1.3); }, again() { again = true; duelTurn(); }, hold() { if (R.canHold(s)) { s = save.night = R.hold(s); store(); duelTurn(); } }, meddle(b) { doMeddle(b.dataset.i === '' ? null : +b.dataset.i); }, roll() { doRoll(); }, push() { askPush(); }, unpush() { $('#head').textContent = `You lose ${s.dice.filter((d) => d !== 'keep').length}`; options(); }, repush() { doRoll(true); },
+  take() { holder = s.phase === 'invaded' ? s.hauntedBy : s.turn; set(R.take(s, rng)); }, untake() { if (s.phase === 'shake') set(R.untake(s)); }, flick() { doFlick([1, -0.25], 0, 0.9 + Math.random() * 1.3); }, toss() { doToss([1, -0.25], 0, 0.9 + Math.random() * 1.3); }, again() { again = true; duelTurn(); }, hold() { if (R.canHold(s)) { s = save.night = R.hold(s); store(); duelTurn(); } }, meddle(b) { doMeddle(b.dataset.i === '' ? null : +b.dataset.i); }, roll() { doRoll(); }, push() { askPush(); }, stake() { const go = () => { set(R.stake(s)); if (s.staked) { sfx.clack(1); say('The Chaos Die is in'); } else sfx.pat(); }; if (R.canStake(s)) { if (save.seen.chaos) go(); else teach('chaos', {}, go); } }, unleash() { unleash(); }, unpush() { if (s.chaos) { twisted(); return; } $('#head').textContent = `You lose ${s.dice.filter((d) => d !== 'keep').length}`; options(); }, repush() { doRoll(true); },
   keep() { $('#acts').innerHTML = ''; if (R.outcome(s).steal) heist(true); else { unpreview(); react(s.turn, 'joy'); finishTurn(1500); } }, async send() {
     // One at a time, so everyone gets their moment
     const me = run, o = R.outcome(s); motion.arm('off'); $('#acts').innerHTML = '';
@@ -895,7 +960,7 @@ const acts = {
   settle() { const { who } = C.tally(s); holder = who; $('.row').remove(); const me = run, k = burnThem(); react(who, 'sad'); $('#head').textContent = 'Very noble.'; wait(700 + k * 150 + ACT).then(() => { if (me === run) set(C.pay(s)); }); },
   fight() { holder = C.tally(s).who; set(C.fight(s)); }, dare() { doDare(); },
   how() {
-    menu.innerHTML = `<h2>How to play</h2><ul><li><b>Goal:</b> be the last one lit and win the fire.</li><li>Roll a die per spark, up to 3. <b>Spark:</b> keep. <b>Arrow:</b> pass. <b>Flame:</b> burn. Swipe or tilt to send.</li><li><b>All sparks:</b> steal one from the fire, or spray a ghost out.</li><li><b>Your match:</b> one a round, to reroll all your dice.</li><li><b>No sparks?</b> You're a ghost. Haunt rolls until someone revives you.</li><li><b>The fire roars</b> about two laps in. Now 3 sides burn, not 1.</li><li><b>The Council:</b> last round (and 3rd of 5). A secret vote: most votes burns 2. If everyone else picks you, fight back. Any debt burns your next sparks.</li><li><b>Wild turn:</b> flick three cubes. Who does what to whom?</li><li><b>Showdown:</b> the last two flick a 20-sided die, two tries each. Highest wins the fire.</li><li>The last round counts double.</li></ul><div class="row"><button data-do="replay">Replay tips</button><button class="go" data-do="close">Got it</button></div>`;
+    menu.innerHTML = `<h2>How to play</h2><ul><li><b>Goal:</b> be the last one lit and win the fire.</li><li>Roll a die per spark, up to 3. <b>Spark:</b> keep. <b>Arrow:</b> pass. <b>Flame:</b> burn. Swipe or tilt to send.</li><li><b>All sparks:</b> steal one from the fire, or spray a ghost out.</li><li><b>Your match:</b> one a round, to reroll all your dice.</li><li><b>Chaos Die:</b> one a round. It bends your whole roll.</li><li><b>No sparks?</b> You're a ghost. Haunt rolls until someone revives you.</li><li><b>The fire roars</b> about two laps in. Now 3 sides burn, not 1.</li><li><b>The Council:</b> a secret vote. Most votes burns 2. If everyone picks you, fight back.</li><li><b>Wild turn:</b> flick three cubes. Who does what to whom?</li><li><b>Showdown:</b> last two flick a 20-sided die. Highest wins the fire.</li><li>The last round counts double.</li></ul><div class="row"><button data-do="replay">Replay tips</button><button class="go" data-do="close">Got it</button></div>`;
     if (!menu.open) menu.showModal();
   },
   menu() {
