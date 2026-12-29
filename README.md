@@ -35,3 +35,5 @@ For a new version, change `package.json` and `js/version.js`.
 - The menu has a switch for The Host. With The Host off, the rules go back to being read aloud by a player.
 - The recordings were made with Qwen3-TTS (Apache 2.0): the voice was designed from a written description, then every line was recorded to match that sample. No real person's voice was used.
 - Changing a line means changing the script, `js/lines.js` and recording it again. Deploys must include the `voice/` folder.
+
+What each die does is written once, in `js/dice.js`, and shown on the phones: before you roll with the Chaos Die, during wild turns, and in the cheat sheet.

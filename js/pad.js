@@ -1,7 +1,8 @@
 // A player's phone. It holds no rules: it shows what the TV says this player may do, and sends back what they did.
 import { connect } from './net.js';
 import { CODE, cleanName, seated } from './guests.js';
-import { ANIMALS, mask, img, tile, phone } from './art.js';
+import { ANIMALS, mask, img, tile, icon, phone } from './art.js';
+import { PLAIN, CHAOS, WILD, meaning } from './dice.js';
 import * as F from './faces.js';
 import { createMotion } from './motion.js';
 import { swipeWay } from './swipe.js';
@@ -75,6 +76,7 @@ function heard(n) {
 }
 const canVote = () => !now.vote.done.includes(seat) && !!now.folk[seat];
 function alertMe() {
+  if (menu.open && menu.querySelector('.cheat')) menu.close();   // reading time is over
   const f = $('#flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); sfx.wild(); buzz([200, 90, 200, 90, 400]); $('#say').textContent = 'Your turn';
 }
 
@@ -85,6 +87,13 @@ const btn = (b) => `<button class="${b.go ? 'go' : ''}" data-k="${esc(b.k)}" dat
 const buttons = (list = now.btns) => (list.length ? `<div class="btns ${list.length === 2 ? 'two2' : ''}">${list.map(btn).join('')}</div>` : '');
 const heckles = () => `<div class="heckles">${[['joy', 'Cheer'], ['angry', 'Boo'], ['sad', 'Sob'], ['mallow', 'Marshmallow']].map(([k, t]) => `<button data-cheer="${k}">${k === 'mallow' ? '<i class="mallow"></i>' : seat >= 0 ? face(seat, k) : ''}${t}</button>`).join('')}</div>`;
 const card = (h, p = '') => `<div class="card"><h2>${h}</h2>${p ? `<p>${p}</p>` : ''}</div>`;
+// The sides of each die, spelled out
+const pip = (k) => `<span class="pip">${tile(k === 'burn' ? 'fire' : k, '')}</span>`, line = (k, name, text) => `<li>${pip(k)}<p><b>${name}:</b> ${text}</p></li>`;
+const chaosList = () => `<ul class="sides">${Object.entries(CHAOS).map(([k, c]) => line(k, c.name, c.you)).join('')}</ul>`;
+const chaosBox = () => `<div class="odds2"><h3>Chaos Die: luck picks one</h3>${chaosList()}</div>`;
+const deeds = () => `<div class="deeds">${Object.entries(WILD).map(([k, [n]]) => `<div class="${now.deed ? (now.deed === k ? 'hit' : 'miss') : ''}">${icon(k === 'burn' ? 'fire' : k)}<span>${n}</span></div>`).join('')}</div>`;
+const cheatBtn = '<button class="ask" data-cheat>What do the dice do?</button>';
+const cheat = () => `<div class="cheat"><h2>The dice</h2><h3>Your dice</h3><ul class="sides">${PLAIN.map((x) => line(...x)).join('')}${line('keep', 'All sparks', 'rob the fire or spray a ghost.')}</ul><h3>The Chaos Die</h3><p>Yours to add once a round. Luck picks the side. It never takes anyone else's last spark.</p>${chaosList()}<h3>Wild turn cubes</h3><p>These turn up by surprise. One cube picks who, one picks to whom, and this one picks what:</p><ul class="sides">${Object.entries(WILD).map(([k, [n, t]]) => line(k, n, t)).join('')}</ul></div><button class="go" data-close>Got it</button>`;
 const WAIT = { roar: 'The fire roars!', council: 'The Council meets!', slips: 'Eyes on the TV', over: 'Round over', done: 'Game over', final: 'Final round!', tour: 'Rules time' };
 
 function body() {
@@ -95,14 +104,16 @@ function body() {
     const list = now.vote.to.filter((i) => i !== seat);
     return `${card('Who burns?', 'Only you can see this.')}<div class="picks" style="--n:2">${list.map((i) => `<button data-pick="${i}" aria-pressed="${picked === i}">${face(i)}<span>${esc(now.folk[i].name)}</span><small>${now.folk[i].sparks} sparks</small></button>`).join('')}</div><div class="btns"><button class="go" data-vote ${picked === null ? 'disabled' : ''}>${picked === null ? 'Pick someone' : `Burn ${esc(now.folk[picked].name)}`}</button></div>`;
   }
-  if (!mine) return `${lone ? face(now.lone, 'happy', 'hero2') : ''}${card(lone ? `${esc(lone.name)}'s turn` : WAIT[now.view] || 'Eyes on the TV', p && !p.sparks && now.room === 'game' ? (p.out ? "Sprayed out until next round. Heckling's still allowed." : "You're a ghost. Be patient. Be petty.") : 'Meanwhile, be unhelpful:')}${heckles()}`;
+  const wild = now.view === 'wild', twist = CHAOS[now.twist];
+  if (!mine) return `${wild ? '' : lone ? face(now.lone, 'happy', 'hero2') : ''}${wild ? card(esc(now.head) || 'Wild turn!', now.deed ? '' : `${esc(lone?.name || 'Someone')} flicks. One of these happens:`) + deeds() : twist && lone ? card(twist.shout, esc(meaning(now.twist, lone.name))) : card(lone ? `${esc(lone.name)}'s turn` : WAIT[now.view] || 'Eyes on the TV', p && !p.sparks && now.room === 'game' ? (p.out ? "Sprayed out until next round. Heckling's still allowed." : "You're a ghost. Be patient. Be petty.") : 'Meanwhile, be unhelpful:')}${heckles()}${now.room === 'game' ? cheatBtn : ''}`;
   const help = now.stuck && lone ? `<p class="bad">Playing for ${esc(lone.name)}, whose phone fell asleep</p>` : '';
-  if (now.aim.length) return `${help}${card('Who pays for it?', 'Pick someone, then throw.')}<div class="picks" style="--n:2">${now.aim.map((i) => `<button data-aim="${i}" aria-pressed="${now.on === i}">${face(i)}<span>${esc(now.folk[i].name)}</span><small>${now.folk[i].sparks} sparks</small></button>`).join('')}</div><div class="btns"><button class="go" data-throw ${now.on < 0 ? 'disabled' : ''}>Throw it</button></div>${buttons()}`;
-  if (now.mode === 'shake') return `${help}${phone('shake')}${card(motionSeen ? 'Shake it!' : 'Your roll!', now.view === 'verdict' ? esc(now.hint) : motionSeen ? 'Like you mean it.' : '')}${buttons(now.btns.map((b) => (motionSeen && ['roll', 'dare'].includes(b.k) ? { ...b, t: 'Tap to roll', go: false } : b)))}`;
+  if (now.aim.length) return `${help}${card(twist?.shout || 'Who pays for it?', 'Pick who pays for your roll, then throw.')}<div class="picks" style="--n:2">${now.aim.map((i) => `<button data-aim="${i}" aria-pressed="${now.on === i}">${face(i)}<span>${esc(now.folk[i].name)}</span><small>${now.folk[i].sparks} sparks</small></button>`).join('')}</div><div class="btns"><button class="go" data-throw ${now.on < 0 ? 'disabled' : ''}>Throw it</button></div>${buttons()}`;
+  const risky = now.btns.some((b) => b.k === 'stake');
+  if (now.mode === 'shake') return `${help}${risky ? '' : phone('shake')}${card(motionSeen ? 'Shake it!' : 'Your roll!', now.view === 'verdict' ? esc(now.hint) : motionSeen ? 'Like you mean it.' : '')}${risky ? chaosBox() : ''}${buttons(now.btns.map((b) => (motionSeen && ['roll', 'dare'].includes(b.k) ? { ...b, t: 'Tap to roll', go: false } : b)))}`;
   if (now.mode === 'swipe') return `${help}${card(esc(now.head) || 'Send them', `Swipe${motionSeen ? ' or tilt' : ''} to send your sparks.`)}<div class="surface"><div class="arrows">${['left', 'fire', 'right'].map((k) => (now.ways.includes(k) ? tile(k, '') : '')).join('')}</div></div>${buttons()}`;
-  if (now.mode === 'flick') return `${help}${card(esc(now.head), esc(now.hint))}<div class="surface"><b>Flick here!</b></div>${buttons()}`;
+  if (now.mode === 'flick') return `${help}${card(esc(now.head), esc(now.hint))}${wild ? deeds() : ''}<div class="surface"><b>Flick here!</b></div>${buttons()}`;
   if (now.mode === 'blow') return `${help}${face(seat < 0 ? 0 : seat, 'worried', 'hero2', true)}${card(esc(now.head), blowing ? 'Blow on the phone!' : esc(now.hint))}<div class="btns">${blowing ? '' : '<button class="go" data-blow>Blow it out</button>'}${now.btns.map((b) => btn({ ...b, t: 'Pinch it out', go: !!blowing })).join('')}</div>`;
-  return `${help}${now.btns.length || now.head ? card(esc(now.head) || 'Your move', now.tip ? "It's all on the TV." : now.btns.length ? '' : 'Watch the TV.') : card('Eyes on the TV')}${buttons()}`;
+  return `${help}${now.btns.length || now.head ? card(esc(now.head) || 'Your move', now.tip ? "It's all on the TV." : twist ? meaning(now.twist) : now.btns.length ? '' : 'Watch the TV.') : card('Eyes on the TV')}${buttons()}`;
 }
 let drawn = '';
 function draw() {
@@ -154,7 +165,8 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset; if (!('mk' in d)) sfx.press();
   if ('join' in d) join(); else if ('look' in d) picker(); else if ('face' in d) wear(d.face); else if ('close' in d) menu.close();
   else if ('make' in d) { menu.close(); const back = page; page = 'maker'; drawn = ''; app.innerHTML = makerHtml(esc(me.name || 'you')); app.querySelector('[data-do=home]').onclick = () => { closeMaker(); page = back; draw(); }; startMaker({ rustle: sfx.slap, onSave: (m) => { F.add(m); closeMaker(); page = back; wear(m.id); } }); }
-  else if ('menu' in d) { menu.innerHTML = `<h2>Room ${esc(code)}</h2>${now?.room === 'lobby' ? '<button data-look>Change mask</button>' : ''}<button data-sound>Sound: ${me.sound ? 'on' : 'off'}</button><button data-leave>Leave the game</button><button class="go" data-close>Back</button>`; menu.showModal(); }
+  else if ('menu' in d) { menu.innerHTML = `<h2>Room ${esc(code)}</h2>${now?.room === 'lobby' ? '<button data-look>Change mask</button>' : ''}${now?.room === 'game' ? cheatBtn : ''}<button data-sound>Sound: ${me.sound ? 'on' : 'off'}</button><button data-leave>Leave the game</button><button class="go" data-close>Back</button>`; menu.showModal(); }
+  else if ('cheat' in d) { menu.innerHTML = cheat(); if (!menu.open) menu.showModal(); menu.scrollTop = 0; }
   else if ('sound' in d) { me.sound = !me.sound; setSound(me.sound); store(); b.textContent = `Sound: ${me.sound ? 'on' : 'off'}`; } else if ('leave' in d) { menu.close(); leave(); }
   else if ('cheer' in d) { send({ g: 'cheer', k: d.cheer }); document.querySelectorAll('[data-cheer]').forEach((x) => { x.disabled = true; setTimeout(() => { x.disabled = false; }, 1300); }); }
   else if ('pick' in d) { picked = +d.pick; draw(); } else if ('vote' in d) { if (picked !== null) { send({ g: 'vote', i: picked }); b.disabled = true; } }

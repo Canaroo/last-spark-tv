@@ -16,6 +16,7 @@ import { makerHtml, startMaker, closeMaker, inkOld } from './maker.js';
 import { createBlow, listen } from './blow.js';
 import { sfx, wake, setSound, setBuzz, fireBed } from './feel.js';
 import { headlines, words as roastOf } from './headlines.js';
+import { CHAOS } from './dice.js';
 import { createHost } from './host.js';
 import { VERSION } from './version.js';
 
@@ -292,7 +293,7 @@ document.fonts.ready.then(() => spread());
 // The panel growing or shrinking moves the seats, so look again
 const boardSize = new ResizeObserver(() => spread());
 function render() {
-  if (!screens[page]) page = 'home';
+  if (!screens[page]) page = 'home'; landed = '';
   run++; motion.arm('off'); hush?.(); hush = null; swipe = null; app.classList.remove('swipes'); closeMaker(); clearInterval(heart); clearInterval(ticking); hurl = null; debt = s ? s.players.map((p) => p.owes || 0) : []; clearTimeout(lazy); sent = {}; $('#fly').replaceChildren();
   const view = atHome ? page : s.phase, duel = !atHome && view === 'showdown';
   document.body.classList.toggle('duel', duel || (view === 'slips' && !atHome && !!s.council.ready)); document.body.classList.toggle('roaring', !atHome && !!s.roaring && view !== 'done');
@@ -423,7 +424,8 @@ function tick(secs, end) {
 }
 
 // ---- the Chaos Die ----
-const TWIST = { double: 'Double trouble!', reverse: 'Reverse!', potato: 'Hot potato!', mercy: 'No mercy!' };
+const TWIST = Object.fromEntries(Object.entries(CHAOS).map(([k, c]) => [k, c.shout]));
+let landed = '';   // the Chaos Die's side, once everyone can see it
 // Every number this roll would change, as badges on the masks
 function forecast(moves) {
   unpreview(); $('.board').classList.add('tally'); const by = new Map(); for (const [a, b] of moves) { by.set(a, (by.get(a) || 0) - 1); by.set(b, (by.get(b) || 0) + 1); }
@@ -445,11 +447,12 @@ async function twist() {
     $('#head').textContent = 'And the Chaos Die...'; say($('#head').textContent); d.classList.add('shake');
     for (let k = 0; k < 9; k++) { d.innerHTML = tile(R.CHAOS[k % 4], '???'); sfx.clack(0.5); if (!await pause(90 + k * 28, me)) return; }
   }
-  d.className = 'die odd pop'; d.innerHTML = tile(s.chaos, 'Chaos'); thud('die'); sfx.wild(); burst(middle(d), 12, { up: 120, wide: 110, size: 22 }); host.say(`odd.${s.chaos}`); $('#head').textContent = TWIST[s.chaos]; say(TWIST[s.chaos]);
+  landed = s.chaos; d.className = 'die odd pop'; d.innerHTML = tile(s.chaos, 'Chaos'); thud('die'); sfx.wild(); burst(middle(d), 12, { up: 120, wide: 110, size: 22 }); host.say(`odd.${s.chaos}`); $('#head').textContent = TWIST[s.chaos]; say(TWIST[s.chaos]);
   if (await pause(700, me)) twisted();
 }
 const relabel = (f) => document.querySelectorAll('.die:not(.odd)').forEach((e, i) => { if (s.dice[i] === 'left' || s.dice[i] === 'right') e.querySelector('small').innerHTML = f(s.dice[i]); });
 function twisted() {
+  landed = s.chaos;
   if (s.potato !== null) { unleash(); return; }   // closed halfway through: carry on
   const who = R.catchers(s), me = run, push = R.canPush(s) ? '<button data-do="push">Strike a match<small>Reroll your dice</small></button>' : '';
   if (s.chaos === 'reverse') relabel((d) => fitted('From', d === 'left' ? R.leftOf(s) : R.rightOf(s), d));
@@ -1094,6 +1097,7 @@ function mirror() {
     mode: q && (has('roll') || has('dare')) ? 'shake' : q && app.classList.contains('swipes') ? 'swipe' : q && (has('flick') || has('toss')) ? 'flick' : q && has('pinch') ? 'blow' : '',
     ways: q && app.classList.contains('swipes') ? WAYS.filter((k) => R.outcome(s)[k] && !sent[k]) : [],
     aim: q && hurl && !hurl.held ? hurl.ids : [], on: hurl?.on ?? -1, throwing: !!$('[data-do=hurl]') && !$('[data-do=hurl]')?.disabled,
+    twist: atHome ? '' : landed, deed: view === 'wild' && (!nextLot() || $('#lot-what')?.classList.contains('done')) ? s.wild.what : '',
     vote: view === 'ballot' ? { to: C.targets(s), done: Object.keys(ballots).map(Number) } : null,
     round: P ? s.round : 0, rounds: P ? s.rounds : rounds(), fire: P ? prize() : 0,
     folk: (atHome ? here().map((p, i) => ({ uid: p.uid, name: p.name, face: save.faces[i] || '', sparks: 3, score: 0 })) : P.map((p, i) => ({ uid: s.uids?.[i] || '', name: p.name, face: p.face, sparks: +($(`#seat${i}>b:not(.gone)`)?.textContent || p.sparks) || 0, score: p.score, match: !p.pushed, chaos: !p.wildcard, out: R.banished(s, i) }))),
