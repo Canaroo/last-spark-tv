@@ -39,3 +39,9 @@ test('the four counters', () => {
   k(0).sparks = 1; k(1).sparks = 0; k(2).sparks = 5; s.dice = ['left']; s.someoneOut = true; let q = R.settle(s); assert.equal(q.players[1].revived, 1); assert.equal(q.players[0].firsts, 0, 'someone was out before');
   s.someoneOut = false; k(1).sparks = 2; q = R.settle(s); assert.equal(q.players[0].firsts, 1); assert.equal(q.someoneOut, true); assert.equal(q.players[1].revived, 0);
 });
+
+test("points from half the fire count towards a last-round comeback", () => {
+  const s = R.newNight(['A', 'B', 'C', 'D'], 3); s.round = 3; s.phase = 'done'; [20, 4, 5, 3].forEach((v, i) => { s.players[i].score = v; });
+  s.result = { winner: 0, gains: [10, 0, 0, 0].map((fire, i) => ({ fire, half: i === 2 ? 5 : 0, ghost: 0 })) };
+  assert.equal(merits(s)[2].climb.n, 2);
+});

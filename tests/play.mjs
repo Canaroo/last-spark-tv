@@ -422,7 +422,7 @@ const met = new Set(), card = async (p, id, says) => {
 const quiet = async (p, why) => { await p.waitForTimeout(250); assert.equal(await p.locator('#tip[open]').count(), 0, why); };
 for (const [w, h, n, who] of [[412, 839, 4, ['Maya', 'Sam', 'Jo', 'Al']], [360, 640, 8, Array(8).fill('Christopher')]]) {
   met.clear(); p = await open(w, h, { deviceScaleFactor: 2, reducedMotion: 'reduce' }, true); await seats(p, n); for (let i = 0; i < n; i++) await p.fill(`#name${i}`, who[i]); await tap(p, 'begin');
-  await card(p, 'start', /last player with a spark wins/); await learn(p); await p.reload(); await tap(p, 'resume'); await quiet(p, 'once is enough'); await tap(p, 'take');
+  await card(p, 'start', /last two lit fight for the fire/); await learn(p); await p.reload(); await tap(p, 'resume'); await quiet(p, 'once is enough'); await tap(p, 'take');
   await card(p, 'roll', /goes to that neighbor/); if (w === 412) { await move(p, 'shake', 700); await move(p, 'still', 500); assert.equal((await night(p)).phase, 'shake', 'no rolling behind the card'); } await learn(p);
   const base = { turns: 6, roarAt: 99, fire: 4, hauntedBy: null, invader: null, pushedNow: false, turn: 0 };
   await jump(p, { ...base, phase: 'choose', dice: ['left', 'fire', 'right'] }); await card(p, 'match', /don't have to take this roll/); if (w === 412) { await move(p, 'left', 600); assert.equal((await night(p)).phase, 'choose', 'no tilting behind the card'); } await learn(p); await p.waitForSelector('[data-do=push]');
@@ -507,13 +507,13 @@ for (const [w, h, n, moves] of [[412, 839, 4, false], [360, 640, 8, true], [412,
   const drag = async (dx, dy, { hold, from = '.dice' } = {}) => { const b = await p.locator(from).boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2; await touch('touchStart', x, y); for (let k = 1; k <= 8; k++) { await touch('touchMove', x + dx * k / 8, y + dy * k / 8); await p.waitForTimeout(12); } if (hold) await hold(); await touch('touchEnd'); };
   const base = { phase: 'choose', turn: 0, turns: 3, roarAt: 99, hauntedBy: null, pushed: false, fire: 0, sparks: { 0: 5, 1: 3, 2: 3 } }, ready = () => p.waitForSelector('#how'), id = `${w}-${n}`;
   await jump(p, { ...base, dice: ['left', 'fire', 'right'] }); if (moves) await move(p, 'still', 100); await ready();
-  assert.match(await p.textContent('#how'), moves ? /^Swipe left, or tilt$/ : /^Swipe left$/); assert.equal(await p.locator('[data-do=send]').count(), moves ? 0 : 1); await p.waitForTimeout(700); await fits(p, `swipe ${id}`); await p.screenshot({ path: `${out}s1-${id}.png` });
+  assert.equal(await p.textContent('#head'), moves ? 'Swipe or tilt left' : 'Swipe left'); assert.match(await p.textContent('#how'), / gets 1\. ./); assert.equal(await p.locator('[data-do=send]').count(), moves ? 0 : 1); await p.waitForTimeout(700); await fits(p, `swipe ${id}`); await p.screenshot({ path: `${out}s1-${id}.png` });
   // A tap, a wobble and a swipe down send nothing, and neither does one that starts on a button
   await drag(9, -9); await drag(0, 60); await drag(-120, 0, { from: '[data-do=push]' }); assert.equal(await p.locator('.die.gone').count(), 0);
   // Any order. The dice follow the finger and the one who'd get them lights up; coming back sends nothing
   await drag(0, -110, { hold: async () => { assert.equal(await p.locator('.die.led').count(), 1); assert.equal(await p.locator('#fire.wanted').count(), 1); await p.screenshot({ path: `${out}s2-${id}.png` }); } });
   await p.waitForSelector('#fire.surge', { timeout: 2000 }); assert.equal(await p.locator('.die.gone').count(), 1); assert.equal(await p.locator('.led,.wanted').count(), 0);
-  await drag(-90, 0, { hold: async () => { assert.equal(await p.locator('.seat.wanted').count(), 1); } }); assert.equal(await p.locator('.die.gone').count(), 2); assert.match(await p.textContent('#how'), /^Swipe right/);
+  await drag(-90, 0, { hold: async () => { assert.equal(await p.locator('.seat.wanted').count(), 1); } }); assert.equal(await p.locator('.die.gone').count(), 2); assert.match(await p.textContent('#head'), /^Swipe (or tilt )?right$/);
   await drag(-90, 0); assert.match(await p.textContent('#head'), /^Other way!/); assert.equal((await night(p)).phase, 'choose'); await p.screenshot({ path: `${out}s3-${id}.png` });
   if (moves) { await move(p, 'still', 700); await move(p, 'right', 500); } else await drag(90, 0);   // and tilting still finishes the job
   await phase(p, 'pass'); const t = await night(p); assert.deepEqual([t.players[0].sparks, t.players[1].sparks + t.players[n - 1].sparks, t.fire], [2, 8, 1]);
