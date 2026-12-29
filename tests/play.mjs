@@ -337,7 +337,7 @@ for (const [w, h, n] of [[412, 839, 4], [412, 839, 8], [360, 640, 8]]) {
   const look = async (what) => { const long = await wordy(p); assert.deepEqual(long, [], `${what}: more than five words`); const r = await legible(p); count += r.length; assert.ok(r.length > 1, what); for (const t of r) if (t.contrast < 4.5 || t.busy > 12 || t.size < 16) weak.push(`${what} ${w}x${h} ${n}p: "${t.text}" contrast ${t.contrast}, busy ${t.busy}, size ${t.size}`); await p.screenshot({ path: `${out}clear-${what}-${w}-${n}.png` }); };
   await look('home'); await seats(p, n);
   for (let i = 0; i < n; i++) await p.fill(`#name${i}`, ['Maya', 'Sam', 'Jo', 'Grandma', 'Al', 'Uncle Rob', 'Christopher', 'Bea'][i]);
-  await look('camp'); await tap(p, 'pick', 0); await look('picker'); await tap(p, 'close'); await settled(p); await p.click('[data-do=begin]'); for (let k = 0; k < 6; k++) { await look(`rules${k + 1}`); await p.click('.tour .go'); } await look('pass'); await tap(p, 'take'); await look('shake');
+  await look('camp'); await tap(p, 'pick', 0); await look('picker'); await tap(p, 'close'); await settled(p); await p.click('[data-do=begin]'); for (let k = 0; k < 7; k++) { await look(`rules${k + 1}`); await p.click('.tour .go'); } await look('pass'); await tap(p, 'take'); await look('shake');
   await jump(p, { phase: 'choose', turns: 3, dice: ['left', 'fire', 'right'], fire: 3 }); await p.waitForSelector('[data-do=send]'); await look('choose');
   await tap(p, 'push'); await look('strike'); for (const chaos of ['mercy', 'potato']) { await jump(p, { chaos, potato: null, pushedNow: true }); await p.waitForSelector('#tell'); await p.waitForTimeout(900); await look(chaos); } await jump(p, { chaos: null, pushedNow: false });
   { const votes = Array(n).fill(null), hot = { round: 5, rounds: 5, turns: 20, roaring: true, pushedNow: false }; await p.evaluate(() => { const v = JSON.parse(localStorage['last-spark-1']); v.night.players[2].owes = 2; localStorage['last-spark-1'] = JSON.stringify(v); }); await jump(p, { ...hot, phase: 'council', council: { votes, fight: false, die: null } }); await look('council'); await jump(p, { phase: 'ballot' }); await look('ballotpass'); await tap(p, 'unseal'); await p.waitForTimeout(150); await look('ballot');
@@ -403,7 +403,7 @@ if (part === 'tips') {
 // Someone new at the table: the rules go round, a page each, before the first round
 for (const [w, h, n] of [[412, 839, 3], [360, 640, 8]]) {
   const p = await open(w, h, {}, true), who = n === 8 ? Array.from({ length: 8 }, (_, i) => `Christophe${i}`) : ['Maya', 'Sam', 'Jo']; await seats(p, n); for (const [i, x] of who.entries()) await p.fill(`#name${i}`, x); await settled(p); await p.click('[data-do=begin]');
-  for (let k = 0; k < 6; k++) {
+  for (let k = 0; k < 7; k++) {
     await p.waitForSelector(`.dots i:nth-child(${k + 1}).on`); await p.waitForTimeout(150); assert.match(await p.textContent('.reader'), new RegExp(who[k % n])); assert.deepEqual(await wordy(p), []);
     assert.deepEqual(await p.evaluate(() => { const l = document.querySelector('.leaf'), g = document.querySelector('.tour .go').getBoundingClientRect(); return [l.scrollHeight > l.clientHeight + 1, g.bottom > innerHeight, [...document.querySelectorAll('.tour img')].some((i) => !i.complete || !i.naturalWidth)]; }), [false, false, false], `page ${k + 1} at ${w}`);
     if (k === 1) { await p.click('.tour [data-i="-1"]'); await p.waitForSelector('.dots i:nth-child(1).on'); await p.click('.tour .go'); }
@@ -422,7 +422,7 @@ const met = new Set(), card = async (p, id, says) => {
 const quiet = async (p, why) => { await p.waitForTimeout(250); assert.equal(await p.locator('#tip[open]').count(), 0, why); };
 for (const [w, h, n, who] of [[412, 839, 4, ['Maya', 'Sam', 'Jo', 'Al']], [360, 640, 8, Array(8).fill('Christopher')]]) {
   met.clear(); p = await open(w, h, { deviceScaleFactor: 2, reducedMotion: 'reduce' }, true); await seats(p, n); for (let i = 0; i < n; i++) await p.fill(`#name${i}`, who[i]); await tap(p, 'begin');
-  await card(p, 'start', /last two lit fight for the fire/); await learn(p); await p.reload(); await tap(p, 'resume'); await quiet(p, 'once is enough'); await tap(p, 'take');
+  await card(p, 'start', /last two lit fight for the fire/); await learn(p); await p.reload(); await tap(p, 'resume'); await card(p, 'round', /Not one lap of the table.*two candles are lit.*everyone relights/); await learn(p); await p.reload(); await tap(p, 'resume'); await quiet(p, 'once is enough'); assert.match(await p.textContent('.lit'), /^[48] still lit\. Round ends at 2\.$/); await tap(p, 'take');
   await card(p, 'roll', /goes to that neighbor/); if (w === 412) { await move(p, 'shake', 700); await move(p, 'still', 500); assert.equal((await night(p)).phase, 'shake', 'no rolling behind the card'); } await learn(p);
   const base = { turns: 6, roarAt: 99, fire: 4, hauntedBy: null, invader: null, pushedNow: false, turn: 0 };
   await jump(p, { ...base, phase: 'choose', dice: ['left', 'fire', 'right'] }); await card(p, 'match', /don't have to take this roll/); if (w === 412) { await move(p, 'left', 600); assert.equal((await night(p)).phase, 'choose', 'no tilting behind the card'); } await learn(p); await p.waitForSelector('[data-do=push]');

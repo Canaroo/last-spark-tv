@@ -46,7 +46,7 @@ const joke = (pool) => { const q = quip(pool, save.said, rng); save.said = q.use
 const say = (t) => { $('#say').textContent = t; };
 
 // ---- first-time cards ----
-const picture = (k) => (k === 'fire' ? tile('fire', '') : k === 'match' ? img(k) : k === 'can' ? img('spray') : k === 'spark' ? img('token') : k === 'dice' ? tile('back', '') : k === 'skull' ? tile('mercy', '') : k === 'haunt' ? img('ghost') : tile(k, ''));
+const picture = (k) => (k === 'fire' ? tile('fire', '') : k === 'match' ? img(k) : k === 'can' ? img('spray') : k === 'crown' || k === 'candle' ? img(k, 'aid') : k === 'spark' ? img('token') : k === 'dice' ? tile('back', '') : k === 'skull' ? tile('mercy', '') : k === 'haunt' ? img('ghost') : tile(k, ''));
 const art = { fire: () => `<div class="fire">${bonfire(14)}</div>`, wild: () => ['back', 'steal', 'back'].map((f) => `<span class="deed">${icon(f)}</span>`).join(''), duel: () => s.duel.who.map((i) => pm(i, 'angry')).join('<b>vs</b>') };
 const rows = (list) => (list ? `<ul>${list.map(([k, t]) => `<li><span>${picture(k)}</span><p>${t}</p></li>`).join('')}</ul>` : '');
 // Shows a card the first time, and carries on when it's closed. Every time after that it carries straight on.
@@ -226,7 +226,7 @@ const screens = {
   },
   pass() {
     const p = s.players[s.turn];
-    return `<div class="wash" style="--c:${F.washOf(s.players[s.turn].face, s.turn)}"></div>${top()}<div class="poster pass"><div class="sheet"><p>Pass to</p><h2>${name(s.turn)}</h2></div>${handed(s.turn, pm(s.turn, mood(p), 'arrive', true))}<p class="holds"><b>${p.sparks}</b><span class="tag">${p.sparks === 1 ? 'spark' : 'sparks'} left</span></p><button class="go" data-do="take">I'm ${name(s.turn)}</button></div>`;
+    return `<div class="wash" style="--c:${F.washOf(s.players[s.turn].face, s.turn)}"></div>${top()}<div class="poster pass"><div class="sheet"><p>Pass to</p><h2>${name(s.turn)}</h2></div>${handed(s.turn, pm(s.turn, mood(p), 'arrive', true))}<p class="holds"><b>${p.sparks}</b><span class="tag">${p.sparks === 1 ? 'spark' : 'sparks'} left</span></p><p class="lit">${R.alive(s) === 3 ? '3 still lit. <b>Next out ends it!</b>' : `${R.alive(s)} still lit. <b>Round ends at 2.</b>`}</p><button class="go" data-do="take">I'm ${name(s.turn)}</button></div>`;
   },
   maker: () => makerHtml(esc(save.names[editing].trim() || `Player ${editing + 1}`)),
   snuff() {
@@ -268,7 +268,7 @@ const screens = {
     const { winner, gains } = s.result, m = R.worth(s), won = (n, what) => (m > 1 ? `${what} ${n / m} &times; ${m} = <b>${n}</b>` : `+${n} ${{ Fire: 'from the fire', 'Half the fire': 'for second place' }[what] || 'for backing the winner'}`), order = s.players.map((_, i) => i).sort((a, b) => s.players[b].score - s.players[a].score);
     return `${top()}<div class="panel full">${pm(winner, 'champ', 'hero', true)}<h2>${name(winner)} wins the round!</h2>
     <ul class="score">${order.map((i) => `<li class="${i === winner ? 'win' : ''}">${pm(i)}<span>${name(i)}<small>${[gains[i].fire && won(gains[i].fire, 'Fire'), gains[i].half && won(gains[i].half, 'Half the fire'), gains[i].ghost && won(gains[i].ghost, 'Haunting')].filter(Boolean).join(m > 1 ? '<br>' : ', ') || 'Nothing this time'}</small></span><b>${s.players[i].score}</b></li>`).join('')}</ul>
-    <button class="go" data-do="next">${s.round === s.rounds ? 'Crown the champion' : s.round + 1 === s.rounds ? 'Final round: double points' : 'Next round'}</button></div>`;
+    <button class="go" data-do="next">${s.round === s.rounds ? 'Crown the champion' : s.round + 1 === s.rounds ? 'Final round: double points' : 'Next round'}${s.round < s.rounds ? "<small>Everyone's back to 3 sparks</small>" : ''}</button></div>`;
   },
   done() {
     const ch = R.champions(s), P = s.players, g = R.grudges(s)[0], order = P.map((_, i) => i).sort((x, y) => P[y].score - P[x].score);
@@ -307,7 +307,9 @@ function render() {
   // The panel only slides in when the screen really changes.
   app.classList.toggle('still', view === shown || (view === 'choose' && shown === 'shake')); shown = view;
   if (view === 'shake' || (view === 'wild' && !nextLot())) walkRing();
-  if (view === 'pass' && !s.turns) { if (s.round === 1) seatedTurn = null; teach('start'); }
+  if (view === 'pass' && !s.turns) { if (s.round === 1) seatedTurn = null; }
+  // What a round is comes one card later for anyone who skipped the rules, and right away for anyone who read them before it was there
+  if (view === 'pass') { if (!s.turns && !save.seen.start) teach('start'); else teach('round', { rounds: s.rounds }); }
   if (view === 'showdown') {
     die = createD20($('#d20')); again = false; const { duel: d } = s, last = d.rolls[d.up] ?? d.rolls[1 - d.up]; if (last) die.show(last); else die.draw();
     if (d.done) conclude(); else { duelTurn(); if (!d.tries[0]) { sfx.wild(); say('Showdown'); } teach('duel', { ghosts: s.players.length > 2 }); }
@@ -975,7 +977,7 @@ const acts = {
   rounds(b) { save.rounds = +b.dataset.r; store(); render(); },
   // Anyone new at the table means the rules get read out before the game starts
   begin() { if (called().some((n) => !save.knows.includes(n.toLowerCase()))) { leaf = 0; askMotion(); go('tour'); } else acts.light(); },
-  leaf(b) { leaf = Math.max(0, leaf + +b.dataset.i); if (leaf < TOUR(rounds()).length) { sfx.slide(); render(); return; } Object.assign(save.seen, { start: true, roll: true }); acts.light(); },
+  leaf(b) { leaf = Math.max(0, leaf + +b.dataset.i); if (leaf < TOUR(rounds()).length) { sfx.slide(); render(); return; } Object.assign(save.seen, { start: true, round: true, roll: true }); acts.light(); },
   light() {
     const names = called(); save.knows = [...new Set([...save.knows, ...names.map((n) => n.toLowerCase())])].slice(-60); page = 'home';
     atHome = false; holder = null; stayAwake(); const n = R.newNight(names, rounds()); n.players.forEach((p, i) => { p.face = save.faces[i]; }); set(n); askMotion();
@@ -999,7 +1001,7 @@ const acts = {
   settle() { const { who } = C.tally(s); holder = who; $('.row').remove(); const me = run, k = burnThem(); react(who, 'sad'); $('#head').textContent = 'Very noble.'; wait(700 + k * 150 + ACT).then(() => { if (me === run) set(C.pay(s)); }); },
   fight() { holder = C.tally(s).who; set(C.fight(s)); }, dare() { doDare(); },
   how() {
-    menu.innerHTML = `<h2>How to play</h2><ul><li><b>Goal:</b> be the last one lit and win the fire.</li><li>Roll a die per spark, up to 3. <b>Spark:</b> keep. <b>Arrow:</b> pass. <b>Flame:</b> burn. Swipe or tilt to send.</li><li><b>All sparks:</b> steal one from the fire, or spray a ghost out.</li><li><b>Your match:</b> one a round, to reroll all your dice.</li><li><b>Chaos Die:</b> one a round. It bends your whole roll.</li><li><b>No sparks?</b> You're a ghost. Haunt rolls until someone revives you.</li><li><b>The fire roars</b> about two laps in. Now 3 sides burn, not 1.</li><li><b>The Council:</b> a secret vote. Most votes burns 2. If everyone picks you, fight back.</li><li><b>Wild turn:</b> flick three cubes. Who does what to whom?</li><li><b>Showdown:</b> last two flick a 20-sided die. Highest wins the fire, second gets half.</li><li>The last round counts double.</li></ul><div class="row"><button data-do="replay">Replay tips</button><button class="go" data-do="close">Got it</button></div>`;
+    menu.innerHTML = `<h2>How to play</h2><ul><li><b>A round</b> isn't one lap. It ends when only two are still lit.</li><li>Roll a die per spark, up to 3. <b>Spark:</b> keep. <b>Arrow:</b> pass. <b>Flame:</b> burn. Swipe or tilt to send.</li><li><b>All sparks:</b> steal one from the fire, or spray a ghost out.</li><li><b>Your match:</b> one a round, to reroll all your dice.</li><li><b>Chaos Die:</b> one a round. It bends your whole roll.</li><li><b>No sparks?</b> You're a ghost. Haunt rolls till you're revived.</li><li><b>The fire roars</b> about two laps in. Now 3 sides burn, not 1.</li><li><b>The Council:</b> a secret vote. Most votes burns 2.</li><li><b>Wild turn:</b> flick three cubes. Who does what to whom?</li><li><b>Showdown:</b> those two flick a 20-sided die. Highest wins the fire, second gets half.</li><li>Then all relight. Most points wins. The last round counts double.</li></ul><div class="row"><button data-do="replay">Replay tips</button><button class="go" data-do="close">Got it</button></div>`;
     if (!menu.open) menu.showModal();
   },
   menu() {

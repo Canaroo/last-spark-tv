@@ -371,3 +371,7 @@ html,body,#app{overflow-x:clip}
 @media(max-height:680px){.hint:has(+.strike){font-size:17px;line-height:1.15}}
 @media(max-height:600px){.panel:has(.strike) .die:not(.odd) i{width:46px;height:46px}.panel:has(.strike) h2{font-size:26px}}
 @media(max-height:600px){.hint{font-size:16px;line-height:1.2}}
+/* How far off the end of the round is */
+.lit{margin:0;padding:3px 11px;letter-spacing:-.01em;border-radius:var(--cut);background:var(--ink);color:#fff;font-size:18px;line-height:1.4}.lit b{color:var(--yellow);white-space:nowrap}
+.panel.full>.go{flex:none}@media(max-width:340px){.poster.pass h2{font-size:43px}}@media(max-height:600px){.poster.pass .hand .mask{width:124px;height:124px}.poster.pass .holds b{min-width:62px;height:62px;font-size:46px}.lit{font-size:17px}}
+@media(max-height:680px){#menu li{line-height:1.12}#menu li+li{margin-top:2px}}

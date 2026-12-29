@@ -1,5 +1,5 @@
 // Fresh files when online, the last copy when offline.
-const CACHE = 'last-spark-22';
+const CACHE = 'last-spark-23';
 const FILES = [
   './', 'manifest.webmanifest', 'css/style.css', 'fonts/grandstander.woff2',
   'fonts/londrina-solid-latin-900-normal.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'js/aim.js',
