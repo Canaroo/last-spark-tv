@@ -14,8 +14,9 @@ Last Spark already has what its closest relatives lack: choices, comebacks and a
 
 ## How this was done
 
-- **Other games:** web searches of reviews, rules pages and publishers. Most of those sites are blocked from this
-  workspace, so I read search summaries of them, not the full pages. The article on waiting is the one I read in full.
+- **Other games:** I read these in full: the Left Center Right study, Mattel's UNO No Mercy rules, reviews of Flip 7,
+  Diamant and Incan Gold, and the article on waiting. Qwixx, Zombie Dice, King of Tokyo, Mario Party and Exploding
+  Kittens come from search summaries only.
 - **Our game:** 2,500 simulated games per table size on the real rules, and 5,000 to 9,000 for the seat checks.
 - **Minutes are estimates.** I assumed a time for each step (6 seconds to pass the phone, for example). Trust the
   comparisons more than the totals. For 8 players my estimate is 42 minutes and the home screen says about 25, so
@@ -27,9 +28,9 @@ Last Spark already has what its closest relatives lack: choices, comebacks and a
 | Game | What makes it work | Where it falls short | What it means for us |
 |---|---|---|---|
 | **Left Center Right** | Learned in a minute. Being out of chips doesn't put you out. | [No decisions at all](https://arxiv.org/html/2407.05069v1). | We kept the comeback and added choices. Keep the simplicity. |
-| **UNO Show 'Em No Mercy** | Big, mean, obvious swings: [stacked penalties and hand swaps](https://officialgamerules.org/game-rules/uno-show-em-no-mercy/). | [25 cards and you're out](https://rulespal.com/uno-show-em-no-mercy/rulebook). One buyer found it [too fast for younger players](https://www.staples.com/ptd/review/24621134). | The Chaos Die covers this. We don't need more. |
-| **Flip 7** (2025 [Spiel des Jahres finalist](https://www.spiel-des-jahres.de/en/?p=31102)) | One question, "one more card?", and just [three action cards](https://gamerules.com/rules/flip-7/). About 20 minutes. | Light on strategy. | Very few special things is enough for a hit. |
-| **Incan Gold / Diamant** | [Everyone decides stay or leave together](https://opinionatedgamers.com/2011/11/22/incan-gold-review/). | Still mostly luck. | Nobody waits. This is our biggest gap. |
+| **UNO Show 'Em No Mercy** | Big, mean, obvious swings: [stacked penalties and hand swaps](https://service.mattel.com/instruction_sheets/HVW18-Eng.pdf). Everyone watches for a missed "UNO!" | 25 cards and you're out. One buyer found it [too fast for younger players](https://www.staples.com/ptd/review/24621134). | The Chaos Die covers the swings. The shout is worth borrowing. |
+| **Flip 7** (2025 [Spiel des Jahres finalist](https://www.spiel-des-jahres.de/en/?p=31102)) | One question, "one more card?", and just [three action cards](https://www.meeplemountain.com/reviews/flip-7). Anyone who doesn't bust scores, every round. | Almost entirely chance. | Few special things, and points for more than one person. |
+| **Incan Gold / Diamant** | [Everyone decides stay or leave together](https://opinionatedgamers.com/2011/11/22/incan-gold-review/). Reviewers found it [as fast with eight players as with three](https://www.shutupandsitdown.com/review-diamant/), and full of table talk. | Not much strategy. | Nobody waits. This is our biggest gap. |
 | **Qwixx** | [Everyone takes part in every roll](https://www.lib.uidaho.edu/games/items/games_0142.html). | Quieter, less social. | Give people a job on other players' turns. |
 | **Zombie Dice** | [About 10 minutes](https://www.tabletopgaming.co.uk/?p=508), easy to teach. | Some reviewers see almost no decisions. | Short games forgive a lot of luck. |
 | **King of Tokyo** | Loud dice fights, about 30 minutes. | [Being knocked out is a common complaint](https://boardgamereview.co.uk/game-reviews/king-of-tokyo-2nd-edition-review/). | Our ghosts already address this. |
@@ -45,9 +46,11 @@ Two ideas run through all of it:
 ## What Last Spark already gets right
 
 - **More choice than Left Center Right:** the match, the Chaos Die, the all-sparks choice and the vote.
-- **Shorter rounds:** a 5-player round takes about 17 rolls. Left Center Right takes about 40.
+- **Shorter rounds:** a 5-player round takes about 17 rolls. Left Center Right takes about 40
+  (a [published study](https://arxiv.org/html/2407.05069v2) says 50 turns, counting players with no chips, and my simulation agrees).
 - **Real comebacks:** with 5 players, 29% of round winners had been a ghost earlier in that round.
-- **Fair seats:** every seat wins within about 3% of its fair share.
+- **Fair seats:** every seat wins within about 3% of its fair share. In three-player Left Center Right the best seat
+  wins 36.5% of games and the worst 30.7%.
 - **A peak at the end:** every round finishes on a showdown.
 
 ## The gaps
@@ -90,6 +93,9 @@ showdown within minutes. Each is simple. Together they aren't "easy to remember"
 | Players who finish on 0 points | 5.4 | 3.4 |
 | Games that end in a tie | 2% | 12% |
 
+- **What the others do:** in Flip 7 and Diamant several people can score each round, and neither doubles the last one.
+- **The case against:** one Incan Gold reviewer says kids love it because one lucky round can put them back in the game.
+  Doubling does that too. But our prize already varies a lot, and the leader would still be caught about a third of the time.
 - **Trade-offs:** the final round loses its "double points" drama, and ties for champion become more common at big tables.
 - **Middle option:** keep the double and add only the runner-up prize. Fewer people finish on 0 (3.4), but the last
   round still decides 90% of 8-player games.
@@ -99,7 +105,8 @@ showdown within minutes. Each is simple. Together they aren't "easy to remember"
 - **Rule:** when you drop to one spark, shout "Last spark!" If someone else shouts it first, you lose your match.
 - **Why:** it's UNO's best habit, and it's the name of the game. Everyone has a reason to watch every roll.
 - **How often:** about 3 times a round with 4 players and 9 with 8 players.
-- **On the phone:** a "Caught!" button for a few seconds. The table settles any argument.
+- **On the phone:** a "Caught!" button that lasts until the next player rolls, the same cut-off UNO uses. The table
+  settles any argument.
 - **Risk:** at big tables it may come up too often. Someone who has already used their match has nothing to lose.
 
 ### 3. Bring features in round by round
@@ -115,6 +122,14 @@ showdown within minutes. Each is simple. Together they aren't "easy to remember"
 - **Why:** games run roughly 5 to 10% shorter, and seats stay fair (within 5%).
 - **Don't go further:** halving the wait saved more time, but with 8 players seats then ranged from 12% below to 12%
   above their fair share.
+
+### One to think about: point instead of voting in secret
+
+- **Rule:** at the Council, the phone counts "3, 2, 1, point!" and everyone points at once.
+- **Why:** one Incan Gold fan swapped the cards for hand signals on a count of three, and says it keeps everyone focused
+  and the game moving. It would also save passing the phone to every voter.
+- **Trade-off:** you'd lose the secret slips and the slow reveal, which you asked for and which work well. I'd only try
+  it if the Council drags with six or more.
 
 ## What I would leave out
 
