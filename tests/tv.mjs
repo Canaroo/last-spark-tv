@@ -62,7 +62,7 @@ async function sound(p, name, floor) {
 }
 
 if (part === 'hands') {
-  const t = await TV(), P = []; for (let i = 0; i < 4; i++) P.push(await join(t.code, i)); await says(P[0], /boss/); await says(P[1], /You're in/); await start(P);
+  const t = await TV(), P = []; for (let i = 0; i < 4; i++) P.push(await join(t.code, i)); await says(P[0], /boss/); await says(P[1], /You're in/); await P[0].evaluate(() => { document.querySelector('[data-k=rounds][data-i="3"]').click(); document.querySelector('[data-k=begin]').click(); }); await P[0].click('[data-k=light]'); assert.equal((await night(t)).rounds, 3, 'two quick presses both count');
   await says(P[0], /Your roll/); await says(P[1], /Maya's turn/); assert.equal(await P[1].locator('[data-k]').count(), 0, 'nobody else gets a button');
   // Someone sneaky sends a roll anyway
   await P[1].evaluate(async (c) => { await fetch('/_db', { method: 'POST', body: JSON.stringify({ op: 'set', path: `rooms/${c}/moves/x1`, val: { uid: localStorage.uid, g: 'do', k: 'roll', i: '' }, uid: localStorage.uid }) }); }, t.code); await t.waitForTimeout(500); assert.equal((await night(t)).phase, 'shake', 'out of turn is ignored');

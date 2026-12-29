@@ -79,3 +79,4 @@
 .tv .fighter .tag,.tv .poster .tag{max-width:none!important;overflow:visible;font-size:calc(30*var(--u))}.tv .sofar b{font-size:calc(32*var(--u))}.tv .duelling .fighter{flex:0 0 auto;min-width:17vw}
 .tv .roasts li,.tv .many .roasts li{grid-template:'m w s' auto 'm l s' auto 'm c s' auto/calc(76*var(--u)) 1fr auto;align-content:center;column-gap:calc(16*var(--u));padding:calc(5*var(--u)) calc(10*var(--u))}.tv .roasts .mask,.tv .many .roasts .mask{width:calc(72*var(--u));height:calc(72*var(--u))}.tv .roasts .label,body.tv .roasts .label{font-size:calc(27*var(--u));justify-self:start;padding:0 calc(12*var(--u))}.tv .many .roasts p{grid-area:c;background:none}
 .tv .snuff{gap:calc(40*var(--u));padding-top:calc(74*var(--u))}.tv .snuff h2{font-size:calc(92*var(--u))}.tv .snuff .last{height:calc(250*var(--u));align-items:flex-end}.tv .snuff .last .mask{width:calc(220*var(--u));height:calc(220*var(--u))}
+.tv .invite .local{font-size:calc(20*var(--u));min-height:0}

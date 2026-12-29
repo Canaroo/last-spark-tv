@@ -17,7 +17,7 @@ try { me = { ...me, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { /* fir
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(me)); } catch { /* private mode */ } };
 setSound(me.sound); setBuzz(true);
 
-let net = null, code = '', page = 'join', trouble = '', joining = false, seats = [], now = null, seat = -1, mine = false, stops = [], motionSeen = false, picked = null, pressedAt = 0, blowing = null, typed = '', armed = '';
+let net = null, code = '', page = 'join', trouble = '', joining = false, seats = [], now = null, seat = -1, mine = false, stops = [], motionSeen = false, picked = null, pressedAt = 0, blowing = null, typed = '', armed = '', pressed = '';
 const asked = location.search.slice(1).toUpperCase().slice(0, 4); if (CODE.test(asked)) typed = asked;
 const room = (p) => `rooms/${code}/${p}`;
 const send = (m) => net.push(room('moves'), { uid: net.uid, ...m }).catch(() => {});
@@ -159,8 +159,8 @@ document.addEventListener('click', (e) => {
   else if ('cheer' in d) { send({ g: 'cheer', k: d.cheer }); document.querySelectorAll('[data-cheer]').forEach((x) => { x.disabled = true; setTimeout(() => { x.disabled = false; }, 1300); }); }
   else if ('pick' in d) { picked = +d.pick; draw(); } else if ('vote' in d) { if (picked !== null) { send({ g: 'vote', i: picked }); b.disabled = true; } }
   else if ('aim' in d) send({ g: 'aim', i: +d.aim }); else if ('throw' in d) { send({ g: 'throw' }); b.disabled = true; } else if ('blow' in d) blow();
-  // One press, one move: a second tap waits until the TV has answered
-  else if ('k' in d) { if (performance.now() - pressedAt < 1200 && pressedAt) return; pressedAt = performance.now(); send({ g: 'do', k: d.k, i: d.i }); }
+  // One press, one move: tapping the same button again waits until the TV has answered
+  else if ('k' in d) { const what = `${d.k} ${d.i}`; if (what === pressed && pressedAt && performance.now() - pressedAt < 1200) return; pressed = what; pressedAt = performance.now(); send({ g: 'do', k: d.k, i: d.i }); }
 });
 document.addEventListener('input', (e) => { if (e.target.id === 'name') { me.name = e.target.value; store(); } if (e.target.id === 'code') { e.target.value = e.target.value.toUpperCase(); typed = e.target.value; } });
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && page === 'join') { e.preventDefault(); join(); } });
