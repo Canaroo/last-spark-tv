@@ -98,7 +98,7 @@ if (part === 'night') {
       const all = q('[data-k]').filter((b) => b.dataset.k !== 'home'), go = all.filter((b) => b.classList.contains('go')); hit(go.length && Math.random() < 0.7 ? go : all);
     }))); await t.waitForTimeout(120);
   }
-  assert.ok(seen.has('showdown') && seen.has('over')); await t.waitForTimeout(900); await t.screenshot({ path: `${out}night-done.png` }); await Promise.all(P.map((p) => says(p, /Again|Game over|heat|TV/))); console.log(`ok a whole game: ${[...seen].join(', ')}`);
+  assert.ok(seen.has('showdown') && seen.has('over')); await Promise.all(P.map((p) => p.waitForSelector('[data-k=rematch],[data-k=hurry]'))); await P[0].click('[data-k=hurry]', { timeout: 1500 }).catch(() => {}); await P[0].waitForSelector('[data-k=home]'); await t.waitForTimeout(900); await t.screenshot({ path: `${out}night-done.png` }); await Promise.all(P.map((p) => says(p, /Again|Game over|heat|TV/))); await P[0].click('[data-k=home]'); await t.waitForSelector('.lobby'); await t.click('[data-do=shut]'); await says(P[1], /put the fire out/, '.join'); console.log(`ok a whole game: ${[...seen].join(', ')}`);
 }
 if (part === 'small' || part === 'crowd') {
   const n = part === 'crowd' ? 8 : 3, size = part === 'crowd' ? [1920, 1080] : [1366, 640], floor = Math.floor(size[1] / 720 * 20), t = await TV(size), P = []; await sound(t, 'empty', floor);

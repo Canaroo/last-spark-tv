@@ -1070,7 +1070,7 @@ function mirror() {
   if (!room) return;
   let who = actors(); const lone = who.length === 1 ? who[0] : null, stuck = lone !== null && !awake(lone), P = atHome ? null : s.players;
   if (stuck) who = (atHome ? here() : P).map((_, i) => i).filter(awake);
-  const view = atHome ? page : s.phase, btns = pressable().map((b) => ({ k: b.dataset.do, i: b.dataset.i ?? '', t: plain({ textContent: [...b.childNodes].filter((n) => n.nodeName !== 'SMALL').map((n) => n.textContent).join(' ') }).slice(0, 60), s: plain(b.querySelector('small')).slice(0, 60), go: b.classList.contains('go') || view === 'shake' && b.dataset.do === 'roll', on: b.getAttribute('aria-pressed') === 'true', off: b.disabled }));
+  const view = atHome ? page : s.phase, btns = roasting ? [{ k: 'hurry', i: '', t: 'Hurry it up', s: '', go: true, on: false, off: false }] : (busy && !tip.open ? [] : pressable()).map((b) => ({ k: b.dataset.do, i: b.dataset.i ?? '', t: plain({ textContent: [...b.childNodes].filter((n) => n.nodeName !== 'SMALL').map((n) => n.textContent).join(' ') }).slice(0, 60), s: plain(b.querySelector('small')).slice(0, 60), go: b.classList.contains('go') || view === 'shake' && b.dataset.do === 'roll', on: b.getAttribute('aria-pressed') === 'true', off: b.disabled }));
   const has = (k) => btns.some((b) => b.k === k), q = !tip.open && !atHome, head = plain(tip.open ? tip.querySelector('h2') : $('#head,.poster h2,.leaf h2,.panel h2')), hint = tip.open ? '' : plain($('#how,#tell,#does,#acts .hint'));
   const now = {
     id: `${run}.${++told}`, view, room: atHome ? 'lobby' : 'game', who, lone: lone ?? -1, stuck, head, hint, btns, tip: tip.open,
@@ -1086,7 +1086,7 @@ function mirror() {
 }
 new MutationObserver(() => mirror()).observe(app, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['disabled', 'aria-pressed', 'class'] });
 new MutationObserver(() => mirror()).observe(tip, { attributes: true, childList: true });
-setInterval(mirror, 1500);
+setInterval(mirror, 400);
 
 // A move from somebody's phone. Only the one whose go it is gets to do anything but cheer.
 const cheered = new Map(); let joltAt = 0;
@@ -1095,6 +1095,7 @@ function hear2(uid, m) {
   if (m.g === 'cheer') { if (Date.now() - (cheered.get(uid) || 0) > 1200) { cheered.set(uid, Date.now()); cheer(i, m.k); } return; }
   if (m.g === 'vote') { voted(i, +m.i); return; }
   const lone = actors(), ok = lone.includes(i) || (lone.length === 1 && !awake(lone[0])); if (!ok) return;
+  if (m.g === 'do' && m.k === 'hurry') { roasting?.(); return; }   // only ever skips the credits, however late it lands
   if (m.g === 'do') { const b = pressable().find((e) => e.dataset.do === m.k && (e.dataset.i ?? '') === String(m.i ?? '')); if (b && !b.disabled) b.click(); return; }
   if (tip.open || atHome) return;
   if (m.g === 'shake') { if (s.phase === 'verdict') doDare(); else if (s.phase === 'shake') doRoll(); return; }
