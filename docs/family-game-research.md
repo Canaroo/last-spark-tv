@@ -1,6 +1,9 @@
 # Last Spark next to other family games
 
-December 2026, version 0.20.0. Nothing here has been built yet.
+December 2026, written about version 0.20.0.
+
+**Decided for 0.21.0:** second place gets half the fire (the final round still counts double), and the rules are read out
+before round one. **Turned down:** shouting "Last spark!", bringing features in by round, and an earlier roar.
 
 ## The short version
 

@@ -265,17 +265,21 @@ export function snuffed(s) { need(s, 'snuff'); return { ...s, phase: s.then }; }
 
 export function roared(s) { need(s, 'roar'); return { ...s, phase: 'pass' }; }
 
+// Whoever loses the showdown still takes half the fire, rounded down.
+export const half = (s) => Math.floor(s.fire / 2);
+
 function finish(s) {
   const winner = s.players.findIndex((p) => p.sparks > 0);
-  const m = worth(s), b = s.duel?.backed;
+  const m = worth(s), b = s.duel?.backed, second = s.duel ? s.duel.who.find((i) => i !== winner) : -1;
   const gains = s.players.map((_, i) => ({
     fire: i === winner ? s.fire * m : 0,
+    half: i === second ? half(s) * m : 0,
     ghost: b?.ghost === i && s.duel.who[b.side] === winner ? BACKING * m : 0,
   }));
   return {
     ...s, phase: 'over', result: { winner, gains },
     players: s.players.map((p, i) => ({
-      ...p, score: p.score + gains[i].fire + gains[i].ghost,
+      ...p, score: p.score + gains[i].fire + gains[i].half + gains[i].ghost,
       wins: p.wins + (i === winner ? 1 : 0), called: p.called + (gains[i].ghost ? 1 : 0), misled: (p.misled || 0) + (b?.ghost === i && !gains[i].ghost ? 1 : 0),
     })),
   };

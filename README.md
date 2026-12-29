@@ -28,7 +28,7 @@ The numbers are at the top of `js/rules.js`; run `npm run simulate` after changi
   it swoops to the player, and only then does their number go up. About 8 seconds, on purpose.
 - **The showdown:** when two are left, one 20-sided die (`js/d20.js`) settles it, flicked like the wild cubes. Whoever has
   fewer sparks goes first: one roll, and one more if they want it, but they must keep that. The other gets two tries to beat
-  it. A tie loses, except that a 20 answers a 20. Going first wins 50.7% of the time. The winner takes the fire. At the end a
+  it. A tie loses, except that a 20 answers a 20. Going first wins 50.7% of the time. The winner takes the fire and second place scores half of it, rounded down. At the end a
   ghost may barge in and back a side, which rolls the other side's number again: 2 points if their side wins (doubled in the
   last round), or they can stay out of it.
 - **Wild turns** replace the dice with three cubes to flick, which make a sentence: who, does what, to whom (`js/cube.js`).
@@ -43,6 +43,11 @@ The numbers are at the top of `js/rules.js`; run `npm run simulate` after changi
   burns 2, never the last spark; a tie burns nobody. If everyone else agrees (4+ players), the target may fight on one die:
   win and each voter burns 1, lose and they burn 3. What they can't cover is `owes`: the next sparks they get burn. The
   debt goes when they run out of sparks or the round ends.
+
+## The rules, before the first round
+
+If anyone at the table is new to this phone (`save.knows`), the rules go round first: six short pages (`TOUR` in `js/tips.js`),
+each read aloud by the next player before passing the phone. "Skip rules" is always there. Change a rule, change its page.
 
 ## Learning as you go
 

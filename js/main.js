@@ -6,7 +6,7 @@ import * as C from './council.js';
 import { createD20 } from './d20.js';
 import { lit } from './aim.js';
 import { swipeWay } from './swipe.js';
-import { card, IDS } from './tips.js';
+import { card, IDS, TOUR } from './tips.js';
 import * as F from './faces.js';
 import { makerHtml, startMaker, closeMaker, inkOld } from './maker.js';
 import { createBlow, listen } from './blow.js';
@@ -26,6 +26,7 @@ let save = { names: ['', '', '', ''], faces: [], mic: null, rounds: 0, sound: tr
 try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { /* start fresh */ }
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* private mode */ } };
 save.seen ??= {};   // the first-time cards already shown
+save.knows ??= [];   // who has heard the rules on this phone
 save.buzz ??= save.sound;   // one switch used to do both
 setSound(save.sound); setBuzz(save.buzz);
 
@@ -43,14 +44,15 @@ const pm = (i, ...a) => mask(F.look(s.players[i].face, i), a[0], a[1], a[2], i);
 const say = (t) => { $('#say').textContent = t; };
 
 // ---- first-time cards ----
-const picture = (k) => (k === 'fire' ? tile('fire', '') : k === 'match' ? img(k) : k === 'can' ? img('spray') : k === 'spark' ? img('token') : k === 'dice' ? tile('back', '') : k === 'haunt' ? img('ghost') : tile(k, ''));
+const picture = (k) => (k === 'fire' ? tile('fire', '') : k === 'match' ? img(k) : k === 'can' ? img('spray') : k === 'spark' ? img('token') : k === 'dice' ? tile('back', '') : k === 'skull' ? tile('mercy', '') : k === 'haunt' ? img('ghost') : tile(k, ''));
 const art = { fire: () => `<div class="fire">${bonfire(14)}</div>`, wild: () => ['back', 'steal', 'back'].map((f) => `<span class="deed">${icon(f)}</span>`).join(''), duel: () => s.duel.who.map((i) => pm(i, 'angry')).join('<b>vs</b>') };
+const rows = (list) => (list ? `<ul>${list.map(([k, t]) => `<li><span>${picture(k)}</span><p>${t}</p></li>`).join('')}</ul>` : '');
 // Shows a card the first time, and carries on when it's closed. Every time after that it carries straight on.
 let onward = null;
 function teach(id, about, then = () => {}) {
   if (save.seen[id]) { then(); return; }
   const me = run, c = card(id, about); onward = () => { save.seen[id] = true; store(); if (me === run) then(); };
-  tip.innerHTML = `<div class="shown">${c.mask ? pm(about.i, c.mask, '', true) : c.pic ? art[c.pic]?.() ?? img({ spark: 'token', can: 'spray' }[c.pic] || c.pic) : ''}</div><h2>${c.title}</h2><p>${c.text}</p>${c.list ? `<ul>${c.list.map(([k, t]) => `<li><span>${picture(k)}</span><p>${t}</p></li>`).join('')}</ul>` : ''}${c.after ? `<p>${c.after}</p>` : ''}<button class="go" data-do="learned">${c.go}</button>`;
+  tip.innerHTML = `<div class="shown">${c.mask ? pm(about.i, c.mask, '', true) : c.pic ? art[c.pic]?.() ?? img({ spark: 'token', can: 'spray' }[c.pic] || c.pic) : ''}</div><h2>${c.title}</h2><p>${c.text}</p>${rows(c.list)}${c.after ? `<p>${c.after}</p>` : ''}<button class="go" data-do="learned">${c.go}</button>`;
   if (!tip.open) { tip.showModal(); sfx.slap(); } tip.scrollTop = 0; say(tip.querySelector('h2').textContent);
 }
 const lesson = (id, about) => new Promise((done) => { teach(id, about, done); });
@@ -110,7 +112,7 @@ const spot = (steps, n = s.players.length) => {
 const seatsRound = (i, turn) => (i - turn + s.players.length) % s.players.length;
 const heat = (n) => n + (s.roaring ? 7 : 0);
 // What the fire is worth to whoever's last, in points
-const prize = () => s.fire * R.worth(s);
+const prize = () => s.fire * R.worth(s), second = () => R.half(s) * R.worth(s);
 function board(at = s.turn) {
   return `<div class="board ${s.players.length > 5 ? 'crowd' : ''}"><div class="fire" id="fire">${bonfire(heat(s.fire))}<b>Winner gets <span id="burnt">${prize()}</span></b></div>${s.players.map((p, i) => {
     const pos = spot(seatsRound(i, at)), out = lost(i, p.sparks);
@@ -136,6 +138,7 @@ const top = () => `<div class="top"><span><b>Round ${s.round}${s.roaring && R.wo
 const label = { keep: () => 'Keep', left: () => `To ${name(R.leftOf(s))}`, right: () => `To ${name(R.rightOf(s))}`, fire: () => 'Burns' };
 const hidden = () => `<div class="dice">${`<div class="die hid">${tile('back')}</div>`.repeat(R.diceCount(s))}${s.staked ? `<div class="die hid odd">${tile('chaos')}</div>` : ''}</div>`;
 const minutes = (n, r) => Math.max(5, Math.round((n * 5.3 - 7) * 15 * r / 60 / 5) * 5);
+const called = () => save.names.map((n, i) => n.trim() || `Player ${i + 1}`);
 const rounds = () => save.rounds || (save.names.length > 4 ? 3 : 5);
 
 // The wild cubes make a sentence: Maya / steals 2 from / Sam
@@ -183,6 +186,13 @@ const screens = {
     <p class="hint two"><span>Sit in this order</span><span>About ${minutes(n, rounds())} minutes</span></p>${ask ? '<button data-do="enable">Enable Shake</button>' : ''}
     <div class="row">${going ? '<button data-do="begin">New game</button><button class="go" data-do="resume">Keep playing</button>' : `${save.night?.phase === 'done' ? '<button data-do="results">Last game</button>' : ''}<button class="go" data-do="begin">Light it</button>`}</div></div>`;
   },
+  // The rules, a page each: read it aloud, pass it on
+  tour() {
+    const all = TOUR(rounds()), c = all[leaf], n = save.names.length, i = leaf % n, who = esc(called()[i]), next = esc(called()[(leaf + 1) % n]), end = leaf === all.length - 1;
+    return `<div class="wash" style="--c:${F.washOf(save.faces[i], i)}"></div><div class="tour"><div class="reader">${mask(F.look(save.faces[i], i), 'joy', '', true, i)}<p><b>${who}</b>read this aloud</p><button class="skip" data-do="light">Skip rules</button></div>
+    <div class="leaf" id="leaf">${c.pic ? `<div class="shown">${c.pic === 'd20' ? '<canvas id="d20" aria-hidden="true"></canvas>' : art[c.pic]()}</div>` : ''}<h2>${c.title}</h2><p>${c.text}</p>${rows(c.list)}${c.after ? `<p>${c.after}</p>` : ''}</div>
+    <div class="dots" aria-label="Page ${leaf + 1} of ${all.length}">${all.map((_, k) => `<i class="${k === leaf ? 'on' : ''}"></i>`).join('')}</div><div class="row">${leaf ? '<button data-do="leaf" data-i="-1">Back</button>' : ''}<button class="go" data-do="leaf" data-i="1">${end ? 'Light it!' : `Pass to ${next}`}</button></div></div>`;
+  },
   // Three cubes to flick, then the table shows what they said
   wild() {
     if (!nextLot()) return `${top()}${board()}<div class="panel wild"><h2 id="head">${name(s.wild.who)} ${DOES[s.wild.what]} ${name(s.wild.to)}!</h2>${deal()}<p class="hint" id="tell">${dealt()}</p></div>`;
@@ -191,7 +201,7 @@ const screens = {
   // The final two take turns with the 20-sided die
   showdown() {
     const { who, rolls, up, done } = s.duel;
-    return `<div class="wash ring"></div>${top()}<div class="flick duelling" id="flick"><div class="prize">Winner adds <b>${prize()}</b> point${prize() === 1 ? '' : 's'}</div><div class="arena">${who.map((i, k) => `<div class="fighter ${!done && k === up ? 'up' : ''}" id="seat${i}">${pm(i, mood(s.players[i]), '', true)}<div class="num ${rolls[k] === null ? 'none' : ''}">${rolls[k] ?? '?'}</div><div class="tag"><span>${name(i)}</span></div><small class="sofar"><b>${s.players[i].score}</b> point${s.players[i].score === 1 ? '' : 's'}</small></div>`).join('<div class="versus">vs</div>')}</div>
+    return `<div class="wash ring"></div>${top()}<div class="flick duelling" id="flick"><div class="prize">Winner <b>+${prize()}</b><i></i>Second <b>+${second()}</b></div><div class="arena">${who.map((i, k) => `<div class="fighter ${!done && k === up ? 'up' : ''}" id="seat${i}">${pm(i, mood(s.players[i]), '', true)}<div class="num ${rolls[k] === null ? 'none' : ''}">${rolls[k] ?? '?'}</div><div class="tag"><span>${name(i)}</span></div><small class="sofar"><b>${s.players[i].score}</b> point${s.players[i].score === 1 ? '' : 's'}</small></div>`).join('<div class="versus">vs</div>')}</div>
     <h2 id="head"></h2><div class="stand"><canvas id="d20" aria-hidden="true"></canvas><div id="spook"></div></div><p id="does"></p><div id="acts"></div></div>`;
   },
   // Before the last round: what's different, and who everyone has to catch
@@ -249,9 +259,9 @@ const screens = {
   },
   over() {
     // Doubled points show their sum, so the score never looks like a mistake
-    const { winner, gains } = s.result, m = R.worth(s), won = (n, what) => (m > 1 ? `${what} ${n / m} &times; ${m} = <b>${n}</b>` : `+${n} ${what === 'Fire' ? 'from the fire' : 'for backing the winner'}`), order = s.players.map((_, i) => i).sort((a, b) => s.players[b].score - s.players[a].score);
+    const { winner, gains } = s.result, m = R.worth(s), won = (n, what) => (m > 1 ? `${what} ${n / m} &times; ${m} = <b>${n}</b>` : `+${n} ${{ Fire: 'from the fire', 'Half the fire': 'for second place' }[what] || 'for backing the winner'}`), order = s.players.map((_, i) => i).sort((a, b) => s.players[b].score - s.players[a].score);
     return `${top()}<div class="panel full">${pm(winner, 'champ', 'hero', true)}<h2>Fire starter: ${name(winner)}!</h2>
-    <ul class="score">${order.map((i) => `<li class="${i === winner ? 'win' : ''}">${pm(i)}<span>${name(i)}<small>${[gains[i].fire && won(gains[i].fire, 'Fire'), gains[i].ghost && won(gains[i].ghost, 'Haunting')].filter(Boolean).join(m > 1 ? '<br>' : ', ') || 'Nothing this time'}</small></span><b>${s.players[i].score}</b></li>`).join('')}</ul>
+    <ul class="score">${order.map((i) => `<li class="${i === winner ? 'win' : ''}">${pm(i)}<span>${name(i)}<small>${[gains[i].fire && won(gains[i].fire, 'Fire'), gains[i].half && won(gains[i].half, 'Half the fire'), gains[i].ghost && won(gains[i].ghost, 'Haunting')].filter(Boolean).join(m > 1 ? '<br>' : ', ') || 'Nothing this time'}</small></span><b>${s.players[i].score}</b></li>`).join('')}</ul>
     <button class="go" data-do="next">${s.round === s.rounds ? 'Crown the champion' : s.round + 1 === s.rounds ? 'Final round: double points' : 'Next round'}</button></div>`;
   },
   done() {
@@ -268,7 +278,7 @@ const screens = {
 
 // The campfire you hear is the one on the table: bigger and warmer with every spark, small again next round
 const tend = (n = atHome ? 1 : s.phase === 'roar' ? 40 : heat(s.fire), loud = true) => fireBed(1 - Math.exp(-n / 10), loud);
-let page = 'home', heart, shown, editing = 0, hush = null;
+let page = 'home', leaf = 0, heart, shown, editing = 0, hush = null;
 function render() {
   if (!screens[page]) page = 'home';
   run++; motion.arm('off'); hush?.(); hush = null; swipe = null; app.classList.remove('swipes'); closeMaker(); clearInterval(heart); clearInterval(ticking); hurl = null; debt = s ? s.players.map((p) => p.owes || 0) : []; clearTimeout(lazy); sent = {}; $('#fly').replaceChildren();
@@ -300,6 +310,7 @@ function render() {
   if (view === 'slips') { if (s.council.ready) readSlips(); else { holder = null; say($('.gather').textContent); drums(); } }
   if (view === 'verdict') { if (s.council.die) playDare(); else if (s.council.fight) motion.arm('shake'); else { sfx.breath(); say($('#head').textContent); } }
   if (view === 'snuff' && save.mic === 'yes') hear();
+  if (view === 'tour') { if ($('#d20')) createD20($('#d20')).show(20); say($('#leaf').textContent); }
   if (view === 'maker') startMaker({ onSave: wear, rustle: sfx.slap });
   if (view === 'over') sfx.win();
   if (view === 'done') roastAll();
@@ -608,7 +619,7 @@ async function conclude() {
     return;
   }
   const win = who[k], lose = who[1 - k], pot = prize(), b = s.duel.backed, right = b && who[b.side] === win; $(`#seat${win} .num`).classList.add('best'); $(`#seat${lose}`).classList.add('beaten');
-  $('#head').innerHTML = `${n} wins the round!`; $('#acts').innerHTML = `<p class="total">Score: ${s.players[win].score} + ${pot} = <b>${s.players[win].score + pot}</b></p>`; $('#does').innerHTML = b ? `${name(b.ghost)} backed ${right ? `the winner: +${R.BACKING * R.worth(s)}` : 'the wrong one. Oh well.'}` : tie && !k ? 'A tie goes to the first roll.' : ''; say(`${$('#head').textContent} ${$('#acts').textContent}`);
+  $('#head').innerHTML = `${n} wins the round!`; $('#acts').innerHTML = `<div class="totals">${[[win, pot], [lose, second()]].map(([i, n], j) => `<p class="total ${j ? 'half' : ''}">${name(i)}: ${s.players[i].score} + ${n} = <b>${s.players[i].score + n}</b></p>`).join('')}</div>`; $('#does').innerHTML = b ? `${name(b.ghost)} backed ${right ? `the winner: +${R.BACKING * R.worth(s)}` : 'the wrong one. Oh well.'}` : tie && !k ? 'A tie goes to the first roll.' : ''; say(`${$('#head').textContent} ${$('#acts').textContent}`);
   for (let j = 0; j < Math.min(6, s.fire); j++) fly($('.prize'), $(`#seat${win}`), j * 110, null, null, () => { if (!j) { react(win, 'joy'); react(lose, 'angry', $(`#seat${win}`)); } });
   await wait(2600 + ACT); if (me === run) set(R.crown(s));
 }
@@ -937,8 +948,11 @@ const acts = {
   less() { save.names.pop(); store(); render(); }, add() { save.names.push(''); store(); render(); },
   drop(b) { save.names.splice(+b.dataset.i, 1); save.faces.splice(+b.dataset.i, 1); menu.close(); store(); render(); },
   rounds(b) { save.rounds = +b.dataset.r; store(); render(); },
-  begin() {
-    const names = save.names.map((n, i) => n.trim() || `Player ${i + 1}`);
+  // Anyone new at the table means the rules get read out before the game starts
+  begin() { if (called().some((n) => !save.knows.includes(n.toLowerCase()))) { leaf = 0; askMotion(); go('tour'); } else acts.light(); },
+  leaf(b) { leaf = Math.max(0, leaf + +b.dataset.i); if (leaf < TOUR(rounds()).length) { sfx.slide(); render(); return; } Object.assign(save.seen, { start: true, roll: true }); acts.light(); },
+  light() {
+    const names = called(); save.knows = [...new Set([...save.knows, ...names.map((n) => n.toLowerCase())])].slice(-60); page = 'home';
     atHome = false; holder = null; stayAwake(); const n = R.newNight(names, rounds()); n.players.forEach((p, i) => { p.face = save.faces[i]; }); set(n); askMotion();
   },
   rematch() { atHome = false; const n = R.newNight(s.players.map((p) => p.name), s.rounds); n.players.forEach((p, i) => { p.face = s.players[i].face; }); set(n); },
@@ -960,7 +974,7 @@ const acts = {
   settle() { const { who } = C.tally(s); holder = who; $('.row').remove(); const me = run, k = burnThem(); react(who, 'sad'); $('#head').textContent = 'Very noble.'; wait(700 + k * 150 + ACT).then(() => { if (me === run) set(C.pay(s)); }); },
   fight() { holder = C.tally(s).who; set(C.fight(s)); }, dare() { doDare(); },
   how() {
-    menu.innerHTML = `<h2>How to play</h2><ul><li><b>Goal:</b> be the last one lit and win the fire.</li><li>Roll a die per spark, up to 3. <b>Spark:</b> keep. <b>Arrow:</b> pass. <b>Flame:</b> burn. Swipe or tilt to send.</li><li><b>All sparks:</b> steal one from the fire, or spray a ghost out.</li><li><b>Your match:</b> one a round, to reroll all your dice.</li><li><b>Chaos Die:</b> one a round. It bends your whole roll.</li><li><b>No sparks?</b> You're a ghost. Haunt rolls until someone revives you.</li><li><b>The fire roars</b> about two laps in. Now 3 sides burn, not 1.</li><li><b>The Council:</b> a secret vote. Most votes burns 2. If everyone picks you, fight back.</li><li><b>Wild turn:</b> flick three cubes. Who does what to whom?</li><li><b>Showdown:</b> last two flick a 20-sided die. Highest wins the fire.</li><li>The last round counts double.</li></ul><div class="row"><button data-do="replay">Replay tips</button><button class="go" data-do="close">Got it</button></div>`;
+    menu.innerHTML = `<h2>How to play</h2><ul><li><b>Goal:</b> be the last one lit and win the fire.</li><li>Roll a die per spark, up to 3. <b>Spark:</b> keep. <b>Arrow:</b> pass. <b>Flame:</b> burn. Swipe or tilt to send.</li><li><b>All sparks:</b> steal one from the fire, or spray a ghost out.</li><li><b>Your match:</b> one a round, to reroll all your dice.</li><li><b>Chaos Die:</b> one a round. It bends your whole roll.</li><li><b>No sparks?</b> You're a ghost. Haunt rolls until someone revives you.</li><li><b>The fire roars</b> about two laps in. Now 3 sides burn, not 1.</li><li><b>The Council:</b> a secret vote. Most votes burns 2. If everyone picks you, fight back.</li><li><b>Wild turn:</b> flick three cubes. Who does what to whom?</li><li><b>Showdown:</b> last two flick a 20-sided die. Highest wins the fire, second gets half.</li><li>The last round counts double.</li></ul><div class="row"><button data-do="replay">Replay tips</button><button class="go" data-do="close">Got it</button></div>`;
     if (!menu.open) menu.showModal();
   },
   menu() {
@@ -971,7 +985,7 @@ const acts = {
   sound() { acts.mute(); acts.menu(); }, buzz() { save.buzz = !save.buzz; setBuzz(save.buzz); store(); acts.menu(); if (save.buzz) sfx.tap(); },
   leave() { menu.close(); go('home'); }, close() { menu.close(); }, learned() { tip.close(); learned(); },
   // New faces at the table: every card shows once more
-  replay(b) { save.seen = {}; store(); b.textContent = 'Tips are back!'; b.disabled = true; },
+  replay(b) { save.seen = {}; save.knows = []; store(); b.textContent = 'Tips are back!'; b.disabled = true; },
 };
 // Buttons that make their own noise; the rest get a cardboard press
 const OWN = new Set(['mute', 'sound', 'flick', 'roll', 'toss', 'push', 'repush', 'face', 'hurl', 'unseal', 'fight', 'dare']);
