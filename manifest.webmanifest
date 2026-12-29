@@ -1,6 +1,6 @@
 {
-  "name": "Last Spark", "short_name": "Last Spark",
-  "description": "A pass-the-phone family dice game.",
+  "name": "Last Spark TV", "short_name": "Spark TV",
+  "description": "A family dice game: the TV is the campfire, your phone is your hand.",
   "id": "./", "start_url": "./", "scope": "./",
   "display": "standalone", "orientation": "portrait",
   "background_color": "#23466f", "theme_color": "#23466f",

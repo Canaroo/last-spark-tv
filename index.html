@@ -2,22 +2,21 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Last Spark</title>
-<meta name="claude:search" content="Last Spark is a pass-the-phone party dice game for 3 to 8 players. Shake the phone to roll, send sparks to your neighbors or lose them to the bonfire, push your luck once a round, and fight for the fire in a final showdown. Papier-mâché animal masks sit around a paper campfire, moving like a handmade stop-motion film. Similar to Left Center Right.">
+<title>Last Spark TV</title>
+<meta name="description" content="Last Spark on the big screen. The TV is the campfire, and everybody's phone is their hand: shake to roll, swipe to send sparks, and vote in secret.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#23466f">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/pad.css">
 </head>
-<body>
+<body class="pad">
 <img id="scene" src="art/scene.webp" alt="">
-<div id="dim"></div>
 <main id="app"></main>
-<div id="fly" aria-hidden="true"></div>
+<p id="lost" role="status">Finding the campfire again...</p>
+<div id="flash" aria-hidden="true"></div>
 <div id="say" class="sr" role="status" aria-live="polite"></div>
 <dialog id="menu"></dialog>
-<dialog id="tip"></dialog>
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/pad.js"></script>
 </body>
 </html>

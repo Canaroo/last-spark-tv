@@ -1,13 +1,11 @@
 {
-  "name": "last-spark",
-  "version": "0.23.0",
+  "name": "last-spark-tv",
+  "version": "0.1.0",
   "private": true,
-  "description": "A pass-the-phone family dice game: keep your sparks out of the fire.",
+  "description": "Last Spark on the big screen: the TV is the campfire, phones are the controllers.",
   "type": "module",
   "scripts": {
     "start": "node tools/serve.mjs",
-    "test": "node --test tests/rules.test.mjs tests/motion.test.mjs tests/files.test.mjs tests/senses.test.mjs tests/papier.test.mjs tests/cube.test.mjs && node tests/play.mjs",
-    "art": "python3 tools/assets.py",
-    "simulate": "node tools/simulate.mjs"
+    "test": "node --test tests/*.test.mjs && node tests/tv.mjs"
   }
 }

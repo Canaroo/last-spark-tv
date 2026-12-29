@@ -1,0 +1,168 @@
+// A player's phone. It holds no rules: it shows what the TV says this player may do, and sends back what they did.
+import { connect } from './net.js';
+import { CODE, cleanName, seated } from './guests.js';
+import { ANIMALS, mask, img, tile, phone } from './art.js';
+import * as F from './faces.js';
+import { createMotion } from './motion.js';
+import { swipeWay } from './swipe.js';
+import { flicker } from './cube.js';
+import { createBlow, listen } from './blow.js';
+import { makerHtml, startMaker, closeMaker } from './maker.js';
+import { sfx, wake, setSound, setBuzz, buzz } from './feel.js';
+
+const $ = (q) => document.querySelector(q), app = $('#app'), menu = $('#menu');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const KEY = 'last-spark-pad'; let me = { name: '', face: '', sound: true, room: '' };
+try { me = { ...me, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { /* first time */ }
+const store = () => { try { localStorage.setItem(KEY, JSON.stringify(me)); } catch { /* private mode */ } };
+setSound(me.sound); setBuzz(true);
+
+let net = null, code = '', page = 'join', trouble = '', joining = false, seats = [], now = null, seat = -1, mine = false, stops = [], motionSeen = false, picked = null, pressedAt = 0, blowing = null, typed = '', armed = '';
+const asked = location.search.slice(1).toUpperCase().slice(0, 4); if (CODE.test(asked)) typed = asked;
+const room = (p) => `rooms/${code}/${p}`;
+const send = (m) => net.push(room('moves'), { uid: net.uid, ...m }).catch(() => {});
+const mySeat = () => ({ name: cleanName(me.name) || 'Mystery', face: me.face, here: true });
+// A home-made mask is shrunk before it's sent: it only has to look good a hand's width across
+async function ownMask() {
+  const m = F.isAnimal(me.face) ? null : F.find(me.face); if (!m) return null;
+  const pic = new Image(); pic.src = m.src; try { await pic.decode(); } catch { return null; }
+  for (const w of [300, 220, 150, 100]) { const c = document.createElement('canvas'); c.width = c.height = w; c.getContext('2d').drawImage(pic, 0, 0, w, w); const src = c.toDataURL('image/webp', 0.84); if (src.length < 118000) return { src, eyes: !!m.eyes, wash: m.wash }; }
+  return null;
+}
+if (!F.exists(me.face)) me.face = ANIMALS[Math.floor(Math.random() * ANIMALS.length)][0];
+
+// ---- getting in ----
+async function join() {
+  if (joining) return; const c = typed.trim().toUpperCase(); me.name = cleanName(me.name); trouble = '';
+  if (!CODE.test(c)) trouble = 'The code is 4 letters. Check the TV.'; else if (!me.name) trouble = 'What do we call you?';
+  if (trouble) { draw(); return; }
+  joining = true; draw(); askMotion(); wake(); awake();
+  try {
+    net ||= await connect(); code = c;
+    if (!await net.get(room('tv'))) throw new Error('none');
+    // The first free animal, so two foxes don't sit down together
+    const all = seated(await net.get(room('seats'))), old = all.find((p) => p.uid === net.uid), taken = all.filter((p) => p.uid !== net.uid && p.here).map((p) => p.face);
+    if (taken.includes(me.face)) me.face = ANIMALS.map(([a]) => a).find((a) => !taken.includes(a)) || me.face;
+    if (!old && all.filter((p) => p.here).length >= 8) throw new Error('full');
+    const m = await ownMask(); await net.set(room(`seats/${net.uid}`), { ...mySeat(), at: old?.at || net.now(), ...(m && { mask: m }) });
+    me.room = c; store(); history.replaceState(null, '', `?${c}`); follow(); page = 'in';
+  } catch (e) { trouble = e.message === 'none' ? 'No campfire with that code. Check the TV.' : e.message === 'full' ? 'Eight players already. Heckle from the sofa.' : "Couldn't get through. Try again."; }
+  joining = false; draw();
+}
+function follow() {
+  stops.forEach((f) => f?.()); stops = [
+    net.on(room('seats'), (all) => { seats = seated(all); seats.forEach((p) => p.mask && F.guest(p.mask)); if (page === 'in') draw(); }),
+    net.on(room('now'), heard),
+    net.on(room('tv'), (v) => { if (!v && page === 'in') { page = 'join'; trouble = 'The TV put the fire out. Thanks for playing!'; me.room = ''; typed = ''; store(); draw(); } }),
+    // Every time the line comes back, sit down again, and leave word in case it drops
+    net.online((up) => { document.body.classList.toggle('offline', !up); if (up && page !== 'join') { net.bye(room(`seats/${net.uid}/here`), false); net.set(room(`seats/${net.uid}/here`), true).catch(() => {}); } }),
+  ];
+}
+const leave = () => { stops.forEach((f) => f?.()); stops = []; net?.remove(room(`seats/${net.uid}`)).catch(() => {}); me.room = ''; store(); page = 'join'; now = null; typed = ''; history.replaceState(null, '', location.pathname); draw(); };
+
+// ---- what the TV says ----
+function heard(n) {
+  if (!n) return; const was = mine, before = now; now = { ways: [], btns: [], aim: [], folk: [], who: [], ...n };
+  seat = now.folk.findIndex((p) => p.uid === net.uid);
+  mine = seat >= 0 && (now.who.includes(seat) || !!now.vote && canVote());
+  const personal = mine && (now.lone === seat || now.stuck || now.vote) && now.room === 'game';
+  if (personal && (!was || before?.lone !== now.lone || before?.view !== now.view && ['showdown', 'snuff', 'verdict', 'ballot', 'invaded'].includes(now.view))) alertMe();
+  if (!now.vote) picked = null; pressedAt = 0;
+  // Only when the job changes: starting afresh halfway through a tilt would take the tilt as level
+  const job = mine ? `${now.mode} ${now.id.split('.')[0]} ${now.ways}` : ''; if (job !== armed) { armed = job; motion.arm(mine && now.mode === 'shake' ? 'shake' : mine && now.mode === 'swipe' ? 'tilt' : 'off'); }
+  if (now.mode !== 'blow' || !mine) { blowing?.(); blowing = null; }
+  draw();
+}
+const canVote = () => !now.vote.done.includes(seat) && !!now.folk[seat];
+function alertMe() {
+  const f = $('#flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); sfx.wild(); buzz([200, 90, 200, 90, 400]); $('#say').textContent = 'Your turn';
+}
+
+// ---- drawing ----
+const look = (p, i) => F.look(p.face, Math.max(0, i));
+const face = (i, mood = 'happy', cls = '', candle = false) => mask(look(now.folk[i], i), mood, cls, candle, i);
+const btn = (b) => `<button class="${b.go ? 'go' : ''}" data-k="${esc(b.k)}" data-i="${esc(b.i)}" ${b.off ? 'disabled' : ''} aria-pressed="${b.on}">${esc(b.k === 'take' ? 'Haunt it!' : b.t)}${b.s ? `<small>${esc(b.s)}</small>` : ''}</button>`;
+const buttons = (list = now.btns) => (list.length ? `<div class="btns ${list.length === 2 ? 'two2' : ''}">${list.map(btn).join('')}</div>` : '');
+const heckles = () => `<div class="heckles">${[['joy', 'Cheer'], ['angry', 'Boo'], ['sad', 'Sob'], ['mallow', 'Marshmallow']].map(([k, t]) => `<button data-cheer="${k}">${k === 'mallow' ? '<i class="mallow"></i>' : seat >= 0 ? face(seat, k) : ''}${t}</button>`).join('')}</div>`;
+const card = (h, p = '') => `<div class="card"><h2>${h}</h2>${p ? `<p>${p}</p>` : ''}</div>`;
+const WAIT = { roar: 'The fire roars!', council: 'The Council meets!', slips: 'Eyes on the TV', over: 'Round over', done: 'Game over', final: 'Final round!', tour: 'Rules time' };
+
+function body() {
+  const p = now.folk[seat], lone = now.folk[now.lone];
+  if (now.room === 'lobby' && now.view === 'home') return mine ? `${face(seat, 'happy', 'hero2', true)}${card("You're the boss", now.folk.length < 3 ? `${3 - now.folk.length} more needed. Go nag someone.` : 'Start when everyone is in.')}<div class="btns" style="grid-template-columns:repeat(3,1fr)">${now.btns.filter((b) => b.k === 'rounds').map(btn).join('')}</div>${buttons(now.btns.filter((b) => b.k !== 'rounds'))}` : `${face(seat, 'joy', 'hero2', true)}${card("You're in!", `${esc(now.folk[0]?.name || 'Someone')} starts the game. Look at the TV.`)}${heckles()}`;
+  if (now.vote) {
+    if (!canVote()) return `${card(p ? "Vote's in" : 'Shh. Voting.', 'Act innocent.')}`;
+    const list = now.vote.to.filter((i) => i !== seat);
+    return `${card('Who burns?', 'Only you can see this.')}<div class="picks" style="--n:2">${list.map((i) => `<button data-pick="${i}" aria-pressed="${picked === i}">${face(i)}<span>${esc(now.folk[i].name)}</span><small>${now.folk[i].sparks} sparks</small></button>`).join('')}</div><div class="btns"><button class="go" data-vote ${picked === null ? 'disabled' : ''}>${picked === null ? 'Pick someone' : `Burn ${esc(now.folk[picked].name)}`}</button></div>`;
+  }
+  if (!mine) return `${lone ? face(now.lone, 'happy', 'hero2') : ''}${card(lone ? `${esc(lone.name)}'s turn` : WAIT[now.view] || 'Eyes on the TV', p && !p.sparks && now.room === 'game' ? (p.out ? "Sprayed out until next round. Heckling's still allowed." : "You're a ghost. Be patient. Be petty.") : 'Meanwhile, be unhelpful:')}${heckles()}`;
+  const help = now.stuck && lone ? `<p class="bad">Playing for ${esc(lone.name)}, whose phone fell asleep</p>` : '';
+  if (now.aim.length) return `${help}${card('Who pays for it?', 'Pick someone, then throw.')}<div class="picks" style="--n:2">${now.aim.map((i) => `<button data-aim="${i}" aria-pressed="${now.on === i}">${face(i)}<span>${esc(now.folk[i].name)}</span><small>${now.folk[i].sparks} sparks</small></button>`).join('')}</div><div class="btns"><button class="go" data-throw ${now.on < 0 ? 'disabled' : ''}>Throw it</button></div>${buttons()}`;
+  if (now.mode === 'shake') return `${help}${phone('shake')}${card(motionSeen ? 'Shake it!' : 'Your roll!', now.view === 'verdict' ? esc(now.hint) : motionSeen ? 'Like you mean it.' : '')}${buttons(now.btns.map((b) => (motionSeen && ['roll', 'dare'].includes(b.k) ? { ...b, t: 'Tap to roll', go: false } : b)))}`;
+  if (now.mode === 'swipe') return `${help}${card(esc(now.head) || 'Send them', `Swipe${motionSeen ? ' or tilt' : ''} to send your sparks.`)}<div class="surface"><div class="arrows">${['left', 'fire', 'right'].map((k) => (now.ways.includes(k) ? tile(k, '') : '')).join('')}</div></div>${buttons()}`;
+  if (now.mode === 'flick') return `${help}${card(esc(now.head), esc(now.hint))}<div class="surface"><b>Flick here!</b></div>${buttons()}`;
+  if (now.mode === 'blow') return `${help}${face(seat < 0 ? 0 : seat, 'worried', 'hero2', true)}${card(esc(now.head), blowing ? 'Blow on the phone!' : esc(now.hint))}<div class="btns">${blowing ? '' : '<button class="go" data-blow>Blow it out</button>'}${now.btns.map((b) => btn({ ...b, t: 'Pinch it out', go: !!blowing })).join('')}</div>`;
+  return `${help}${now.btns.length || now.head ? card(esc(now.head) || 'Your move', now.tip ? "It's all on the TV." : now.btns.length ? '' : 'Watch the TV.') : card('Eyes on the TV')}${buttons()}`;
+}
+let drawn = '';
+function draw() {
+  if (page === 'maker') return;
+  let html;
+  if (page === 'join') html = `<div class="join"><h1>${img('title', '', 'Last Spark')}</h1><div class="panel"><div class="mine"><button class="plain" data-look aria-label="Change your mask">${mask(F.look(me.face, 0), 'happy', '', false, 0)}</button><button class="plain word" data-look>Change mask</button></div>
+    <label>Your name<input id="name" maxlength="12" autocomplete="off" value="${esc(me.name)}"></label><label>Code on the TV<input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(typed)}"></label>${trouble ? `<p class="bad" role="alert">${esc(trouble)}</p>` : ''}<button class="go" data-join ${joining ? 'disabled' : ''}>${joining ? 'Knocking...' : 'Join the fire'}</button></div>
+    <a href="tv.html"><button class="link" tabindex="-1">This screen is the TV</button></a></div>`;
+  else if (!now) html = `<div class="join">${card('Finding a log to sit on...')}</div>`;
+  else {
+    const p = now.folk[seat], wash = p ? F.washOf(p.face, seat) : '#23466f';
+    html = `<div class="wash" style="--c:${mine ? '#ffc93c' : wash};animation:none"></div><div class="hand2 ${mine ? 'mineTurn' : ''}"><div class="badge">${p ? face(seat, p.sparks ? 'happy' : 'out') : ''}<div class="nm">${esc(p?.name || me.name)}<small>${now.room === 'lobby' ? `Room ${esc(code)}` : p ? `${p.score} point${p.score === 1 ? '' : 's'}` : 'In the next game'}</small></div>${p && now.room === 'game' ? `<b class="n" aria-label="${p.sparks} sparks">${p.sparks}</b>` : ''}<button data-menu aria-label="Menu">&#9776;</button></div>
+    <div class="main">${seat < 0 ? `${card("You're next", "They've started without you. You'll be in the next game.")}` : body()}</div></div>`;
+  }
+  if (html !== drawn) { const f = document.activeElement?.id; drawn = html; app.innerHTML = html; if (f && page === 'join') { const e = document.getElementById(f); e?.focus(); e?.setSelectionRange?.(e.value.length, e.value.length); } }
+}
+function picker() {
+  const taken = seats.filter((p) => p.uid !== net?.uid && p.here).map((p) => p.face);
+  menu.innerHTML = `<h2>Pick a mask</h2><div class="picks" style="--n:4;margin:10px 0">${[...F.all().map((m) => m.id), ...ANIMALS.map(([a]) => a)].map((f) => `<button data-face="${esc(f)}" aria-pressed="${f === me.face}" ${taken.includes(f) ? 'disabled' : ''}>${mask(F.look(f, 0), 'happy', '', false, 0)}</button>`).join('')}</div><button class="go" data-make>Make my own</button><button data-close>Close</button>`;
+  if (!menu.open) menu.showModal();
+}
+const wear = async (f) => { me.face = f; store(); menu.close(); if (net && me.room && page !== 'join') { const r = room(`seats/${net.uid}`); await net.set(`${r}/mask`, await ownMask()).catch(() => {}); await net.set(`${r}/face`, f).catch(() => {}); } draw(); sfx.slap(); };
+
+// ---- hands ----
+const motion = createMotion({
+  onJolt: (() => { let at = 0; return () => { sfx.rattle(0.7); if (performance.now() - at > 260) { at = performance.now(); send({ g: 'jolt' }); } }; })(),
+  onShake: () => { document.querySelector('#time')?.remove(); sfx.shake(320); send({ g: 'shake' }); }, onTilt: (k) => swiped(k, true),
+  onCount: (n) => { document.querySelector('#time')?.remove(); if (n === null) return; sfx.count(n); if (n) document.body.insertAdjacentHTML('beforeend', `<div id="time"><b>${n}</b><span>Stop shaking!</span></div>`); },
+});
+const flip = /iPhone|iPad/.test(navigator.userAgent) ? -1 : 1;
+addEventListener('devicemotion', (e) => { const a = e.accelerationIncludingGravity; if (!a || a.x === null) return; if (!motionSeen) { motionSeen = true; if (page === 'in') draw(); } motion.feed(a.x * flip, a.y * flip, a.z * flip, e.timeStamp); });
+async function askMotion() { try { await window.DeviceMotionEvent?.requestPermission?.(); } catch { /* buttons still work */ } }
+let lock; async function awake() { try { if (!lock || lock.released) lock = await navigator.wakeLock?.request('screen'); } catch { /* fine */ } }
+// A locked phone says so itself: the server can take a minute to notice
+document.addEventListener('visibilitychange', () => { if (page === 'join' || !net || !code) return; if (!document.hidden) awake(); net.set(room(`seats/${net.uid}/here`), !document.hidden).catch(() => {}); });
+let tiltAt = 0;
+function swiped(k, tilt) { if (!mine || now.mode !== 'swipe' || !k) return; if (tilt && (!now.ways.includes(k) || performance.now() - tiltAt < 700)) return; if (tilt) tiltAt = performance.now(); sfx.flick(k, 0.9); send({ g: 'swipe', k }); }
+const finger = flicker({ drag() {}, drop() {}, flick(d, far, speed) { const l = Math.hypot(...d) || 1; sfx.whoosh(0.5); send({ g: 'flick', x: +(d[0] / l).toFixed(3), y: +(d[1] / l).toFixed(3), deg: Math.round(Math.min(80, far * 0.5)), speed: +Math.min(4, speed).toFixed(2) }); } });
+let down = null;
+app.addEventListener('pointerdown', (e) => { if (!mine || e.target.closest('button,.picks,input')) return; if (now.mode === 'swipe') down = [e.clientX, e.clientY]; else if (now.mode === 'flick') finger.down(e.clientX, e.clientY, e.timeStamp); else return; app.setPointerCapture(e.pointerId); });
+app.addEventListener('pointermove', (e) => finger.move(e.clientX, e.clientY, e.timeStamp));
+app.addEventListener('pointerup', (e) => { if (down) { const k = swipeWay(e.clientX - down[0], e.clientY - down[1], now.ways); down = null; swiped(k); } else finger.up(e.clientX, e.clientY, e.timeStamp); });
+app.addEventListener('pointercancel', () => { down = null; finger.cancel(); });
+async function blow() {
+  try { const stop = await listen(createBlow({ onOut: () => { blowing?.(); blowing = null; sfx.pfft(); send({ g: 'do', k: 'pinch', i: '' }); } })); if (now?.mode !== 'blow' || !mine) { stop(); return; } blowing = stop; draw(); } catch { send({ g: 'do', k: 'pinch', i: '' }); }
+}
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset; if (!('mk' in d)) sfx.press();
+  if ('join' in d) join(); else if ('look' in d) picker(); else if ('face' in d) wear(d.face); else if ('close' in d) menu.close();
+  else if ('make' in d) { menu.close(); const back = page; page = 'maker'; drawn = ''; app.innerHTML = makerHtml(esc(me.name || 'you')); app.querySelector('[data-do=home]').onclick = () => { closeMaker(); page = back; draw(); }; startMaker({ rustle: sfx.slap, onSave: (m) => { F.add(m); closeMaker(); page = back; wear(m.id); } }); }
+  else if ('menu' in d) { menu.innerHTML = `<h2>Room ${esc(code)}</h2>${now?.room === 'lobby' ? '<button data-look>Change mask</button>' : ''}<button data-sound>Sound: ${me.sound ? 'on' : 'off'}</button><button data-leave>Leave the game</button><button class="go" data-close>Back</button>`; menu.showModal(); }
+  else if ('sound' in d) { me.sound = !me.sound; setSound(me.sound); store(); b.textContent = `Sound: ${me.sound ? 'on' : 'off'}`; } else if ('leave' in d) { menu.close(); leave(); }
+  else if ('cheer' in d) { send({ g: 'cheer', k: d.cheer }); document.querySelectorAll('[data-cheer]').forEach((x) => { x.disabled = true; setTimeout(() => { x.disabled = false; }, 1300); }); }
+  else if ('pick' in d) { picked = +d.pick; draw(); } else if ('vote' in d) { if (picked !== null) { send({ g: 'vote', i: picked }); b.disabled = true; } }
+  else if ('aim' in d) send({ g: 'aim', i: +d.aim }); else if ('throw' in d) { send({ g: 'throw' }); b.disabled = true; } else if ('blow' in d) blow();
+  // One press, one move: a second tap waits until the TV has answered
+  else if ('k' in d) { if (performance.now() - pressedAt < 1200 && pressedAt) return; pressedAt = performance.now(); send({ g: 'do', k: d.k, i: d.i }); }
+});
+document.addEventListener('input', (e) => { if (e.target.id === 'name') { me.name = e.target.value; store(); } if (e.target.id === 'code') { e.target.value = e.target.value.toUpperCase(); typed = e.target.value; } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && page === 'join') { e.preventDefault(); join(); } });
+if (!typed && me.room) typed = me.room;
+draw();

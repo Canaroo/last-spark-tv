@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const read = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
-test('the offline list holds every file the game uses, and nothing that is gone', () => {
-  const listed = [...read('sw.js').match(/FILES = \[(.*?)\]/s)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]).filter((f) => f !== './').sort();
-  const real = ['css', 'js', 'art', 'icons', 'fonts'].flatMap((d) => fs.readdirSync(new URL(`../${d}/`, import.meta.url)).map((f) => `${d}/${f}`))
-    .filter((f) => !f.endsWith('.txt')).concat('manifest.webmanifest').sort();
-  assert.deepEqual(listed, real);
+const root = new URL('../', import.meta.url), read = (f) => fs.readFileSync(new URL(f, root), 'utf8');
+test('every file a page or module asks for is there', () => {
+  for (const f of ['index.html', 'tv.html']) for (const [, p] of read(f).matchAll(/(?:src|href)="([^"]+)"/g)) assert.ok(fs.existsSync(new URL(p, root)), `${f}: ${p}`);
+  for (const f of fs.readdirSync(new URL('js/', root))) for (const [, p] of read(`js/${f}`).matchAll(/(?:from|import\()\s*'(\.[^']+)'/g)) assert.ok(fs.existsSync(new URL(p, new URL('js/', root))), `${f}: ${p}`);
 });
+test('the version on screen is the real one', () => assert.equal(read('js/version.js').match(/'([^']+)'/)[1], JSON.parse(read('package.json')).version));
+test('the database rules are proper JSON, and shut by default', () => { const { rules } = JSON.parse(read('database.rules.json')); assert.equal(rules['.read'], false); assert.equal(rules['.write'], false); });

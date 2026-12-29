@@ -4,7 +4,10 @@ const KEY = 'last-spark-masks';
 let masks = [];
 try { masks = JSON.parse(localStorage.getItem(KEY)) || []; } catch { /* none yet */ }
 export const all = () => masks;
-export const find = (id) => masks.find((m) => m.id === id);
+// Masks that came in from other phones: only for tonight, never saved
+const guests = new Map();
+export const guest = (m) => { guests.set(m.id, m); };
+export const find = (id) => masks.find((m) => m.id === id) || guests.get(id);
 function keep(next) { localStorage.setItem(KEY, JSON.stringify(next)); masks = next; }   // throws when the phone is out of room
 export const saveAll = () => { try { keep(masks); } catch { /* next time */ } };
 export const add = (m) => keep([...masks, m]);

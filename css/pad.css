@@ -1,0 +1,34 @@
+/* A player's own phone: big, simple, readable at arm's length while the eyes are mostly on the TV */
+.pad #app{max-width:520px;touch-action:none}
+.join{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:18px 20px calc(20px + env(safe-area-inset-bottom));text-align:center;overflow-y:auto;touch-action:pan-y}
+.join h1{width:min(56%,24vh)}.join h1 img{width:100%;filter:drop-shadow(0 6px 5px #0005)}
+.join .panel{width:100%;border-radius:var(--cut);padding:18px;animation:none}.join .panel::before{display:none}
+.join label{display:grid;gap:4px;font-size:18px;text-align:left}.join input{width:100%;height:60px;padding:0 14px;border:4px solid var(--ink);border-radius:var(--cut);background:#fff;font-size:26px;font-weight:800;user-select:text}
+#code{text-transform:uppercase;letter-spacing:.3em;text-align:center;font-size:36px}.join .face{animation:none}.join .mine{display:grid;justify-items:center;gap:4px;margin:0 auto}.join .mine .mask{width:min(120px,17vh);height:min(120px,17vh)}
+.bad{padding:8px 14px;border-radius:var(--cut);background:var(--red);color:#fff;font-size:18px}
+.link{border:0;background:var(--ink);color:#fff;font-size:17px;min-height:48px}
+/* In the game */
+.hand2{flex:1;position:relative;display:flex;flex-direction:column;min-height:0;padding:10px 16px calc(16px + env(safe-area-inset-bottom));gap:12px}
+.hand2>*{position:relative}
+.badge{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:var(--cut);background:var(--ink);color:#fff}.badge .mask{width:54px;height:54px;flex:none}.badge .nm{flex:1;font-size:20px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}.badge .nm small{display:block;font-size:16px;font-weight:600}
+.badge b.n{min-width:54px;height:54px;padding:0 6px;display:grid;place-items:center;border-radius:var(--wob);background:var(--yellow);color:var(--ink);font:900 38px/1 Grandstander,sans-serif}.badge button{width:46px;min-height:46px;padding:0;background:none;border:2px solid #fff6;color:#fff;font-size:20px}
+.main{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center}
+.main .card{width:100%;border:18px solid transparent;border-image:url(../art/card.webp) 40 fill/30px/9px stretch;padding:6px 8px;display:grid;gap:6px;justify-items:center}
+.main h2{font-size:clamp(38px,12vw,58px)}.main p{font-size:20px;line-height:1.3;text-wrap:balance}
+.main .hero2{width:min(44vw,24vh);height:min(44vw,24vh)}
+.main .phone{scale:1.9;margin:34px 0}
+.surface{flex:1;width:100%;min-height:120px;display:grid;place-items:center;border:4px dashed #fff9;border-radius:24px;touch-action:none}
+.surface .arrows{display:flex;gap:20px;align-items:center}.surface .cube{width:84px;height:84px;border-radius:14px}.surface b{font-size:22px;color:#fff;text-shadow:0 2px 3px #000a}
+.btns{display:grid;gap:10px;width:100%}.btns button{width:100%;min-height:60px;font-size:20px;position:relative;margin-bottom:6px;box-shadow:0 6px 0 var(--card),0 11px 9px #1d142638}.btns .go{font-size:24px;min-height:70px}.btns.two2{grid-template-columns:1fr 1fr}.btns button[aria-pressed=true]{background:var(--ink);color:#fff}
+.pad .picks{width:100%;overflow-y:auto;touch-action:pan-y;padding:4px}.pad .picks button{min-height:92px;font-size:18px;font-weight:800}.pad .picks .mask{width:62px;height:62px}.pad .picks button[aria-pressed=true]{background:var(--yellow)}.picks.nums b{font-size:18px}
+.heckles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:100%}.heckles button{display:grid;justify-items:center;gap:2px;font-size:18px;padding:8px 4px}.heckles .mask{width:54px;height:54px}.heckles button:disabled{opacity:.6}
+.mineTurn .badge{outline:5px solid var(--yellow)}
+#flash{position:fixed;inset:0;z-index:20;pointer-events:none;opacity:0;background:var(--yellow)}#flash.on{animation:flash 1.5s steps(1)}@keyframes flash{0%,28%,56%{opacity:.95}14%,42%,70%,100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){#flash.on{animation:none;opacity:0}}
+#lost{display:none;position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));z-index:30;margin:0;padding:10px;border-radius:var(--cut);background:var(--red);color:#fff;text-align:center}.offline #lost{display:block}
+@media(max-height:620px){.hand2{gap:8px;padding-top:6px}.main{gap:8px}.main h2{font-size:34px}.main p{font-size:18px}.badge .mask{width:42px;height:42px}.badge b.n{height:46px;font-size:32px}.btns button{min-height:52px}.btns .go{min-height:58px}}
+.heckles{grid-template-columns:1fr 1fr}.mallow{display:block;width:50px;height:42px;margin:6px 0;background:#fff8ee;border:4px solid var(--ink);border-radius:36% 36% 44% 44%/30% 30% 40% 40%;box-shadow:inset 0 -9px 0 #eaccb0}
+.pad .picks{grid-auto-rows:max-content;flex:0 1 auto;min-height:0}.pad .picks button{height:auto}.main:has(.picks){justify-content:flex-start}.main:has(.picks) .btns{flex:none}.main:has(.picks) .card{flex:none}
+.surface b{padding:8px 18px;border-radius:var(--cut);background:var(--ink);color:#fff;text-shadow:none}.surface{border-color:var(--ink)}
+@media(max-height:620px){.pad .picks .mask{width:48px;height:48px}.pad .picks button{min-height:0;padding:4px}}
+.pad .picks{overflow-x:hidden}

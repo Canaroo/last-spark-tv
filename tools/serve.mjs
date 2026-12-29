@@ -12,8 +12,23 @@ const types = {
   '.webmanifest': 'application/manifest+json',
 };
 
+// Stands in for Firebase while testing: one tree of JSON in memory, and everyone hears every change
+function line() {
+  const tree = {}, lines = new Set();
+  const put = (path, val) => { const keys = path.split('/'), last = keys.pop(); let o = tree; for (const k of keys) o = o[k] ??= {}; if (val === null) delete o[last]; else o[last] = val; for (const l of lines) l.res.write(`data: ${JSON.stringify({ path, val })}\n\n`); };
+  return (req, res) => {
+    const uid = new URL(req.url, 'http://x').searchParams.get('uid');
+    if (req.method === 'GET') {
+      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' }); const me = { res, uid, byes: new Map() }; lines.add(me);
+      res.write(`data: ${JSON.stringify({ full: tree })}\n\n`); req.on('close', () => { lines.delete(me); for (const [path, val] of me.byes) put(path, val); }); return;
+    }
+    let body = ''; req.on('data', (d) => { body += d; }); req.on('end', () => { const m = JSON.parse(body); if (m.op === 'bye') for (const l of lines) { if (l.uid === m.uid) l.byes.set(m.path, m.val); } else put(m.path, m.val); res.end('ok'); });
+  };
+}
 export function serve(p = port) {
+  const db = line();
   const server = http.createServer((req, res) => {
+    if (req.url.startsWith('/_db')) { db(req, res); return; }
     const url = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     let file = path.join(root, url === '/' ? 'index.html' : url);
     if (!file.startsWith(root)) { res.writeHead(403).end(); return; }
