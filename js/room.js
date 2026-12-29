@@ -21,10 +21,10 @@ export async function openRoom({ rng, onSeats, onMove, onLine }) {
   net.online(onLine);
   return {
     code, uid: net.uid, get seats() { return seats; },
-    // Says it once things have held still for a moment, and only if something changed
+    // Sent as text, because Firebase drops empty lists. Says it once things have held still for a moment, and only if something changed
     tell(now) {
       next = now; if (timer) return;
-      timer = setTimeout(() => { timer = 0; const j = JSON.stringify(next); if (j === sent) return; sent = j; net.set(at('now'), next).catch(() => { sent = ''; }); }, 90);
+      timer = setTimeout(() => { timer = 0; const j = JSON.stringify(next); if (j === sent) return; sent = j; net.set(at('now'), j).catch(() => { sent = ''; }); }, 90);
     },
     drop: (uid) => net.remove(at(`seats/${uid}`)).catch(() => {}),
     async close() { note(mine().filter((r) => r.code !== code)); await net.remove(`rooms/${code}`).catch(() => {}); },

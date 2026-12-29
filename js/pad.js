@@ -62,7 +62,7 @@ const leave = () => { stops.forEach((f) => f?.()); stops = []; net?.remove(room(
 
 // ---- what the TV says ----
 function heard(n) {
-  if (!n) return; const was = mine, before = now; now = { ways: [], btns: [], aim: [], folk: [], who: [], ...n };
+  if (!n) return; n = JSON.parse(n); const was = mine, before = now; now = { ways: [], btns: [], aim: [], folk: [], who: [], ...n };
   seat = now.folk.findIndex((p) => p.uid === net.uid);
   mine = seat >= 0 && (now.who.includes(seat) || !!now.vote && canVote());
   const personal = mine && (now.lone === seat || now.stuck || now.vote) && now.room === 'game';
