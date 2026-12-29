@@ -1,0 +1,169 @@
+# The Host: full script (draft for approval)
+
+**Voice:** smug late-night game show host. Dry, amused by other people's bad luck, never in a hurry.
+
+**House rules**
+- The Host only speaks at big moments. Ordinary rolls stay quiet, so the table can talk.
+- One line at a time, never two in a row. If something bigger happens, the smaller line is dropped.
+- No line repeats until the others for that moment have been used.
+- No names (the lines are recorded ahead). The TV shows who; The Host says "somebody".
+- Everything important is also on the screen. Nobody has to hear The Host to play.
+- *Italics* are acting notes, not spoken.
+
+## Part A: the game
+
+### 1. The campfire opens (waiting for players)
+1. Welcome to the campfire! Grab your phone, scan the code, and lower your expectations.
+2. Pull up a log. Somebody here is about to lose everything.
+3. Come in, come in. The fire's hungry, and you look delicious.
+
+### 2. Enough players have joined
+1. That's enough victims. Start whenever you're ready.
+2. Well, well. What a promising group of losers. *(warmly)*
+3. We have enough people for an argument. Perfect.
+
+### 3. A game begins
+1. Candles lit? Friendships insured? Then let's begin.
+2. Three sparks each. Try not to get attached.
+3. Everyone's equal right now. Enjoy it.
+
+### 4. A new round begins
+1. New round! Everyone's lit again. Even the ones who didn't deserve it.
+2. Fresh candles, old grudges. Off we go.
+3. Three sparks each. Again. Let's see how you waste these.
+
+### 5. Somebody burns two or more sparks in one roll
+1. Ooh. Straight into the fire. Smells expensive.
+2. The fire says thank you.
+3. That's not a roll. That's a donation.
+4. Well. At least it's warm.
+
+### 6. All sparks (nothing lost)
+1. All sparks! Nobody likes you right now.
+2. Not a single one lost. Suspicious.
+3. All sparks! Go on, make everyone's life worse.
+
+### 7. Robbing the fire
+1. Stealing from a fire. Bold. Stupid. I love it.
+2. Quietly now. It can smell fear.
+3. A little light crime. Don't mind us.
+
+### 8. A match is struck (reroll)
+1. Didn't like that one? Let's see you do worse.
+2. A second chance. Rarely a good sign.
+3. Strike it, shake it, regret it.
+
+### 9. The Chaos Die goes in
+1. The Chaos Die! Finally, a terrible idea.
+2. Oh, you brave, silly person.
+3. Chaos Die's in. I'd move back a little.
+
+### 10. What the Chaos Die lands on
+- **Double trouble:** Double trouble! Whatever that was, do it twice.
+- **Reverse:** Reverse! Give me that. And that.
+- **Hot potato:** Hot potato! Somebody else is paying for this.
+- **No mercy:** No mercy! Everybody else burns one. *(delighted)*
+
+### 11. Somebody runs out of sparks
+1. And out goes the candle. Lovely sheet, though.
+2. No sparks left. Welcome to the afterlife. It's mostly spite.
+3. Somebody just became everyone else's problem.
+4. Gone! But not quiet.
+
+### 12. A ghost takes over a roll
+1. A ghost! And they brought a grudge.
+2. Hands off those dice. The dead would like a turn.
+3. Ooh, unfinished business. My favorite kind.
+
+### 13. A ghost comes back to life
+1. They're back! Act like you missed them.
+2. One little spark, and look who's alive.
+3. Death didn't take. Awkward.
+
+### 14. A ghost is sprayed out
+1. Sprayed! That's one ghost out for the whole round.
+2. Gone for the round. Smells like lavender and betrayal.
+
+### 15. Wild turn begins
+1. A wild turn! Nobody asked for this.
+2. Put the dice away. It's about to get personal.
+3. Three cubes. One victim. Possibly two.
+
+### 16. What the wild turn does
+- **Steals 2:** It's a robbery! Two sparks, no apology.
+- **Gives 2:** A gift? In this economy?
+- **Swaps all:** A swap! All of it. Yes, all of it.
+- **Burns 2:** Burned! Somebody hold a grudge.
+- **Evens up:** Perfectly even. How annoying for one of you.
+- **Raids the fire:** They're raiding the fire! Two sparks each. Run!
+
+### 17. The fire roars
+1. The fire roars! Half of every die is now bad news.
+2. It's awake, and it hasn't eaten. Three sides burn now.
+3. The fire roars! Hold your sparks. It won't help.
+
+### 18. The Council meets
+1. The Council meets! The fire wants feeding, and you get to choose who.
+2. Time for a vote. Keep it civil. Or don't.
+3. Twenty seconds to argue. Point fingers. Name names.
+
+### 19. Voting opens
+1. Vote now, on your phones. No peeking.
+2. Secret ballot. They'll never know. They'll guess.
+
+### 20. Council results
+- **Somebody burns 2:** The people have spoken. The people are cruel.
+- **Somebody burns 2:** Two sparks, by popular demand.
+- **A tie:** A tie! Nobody burns. Cowards.
+- **Everyone picked the same person:** Everybody? Really? Oh, that's going to be a long drive home.
+- **They fight and win:** They fought the Council, and won! Pay up, all of you.
+- **They fight and lose:** They fought the Council. The Council enjoyed it.
+
+### 21. Three still lit
+1. Three candles left. The next one out ends it.
+2. Three left. Somebody's about to ruin somebody's evening.
+
+### 22. The showdown begins
+1. Two candles left. One die. No pressure.
+2. And then there were two. One wins the fire. One gets half, and a story.
+3. It's a showdown! Twenty sides, and only a few of them good.
+
+### 23. In the showdown
+- **Rolls a 20:** Twenty! Oh, that's just rude.
+- **Rolls a 1:** A one. I'm so sorry. No, I'm not.
+- **Last chance to beat it:** Last chance. Nobody's looking. Everybody's looking.
+- **A ghost barges in:** Wait! A ghost would like a word.
+
+### 24. Round won
+1. We have a winner! Try to clap like you mean it.
+2. The fire's been claimed. Second place, enjoy your half.
+3. Round over. Count your points. Then count your enemies.
+
+### 25. Final round
+1. Final round! Everything counts double. Even the mistakes.
+2. Last round, double points. So yes, it can still get worse.
+
+### 26. The game is over
+1. And that's the game! One winner. Several excuses.
+2. It's over! Congratulations to one of you.
+3. That's the game! Everyone else, you were certainly here.
+- **A tie for first:** It's a tie! How deeply unsatisfying.
+
+### 27. Again
+1. Again? You people never learn. Wonderful.
+2. Another game! Some of you want revenge. I can tell.
+
+### 28. A phone has gone to sleep
+1. Somebody's phone nodded off. Feel free to play for them. Badly.
+
+## Part B (optional): The Host reads the rules
+
+Today a player reads each rules page aloud. The Host could do it instead, and "Skip rules" still works.
+
+1. **Be the last one lit.** Everyone starts with three sparks. Lose them all, and your candle goes out. Every spark that burns makes the fire worth more points. Most points at the end wins.
+2. **What's a round?** It is not one lap of the table. You keep going until only two candles are lit. Those two fight for the fire. Then everyone still speaking to each other counts their points.
+3. **Shake, then pay up.** Roll one die for each spark you have, up to three. A spark, you keep it. An arrow, it goes to that neighbor. A flame, it burns. Roll all sparks, and you can rob the fire, or spray a ghost.
+4. **Two tricks a round.** Your match rerolls all your dice. The Chaos Die goes in before you roll, and could do almost anything. Will it save you? Who knows.
+5. **No sparks? Haunt people.** You're not out. You're a ghost. Now and then, you'll steal somebody's roll and throw it again. And if a spark comes your way, you're back.
+6. **Expect rude surprises.** A wild turn decides who does what to whom. The fire roars, and now three sides of every die burn. And the Council takes a secret vote on who burns two sparks.
+7. **Then, the showdown.** Two candles left. One twenty-sided die. The highest number takes the whole fire, and second place gets half. Good luck. You'll need it more than most.
