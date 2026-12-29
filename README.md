@@ -27,3 +27,11 @@ in the TV's menu wipes one straight away; otherwise it's swept up the next time 
 For a new version, change `package.json` and `js/version.js`.
 
 `vendor/` holds the Firebase web SDK 13.5.1 (Apache 2.0) and qrcode-generator 2.0.4 (MIT).
+
+## The Host (the narrator)
+
+- The script is `docs/NARRATOR.md`; the same words are in `js/lines.js`, and each line's recording is `voice/<id>.mp3`. A test checks that all three match.
+- `js/host.js` decides when to speak: a big moment cuts in on a small one, small ones only happen when it's been quiet, and nothing repeats until every line for that moment has been heard. `js/feel.js` plays the recording and turns everything else down meanwhile.
+- The menu has a switch for The Host. With The Host off, the rules go back to being read aloud by a player.
+- The recordings were made with Qwen3-TTS (Apache 2.0): the voice was designed from a written description, then every line was recorded to match that sample. No real person's voice was used.
+- Changing a line means changing the script, `js/lines.js` and recording it again. Deploys must include the `voice/` folder.

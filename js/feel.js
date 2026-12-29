@@ -2,6 +2,8 @@
 import { createKit } from './sound.js';
 let broken = false, ctx, kit, on = true, buzzing = true, heat = 0.1, heard = true, woke = -1e9, beat, parked;
 const AHEAD = 0.25;
+// Everything else drops back while The Host is talking
+let voice = null; const level = () => (voice ? 0.35 : 1);
 // Phones only allow sound from a tap, and stop it for calls and app switches, so every tap makes sure it's running.
 export function wake() {
   if (!on || broken || document.hidden) return;
@@ -10,7 +12,7 @@ export function wake() {
       ctx = new AudioContext(); kit = createKit(ctx); kit.start(); kit.fire(heat, heard, 1.5);
       beat = setInterval(() => { if (ctx.state === 'running' && heard && !parked) kit.sprinkle(AHEAD); }, AHEAD * 1000);
     }
-    clearTimeout(parked); parked = 0; kit.master.gain.setTargetAtTime(1, ctx.currentTime, 0.05);
+    clearTimeout(parked); parked = 0; kit.master.gain.setTargetAtTime(level(), ctx.currentTime, 0.05);
     if (ctx.state !== 'running') { woke = performance.now(); ctx.resume().catch(() => {}); }
   } catch { broken = true; kit = null; /* no audio here */ }
 }
@@ -18,9 +20,19 @@ for (const e of ['pointerup', 'touchend', 'click', 'keydown']) document.addEvent
 // Nobody wants a campfire crackling in their pocket
 document.addEventListener('visibilitychange', () => { if (!kit) return; if (document.hidden) ctx.suspend().catch(() => {}); else wake(); });
 export function setSound(v) {
-  on = v; if (v) { if (kit) wake(); return; }
+  on = v; if (!v) hushVoice(); if (v) { if (kit) wake(); return; }
   if (!kit) return;
   kit.master.gain.cancelScheduledValues(ctx.currentTime); kit.master.gain.setTargetAtTime(0, ctx.currentTime, 0.02); clearTimeout(parked); parked = setTimeout(() => ctx.suspend().catch(() => {}), 200);
+}
+// Plays one recording over the top. Resolves true once it has begun; `done` is called when it finishes by itself.
+export async function speak(file, done) {
+  if (!on || !kit || ctx.state !== 'running') return false; let buf; try { buf = await ctx.decodeAudioData(file.slice(0)); } catch { return false; }
+  if (!on || !kit) return false; hushVoice();
+  const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = buf; src.connect(g).connect(ctx.destination); const me = voice = { src, g };
+  kit.master.gain.setTargetAtTime(level(), ctx.currentTime, 0.08); src.onended = () => { if (voice === me) { voice = null; kit.master.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.25); done?.(); } }; src.start(); return true;
+}
+export function hushVoice() {
+  if (!voice) return; const { src, g } = voice; voice = null; g.gain.setTargetAtTime(0, ctx.currentTime, 0.03); src.stop(ctx.currentTime + 0.15); if (on) kit.master.gain.setTargetAtTime(1, ctx.currentTime, 0.2);
 }
 export const setBuzz = (v) => { buzzing = v; };
 export function buzz(p) { if (buzzing) try { navigator.vibrate?.(p); } catch { /* not allowed */ } }
