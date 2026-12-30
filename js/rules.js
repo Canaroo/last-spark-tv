@@ -205,7 +205,9 @@ export function push(s, rng) {
 }
 
 // ---- the Chaos Die ----
-export const canStake = (s) => s.phase === 'shake' && !possessed(s) && !s.players[s.turn].wildcard;
+// It joins in once everyone has had an ordinary turn, so nobody meets it on their very first roll.
+export const chaosOpen = (s) => s.round > 1 || (s.turns || 0) >= s.players.length;
+export const canStake = (s) => s.phase === 'shake' && !possessed(s) && !s.players[s.turn].wildcard && chaosOpen(s);
 export function stake(s) { if (!canStake(s)) throw new Error('Not now'); return { ...s, staked: !s.staked }; }   // in, or back out again
 const leaving = (s) => s.dice.filter((d) => d !== 'keep');
 // Who could be handed the whole roll: anyone with a spark to spare

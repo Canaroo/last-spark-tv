@@ -21,9 +21,10 @@ export function createHost({ allowed, memory, remember, rng = Math.random, clock
   async function start(id, n) {
     const me = ++turn; now = n; next = null; clearTimeout(timer); hushVoice(); mark(id); const asked = clock(), file = await fetchLine(id); if (me !== turn) return;
     // Slow to arrive: the moment has passed, so let it go. The rules are worth waiting for.
-    const over = () => { if (me !== turn) return; now = 0; ended = clock(); mark(); if (next) later(); };
+    let done = false; const over = () => { if (me !== turn || done) return; done = true; now = 0; ended = clock(); mark(); if (next) later(); };
     if (!file || !allowed() || (id[0] !== 'r' && clock() - asked > PATIENCE)) { over(); return; }
-    if (!await speak(file, over) && me === turn) over();
+    // If the sound stalls, the end is never announced. Don't wait for it for ever, or The Host goes quiet for the night.
+    const secs = await speak(file, over); if (me !== turn) return; if (!secs) over(); else setTimeout(over, secs * 1000 + 1500);
   }
   function later() { clearTimeout(timer); timer = setTimeout(() => { const w = next; next = null; if (w && !now && clock() < w.until && allowed()) start(w.id(), w.n); }, Math.max(0, QUIET[2] / 3)); }
   const stop = () => { turn++; now = 0; next = null; clearTimeout(timer); hushVoice(); mark(); };

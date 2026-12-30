@@ -15,6 +15,8 @@ export async function legible(p) {
       if (e.closest('[disabled],[hidden]') || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
       let r; if (input) r = e.getBoundingClientRect(); else { const g = document.createRange(); g.selectNodeContents(node); r = g.getBoundingClientRect(); }
       if (e.matches('.label')) { const b = e.getBoundingClientRect(); r = new DOMRect(r.left, b.top + 3, r.width, b.height - 6); }
+      // Text half scrolled away counts only as far as it shows
+      for (let q = e.parentElement; q && q.id !== 'app'; q = q.parentElement) if (/auto|scroll/.test(getComputedStyle(q).overflowY)) { const c = q.getBoundingClientRect(), a = Math.max(r.top, c.top + q.clientTop), b = Math.min(r.bottom, c.bottom - q.clientTop); r = new DOMRect(r.left, a, r.width, Math.max(0, b - a)); }
       // Text cut short with dots only counts as far as it shows
       for (let q = e; q && q.id !== 'app'; q = q.parentElement) if (getComputedStyle(q).overflowX === 'hidden') { const c = q.getBoundingClientRect(); r = new DOMRect(Math.max(r.left, c.left), r.top, Math.min(r.right, c.right) - Math.max(r.left, c.left), r.height); }
       const x = Math.max(0, r.left + (input ? 14 : 0)), y = Math.max(0, r.top + (input ? 12 : 0)), w = Math.min(innerWidth, r.right - (input ? 14 : 0)) - x, h = Math.min(innerHeight, r.bottom - (input ? 12 : 0)) - y;

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <title>Last Spark TV: the big screen</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="only light">
 <meta name="theme-color" content="#23466f">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/tv.css">
@@ -18,6 +19,6 @@
 <div id="say" class="sr" role="status" aria-live="polite"></div>
 <dialog id="menu"></dialog>
 <dialog id="tip"></dialog>
-<script type="module" src="js/main.js"></script>
+<script type="module">import { begin } from './js/fit.js'; begin();</script>
 </body>
 </html>

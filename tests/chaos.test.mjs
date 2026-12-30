@@ -31,3 +31,6 @@ test('debts, blame and comebacks', () => {
   const u = R.settle(R.handOver(table([3, 3, 3, 0], 'potato', ['left', 'keep', 'keep']), 2)); assert.equal(u.players[3].revived, 1); assert.equal(u.players[3].sparks, 1);
 });
 test('whole games with it finish at every size', () => { for (let n = 3; n <= 8; n++) for (let k = 0; k < 60; k++) assert.equal(game(n, 3).phase, 'done'); });
+test('nobody meets the Chaos Die on their very first turn of the game', () => {
+  const s = { ...table([3, 3, 3, 3], null, null), phase: 'shake', round: 1 }; assert.equal(R.canStake({ ...s, turns: 3 }), false); assert.equal(R.canStake({ ...s, turns: 4 }), true); assert.equal(R.canStake({ ...s, round: 2, turns: 0 }), true);
+});

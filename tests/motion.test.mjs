@@ -67,3 +67,6 @@ test('shaking on and on: 3, 2, 1, then it rolls by itself', () => {
   // Leaving the screen clears the countdown
   log.length = 0; m.arm('shake'); run(8500, shaking); m.arm('off'); assert.deepEqual(log, [3, null]); run(5000, shaking); assert.equal(log.length, 2);
 });
+test('a gentle shaker still gets to roll', () => {
+  const { log, m, run } = rig(); run(300, flat); m.arm('shake'); run(800, (t) => [10 * Math.sin(t / 32), 2, 9.8]); run(600, flat); assert.deepEqual(log, ['shake']);
+});

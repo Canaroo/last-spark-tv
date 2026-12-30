@@ -4,7 +4,7 @@
    One meaning per colour: mustard = yours and prizes, blue = passed on, red = burns, orange = the fire, teal = ghosts, green = go. */
 @font-face{font-family:Londrina;src:url(../fonts/londrina-solid-latin-900-normal.woff2) format('woff2');font-weight:900;font-display:swap}
 @font-face{font-family:Grandstander;src:url(../fonts/grandstander.woff2) format('woff2');font-weight:100 900;font-display:swap;ascent-override:82.2%;descent-override:17.6%;line-gap-override:0%}
-:root{color-scheme:light;--ink:#1d1426;--paper:#fffaf0;--yellow:#ffc93c;--blue:#1f5fa8;--red:#c4291a;--green:#19734a;--orange:#e07a2a;--teal:#2c7f86;--char:#2b2030;--wob:47% 53% 51% 49%/53% 48% 52% 47%;--card:#a87a48;--line:#d9cfc0;--cut:14px 18px 13px 17px/17px 13px 18px 14px}
+:root{color-scheme:only light;--ink:#1d1426;--paper:#fffaf0;--yellow:#ffc93c;--blue:#1f5fa8;--red:#c4291a;--green:#19734a;--orange:#e07a2a;--teal:#2c7f86;--char:#2b2030;--wob:47% 53% 51% 49%/53% 48% 52% 47%;--card:#a87a48;--line:#d9cfc0;--cut:14px 18px 13px 17px/17px 13px 18px 14px}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
 body{background:#6d4a3c;color:var(--ink);font:600 17px/1.35 Grandstander,'Trebuchet MS',sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;overscroll-behavior:none;user-select:none}

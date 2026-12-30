@@ -24,12 +24,12 @@ export function setSound(v) {
   if (!kit) return;
   kit.master.gain.cancelScheduledValues(ctx.currentTime); kit.master.gain.setTargetAtTime(0, ctx.currentTime, 0.02); clearTimeout(parked); parked = setTimeout(() => ctx.suspend().catch(() => {}), 200);
 }
-// Plays one recording over the top. Resolves true once it has begun; `done` is called when it finishes by itself.
+// Plays one recording over the top. Resolves to its length in seconds once it has begun, or false; `done` is called when it finishes by itself.
 export async function speak(file, done) {
   if (!on || !kit || ctx.state !== 'running') return false; let buf; try { buf = await ctx.decodeAudioData(file.slice(0)); } catch { return false; }
   if (!on || !kit) return false; hushVoice();
   const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = buf; src.connect(g).connect(ctx.destination); const me = voice = { src, g };
-  kit.master.gain.setTargetAtTime(level(), ctx.currentTime, 0.08); src.onended = () => { if (voice === me) { voice = null; kit.master.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.25); done?.(); } }; src.start(); return true;
+  kit.master.gain.setTargetAtTime(level(), ctx.currentTime, 0.08); src.onended = () => { if (voice === me) { voice = null; kit.master.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.25); done?.(); } }; src.start(); return buf.duration;
 }
 export function hushVoice() {
   if (!voice) return; const { src, g } = voice; voice = null; g.gain.setTargetAtTime(0, ctx.currentTime, 0.03); src.stop(ctx.currentTime + 0.15); if (on) kit.master.gain.setTargetAtTime(1, ctx.currentTime, 0.2);
