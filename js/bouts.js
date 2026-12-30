@@ -18,7 +18,8 @@ const need = (s, step) => { if (s.phase !== 'bout' || (step && s.bout.step !== s
 // Everyone the player whose turn it is may fight: lit, and with their phone awake
 export const foes = (s, awake = () => true) => s.players.map((_, i) => i).filter((i) => i !== s.turn && s.players[i].sparks && awake(i));
 // Never straight after a wild turn, the roar or a Council: one big thing at a time
-export const due = (s, awake = () => true) => s.phase === 'pass' && s.boutAt != null && !s.bouted && s.turns >= s.boutAt && s.fuss !== s.turns && alive(s) > 2 && awake(s.turn) && foes(s, awake).length > 0;
+export const ripe = (s) => s.phase === 'pass' && s.boutAt != null && !s.bouted && s.turns >= s.boutAt && s.fuss !== s.turns && alive(s) > 2;
+export const due = (s, awake = () => true) => ripe(s) && awake(s.turn) && foes(s, awake).length > 0;
 export const call = (s) => ({ ...s, phase: 'bout', bouted: true, bout: { step: 'pick', who: [s.turn, null], game: null, bets: s.players.map(() => null), ready: [false, false], winner: null } });
 // The games are dealt like cards: none comes back until all of them have been played
 export function deal(dealt = [], rng = Math.random) {

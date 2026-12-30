@@ -13,24 +13,27 @@ export const EVENTS = ['steal', 'give', 'swap', 'burn', 'split', 'raid'];
 export const CHAOS = ['double', 'reverse', 'potato', 'mercy'];
 export const MEDDLE = 0.6, BACKING = 2;   // how often a ghost barges into the showdown, and what backing the winner scores
 export const START = 3, MAX_DICE = 3, ROUNDS = 5, SIDES = 20;
+export const BIG = 5;   // from this many players, third place scores too and the last round isn't doubled
 export const MIN_PLAYERS = 3, MAX_PLAYERS = 8;
 
+const fresh = (name) => ({ name, score: 0, wins: 0, burned: 0, stolen: 0, called: 0, misled: 0, haunts: 0, pushes: 0, worse: 0, firsts: 0, revived: 0 });
 export function newNight(names, rounds = ROUNDS, rng = Math.random) {
   if (names.length < MIN_PLAYERS || names.length > MAX_PLAYERS) throw new Error('Needs 3 to 8 players');
   return startRound({
     rounds, round: 0, grudges: {},
-    players: names.map((name) => ({ name, score: 0, wins: 0, burned: 0, stolen: 0, called: 0, misled: 0, haunts: 0, pushes: 0, worse: 0, firsts: 0, revived: 0 })),
+    players: names.map(fresh),
   }, rng);
 }
 
+// The duel comes somewhere in the second lap. In the last round it's the whole table's (brawl.js), and comes right at the start of it.
 // Players sit in list order going to the left around the table. A new player starts each round.
 function startRound(s, rng) {
   const n = s.players.length;
   return {
-    ...s, bout: null, bouted: false, boutAt: n + (n > 3 ? Math.floor(rng() * n) : 0), fuss: null, round: s.round + 1, fire: 0, phase: worth({ ...s, round: s.round + 1 }) > 1 ? 'final' : 'pass',
-    turns: 0, roaring: false, roarAt: Math.round(n * 1.5) + Math.floor(rng() * n), invader: null, lastInvaded: -INVADE_GAP, banished: [], sprayed: false, wild: null, lastWild: 0, took: null, duel: null,
+    ...s, bout: null, bouted: false, boutAt: n + (n > 3 && s.round + 1 < s.rounds ? Math.floor(rng() * n) : 0), fuss: null, round: s.round + 1, fire: 0, phase: s.rounds > 1 && s.round + 1 === s.rounds ? 'final' : 'pass',
+    turns: 0, roaring: false, roarAt: Math.round(n * 1.5) + Math.floor(rng() * n), invader: null, lastInvaded: -INVADE_GAP, banished: [], sprayed: false, wild: null, lastWild: 0, took: null, duel: null, calls: {}, third: null, doused: [],
     turn: s.round % s.players.length, dice: null, staked: false, chaos: null, potato: null, council: null, pushedNow: false, hauntedBy: null, result: null, someoneOut: false,
-    players: s.players.map((p) => ({ ...p, sparks: START, pushed: false, wildcard: false, bet: 0, hat: false })),
+    players: s.players.map((p) => ({ ...p, sparks: START, pushed: false, wildcard: false, bet: 0, hat: false, right: 0, guess: 0, brawl: 0 })),
   };
 }
 
@@ -40,8 +43,11 @@ const neighbor = (s, i, step) => { const n = s.players.length; let k = (i + step
 export const leftOf = (s, i = s.turn) => neighbor(s, i, 1);
 export const rightOf = (s, i = s.turn) => neighbor(s, i, -1);
 export const alive = (s) => s.players.filter((p) => p.sparks > 0).length;
-// The last round counts double, unless it's the only one.
-export const worth = (s) => (s.rounds > 1 && s.round === s.rounds ? 2 : 1);
+export const last = (s) => s.round === s.rounds;
+// The last round counts double at small tables, unless it's the only one. With five or more there's so much in the fire by
+// then that doubling it made every earlier round pointless (its winner won 84 to 89% of games; now about half).
+export const doubles = (n) => n < BIG;
+export const worth = (s) => (s.rounds > 1 && last(s) && doubles(s.players.length) ? 2 : 1);
 // The first turn of a round is one die and the second is two, which makes going first fair.
 export const diceCount = (s) => Math.min(MAX_DICE, s.players[s.turn].sparks, (s.turns ?? MAX_DICE) + 1);
 
@@ -71,7 +77,7 @@ export function wildMoves(s, { who, what, to } = s.wild) {
   return {
     steal: () => (b > 2 ? [[to, who, 2]] : []),
     give: () => (a > 2 ? [[who, to, 2]] : []),
-    swap: () => even(Math.abs(d)),
+    swap: () => even(Math.abs(d) > 1 ? Math.abs(d) : 0),   // trading 2 for 1 isn't worth the ceremony
     burn: () => (b > 2 ? [[to, 'fire', 2]] : []),
     split: () => even(Math.floor(Math.abs(d) / 2)),   // an odd one stays with whoever had more
     raid: () => (s.fire > 3 ? [['fire', who, 2], ['fire', to, 2]] : []),
@@ -259,6 +265,7 @@ export function settle(s) {
   // Losing your last spark means blowing out your candle before the game goes on.
   const snuff = (n) => (players[me].sparks ? n : { ...n, phase: 'snuff', then: n.phase, out: me, ghosted: possessed(s) });
   if (alive(next) === 1) return snuff(finish(next));
+  if (alive(next) === 2 && !players[me].sparks && s.players.length >= BIG) next.third = me;
   return snuff(pass(next));
 }
 
@@ -268,6 +275,8 @@ export function roared(s) { need(s, 'roar'); return { ...s, phase: 'pass', fuss:
 
 // Whoever loses the showdown still takes half the fire, rounded down.
 export const half = (s) => Math.floor(s.fire / 2);
+// At a big table so does whoever went out just before it, with a quarter.
+export const quarter = (s) => Math.floor(s.fire / 4);
 
 function finish(s) {
   const winner = s.players.findIndex((p) => p.sparks > 0);
@@ -275,13 +284,14 @@ function finish(s) {
   const gains = s.players.map((_, i) => ({
     fire: i === winner ? s.fire * m : 0,
     half: i === second ? half(s) * m : 0,
+    third: i === s.third && i !== winner && i !== second ? quarter(s) * m : 0,
     ghost: b?.ghost === i && s.duel.who[b.side] === winner ? BACKING * m : 0,
-    bet: s.players[i].bet || 0,   // already in the score: only here so the round adds up
+    bet: s.players[i].bet || 0, guess: s.players[i].guess || 0, brawl: s.players[i].brawl || 0,   // already in the score: only here so the round adds up
   }));
   return {
     ...s, phase: 'over', result: { winner, gains },
     players: s.players.map((p, i) => ({
-      ...p, score: p.score + gains[i].fire + gains[i].half + gains[i].ghost,
+      ...p, score: p.score + gains[i].fire + gains[i].half + gains[i].third + gains[i].ghost,
       wins: p.wins + (i === winner ? 1 : 0), called: p.called + (gains[i].ghost ? 1 : 0), misled: (p.misled || 0) + (b?.ghost === i && !gains[i].ghost ? 1 : 0),
     })),
   };
@@ -290,6 +300,13 @@ function finish(s) {
 export function advance(s, rng = Math.random) {
   need(s, 'over');
   return s.round === s.rounds ? { ...s, phase: 'done' } : startRound(s, rng);
+}
+
+// Latecomers sit down between rounds, level with whoever is last. Not once the final round is over: there's nothing left to join.
+export const roomFor = (s) => (last(s) ? 0 : MAX_PLAYERS - s.players.length);
+export function sitDown(s, names) {
+  need(s, 'over'); const low = Math.min(...s.players.map((p) => p.score));
+  return { ...s, players: [...s.players, ...names.slice(0, roomFor(s)).map((name) => ({ ...fresh(name), score: low, late: s.round + 1 }))] };
 }
 
 export function champions(s) {

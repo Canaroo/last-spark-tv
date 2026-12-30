@@ -189,7 +189,10 @@ export const LINES = {
   'final': {
     '25-1': "Final round! Everything counts double. Even the mistakes.",
     '25-2': "Last round, double points. So yes, it can still get worse.",
+  },
+  'final.big': {
     '25-3': "Final round! If you're losing, this is where you start begging.",
+    '25-4': "Last round! No do-overs. No excuses. No mercy.",
   },
   'over': {
     '26-1': "And that's the game! One winner. Several excuses.",
@@ -262,6 +265,20 @@ export const LINES = {
   },
   'bout.again': {
     '34-5': "A dead heat? Absolutely not. Do it again.",
+  },
+  'brawl': {
+    '35-1': "Everybody duels! Yes, you. Especially you.",
+    '35-2': "All of you, at once! Finally, some efficiency.",
+    '35-3': "The fire can't choose, so it wants all of you. Even the ghosts.",
+  },
+  'brawl.won': {
+    '36-1': "One left standing! The rest of you, that was hard to watch.",
+  },
+  'late': {
+    '37-1': "A latecomer! They've missed everything. Lucky them.",
+  },
+  'third': {
+    '38-1': "Third place! A quarter of the fire, and none of the glory.",
   },
   'rules': {
     'r1': "The fire is the jackpot. Everyone starts with three sparks. Every spark that burns goes into the jackpot. Outlast the others, win the showdown, and it all turns into your points. Most points at the end wins.",

@@ -38,7 +38,7 @@ export function merits(s) {
   const top = Math.max(...of('score')), rest = Math.max(-1, ...P.filter((p) => p.score < top).map((p) => p.score));
   P.forEach((p, i) => { if (p.score === rest) out[i].close = { score: top - rest <= 6 ? 11 : 7, n: top - rest }; });
   // Places gained in the last round
-  if (s.rounds > 1 && s.result) { const was = P.map((p, i) => p.score - s.result.gains[i].fire - (s.result.gains[i].half || 0) - (s.result.gains[i].ghost || 0) - (s.result.gains[i].bet || 0)), place = (v, i) => v.filter((x) => x > v[i]).length; rate('climb', P.map((_, i) => Math.max(0, place(was, i) - place(of('score'), i))), 1.2, 2); }
+  if (s.rounds > 1 && s.result) { const was = P.map((p, i) => p.score - Object.values(s.result.gains[i]).reduce((a, x) => a + (x || 0), 0)), place = (v, i) => v.filter((x) => x > v[i]).length; rate('climb', P.map((_, i) => Math.max(0, place(was, i) - place(of('score'), i))), 1.2, 2); }
   const busy = P.map((p, i) => lost[i] + took[i] + (p.burned || 0) + (p.haunts || 0) + (p.stolen || 0) + (p.pushes || 0)), calm = Math.min(...busy), mean = busy.reduce((a, x) => a + x, 0) / busy.length;
   busy.forEach((x, i) => { if (x === calm) out[i].quiet = { score: 5 + 8 * (mean - x) / (mean + 1) }; });
   return out;

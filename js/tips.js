@@ -1,6 +1,7 @@
 // First-time cards: each new thing introduces itself once, the moment it matters, then never again unless asked.
 // Pure words, no DOM. Pictures are named here and drawn in main.js. Names arrive already made safe for HTML.
 import { PAY } from './council.js';
+import { BIG } from './rules.js';
 // Each one is a headline (five words at most, names aside), a line of plain talk, and up to three things to know.
 // What a round is: people tend to think it's once around the table
 const aRound = (rounds) => ({ title: "What's a round?", text: '<b>Not</b> one lap of the table. Keep playing until only <b>two candles are lit</b>.', list: [['spark', '<b>It starts:</b> everyone gets 3 sparks.'], ['crown', "<b>It ends:</b> the last two lit battle for the fire's points."], ['candle', rounds > 1 ? '<b>Then:</b> everyone relights, even ghosts. Points stay.' : '<b>Then:</b> count the points. Gloat.']], after: rounds > 1 ? `Do that ${rounds} times. Try to stay friends.` : 'One round. No second chances.' });
@@ -20,11 +21,11 @@ const CARDS = {
 };
 // Read aloud before the first round, a page each. Four short pages: everything else explains itself when it turns up.
 // `say` is the recording The Host reads (docs/NARRATOR.md)
-export const TOUR = (rounds) => [
+export const TOUR = (rounds, players = 3) => [
   { say: 0, pic: 'fire', title: 'The fire is the jackpot', text: 'Everyone starts with <b>3 sparks</b>. Every spark that burns goes <b>into the jackpot</b>. Outlast the others, win the showdown, and it all turns into <b>your points</b>.', after: `Most points after ${rounds > 1 ? `${rounds} rounds` : 'the round'} wins.` },
-  { say: 2, title: 'Shake, then pay up', text: 'You roll one die for each spark you have, up to 3.', list: [['keep', '<b>Spark:</b> you keep it.'], ['left', '<b>Arrow:</b> swipe it to that neighbor.'], ['fire', '<b>Flame:</b> swipe it up to the fire.']], after: '<b>All sparks?</b> Rob the fire or spray a ghost.' },
+  { say: 2, title: 'Shake, then pay up', text: 'You roll one die for each spark you have, up to 3.', list: [['keep', '<b>Spark:</b> you keep it.'], ['left', '<b>Arrow:</b> swipe it to that neighbor.'], ['fire', '<b>Flame:</b> swipe it up to the fire.']], after: '<b>All sparks?</b> Rob the fire or spray a ghost.<br><b>Not your roll?</b> Guess if it burns, for points.' },
   { say: 4, title: 'No sparks? Haunt people.', text: "You're not out. You're a ghost.", list: [['haunt', '<b>Haunt:</b> now and then you steal a roll and throw it again.'], ['spark', '<b>Come back:</b> any spark sent your way relights you.'], ['can', '<b>Get sprayed:</b> no haunting and no coming back until the next round.']], after: 'So be nice to your neighbors. Or not.' },
-  { say: 6, pic: 'd20', title: 'Then, the showdown', text: 'Only <b>two candles left</b>? They flick a 20-sided die to end the round. Highest number wins.', list: [['fire', '<b>Winner:</b> scores the whole fire.'], ['spark', '<b>Second place:</b> scores half of it.']], after: rounds > 1 ? 'Then everyone relights. The last round counts <b>double</b>.' : 'Good luck!' },
+  { say: 6, pic: 'd20', title: 'Then, the showdown', text: 'Only <b>two candles left</b>? They flick a 20-sided die to end the round. Highest number wins.', list: [['fire', '<b>Winner:</b> scores the whole fire.'], ['spark', '<b>Second place:</b> scores half of it.'], ...(players >= BIG ? [['candle', '<b>Third place:</b> scores a quarter.']] : [])], after: rounds < 2 ? 'Good luck!' : players >= BIG ? 'Then everyone relights and you go again.' : 'Then everyone relights. The last round counts <b>double</b>.' },
 ];
 export const IDS = Object.keys(CARDS);
 export const card = (id, about = {}) => CARDS[id](about);

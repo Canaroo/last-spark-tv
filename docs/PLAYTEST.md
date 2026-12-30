@@ -43,3 +43,29 @@ Two games played at human speed by simulated phones: 4 players took 20 minutes f
 | "Owes" was explained nowhere and rarely happened | Gone. A lost Council fight burns down to the last spark |
 | Jokes were bigger than the news | The news is the headline |
 | Swelling masks hid the jackpot, and the barging ghost hid the die | They keep clear, and `tests/tv.mjs clear` checks it |
+
+## Nobody waits (0.7.0)
+
+Measured in 0.5.0: a phone had something to press 12 to 29% of the time, and the longest wait was over four minutes.
+
+| Found | What changed |
+| --- | --- |
+| Nothing to do on somebody else's roll | **Call the roll:** guess "Burns" or "Safe" until the dice land. Three right in a round score a point |
+| The last round decided 82 to 90% of games with 5 or more players | It isn't doubled there any more. Its winner now wins 45 to 50% of games, and the leader going in holds on about 60% of the time |
+| At 8 players somebody often finished on 0 | Third place scores a quarter of the fire (5 or more players) |
+| Only two people ever duel | **Everybody duels** once, in the last round, ghosts too: Trapdoor or Draw! for the whole table |
+| Late arrivals sat out the whole game | They join at the next round, level with last place. The rules are on their phone while they wait |
+| A reloaded phone had to press Join again | It walks back to its seat by itself |
+| Anyone could end the Council's argument | It takes half the table |
+| Every heist, wild turn and candle took as long the tenth time as the first | Full show the first time in a game, about 40% shorter after that |
+| Swapping 2 sparks for 1 | Not worth a wild turn. A swap has to move at least 2 |
+
+**Why guessing scores only once a round.** Simulated, 2,000 games a row. "Never guesses" is how often somebody who ignores guessing still wins.
+
+| Players | A point for every 3 right | At most one a round (built) | Fair share |
+| --- | --- | --- | --- |
+| 4 | 8% | 14% | 25% |
+| 6 | 5% | 13% | 17% |
+| 8 | 3% | 11% | 13% |
+
+The prize for beating everybody is 2 points at small tables (4 once doubled) and 3 at big ones: about a third of a jackpot.

@@ -11,6 +11,7 @@ import { createBlow, listen } from './blow.js';
 import { createPad } from './duelpad.js';
 import { makerHtml, startMaker, closeMaker } from './maker.js';
 import { sfx, wake, setSound, setBuzz, buzz } from './feel.js';
+import { TOUR } from './tips.js';
 
 const $ = (q) => document.querySelector(q), app = $('#app'), menu = $('#menu');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -51,6 +52,17 @@ async function join() {
   } catch (e) { trouble = e.message === 'none' ? 'No campfire with that code. Check the TV.' : e.message === 'full' ? 'Eight players already. Heckle from the sofa.' : "Couldn't get through. Try again."; }
   joining = false; draw();
 }
+// A phone that was reloaded, or whose browser threw the page away, walks straight back to its seat: nothing to press.
+// Only into the room it was in, and only while its seat is still there (pressing "Leave the game" gives the seat up)
+let returning = false;
+async function rejoin() {
+  if (!me.room || typed !== me.room || !CODE.test(me.room)) return; returning = true; draw();
+  try {
+    net ||= await connect(); code = me.room; const old = (await net.get(room(`seats`)))?.[net.uid];
+    if (await net.get(room('tv')) && old) { follow(); page = 'in'; awake(); } else if (!old) { me.room = ''; store(); }
+  } catch { /* the join form is right there */ }
+  returning = false; draw();
+}
 function follow() {
   stops.forEach((f) => f?.()); stops = [
     net.on(room('seats'), (all) => { seats = seated(all); seats.forEach((p) => p.mask && F.guest(p.mask)); if (page === 'in') draw(); }),
@@ -72,6 +84,7 @@ function heard(n) {
   overheard(before); if (!now.vote) picked = null; pressedAt = 0;
   // A duel needs people at moments that aren't their turn: to practice, and to bet
   const bk = now.bout ? `${now.bout.run} ${now.bout.step}` : ''; if (bk !== boutWas) { boutWas = bk; const d = now.bout?.who.includes(seat); if (now.bout && !tipped() && (now.bout.step === 'brief' || (now.bout.step === 'go' && d))) alertMe(now.bout.step === 'brief' ? (d ? 'You are in the duel' : 'Place your bet') : 'Get ready'); }
+  const wk = now.brawl ? `${now.brawl.run} ${now.brawl.step}` : ''; if (wk !== brawlWas) { brawlWas = wk; if (['brief', 'go'].includes(now.brawl?.step) && now.brawl.who.includes(seat)) alertMe(now.brawl.step === 'go' ? 'Get ready' : 'Everybody duels'); }
   // Only when the job changes: starting afresh halfway through a tilt would take the tilt as level
   const job = mine ? `${now.mode} ${now.id.split('.')[0]} ${now.ways}` : ''; if (job !== armed) { armed = job; motion.arm(mine && now.mode === 'shake' ? 'shake' : mine && now.mode === 'swipe' ? 'tilt' : 'off'); primed = false; }
   // Before the game everyone can try a shake out
@@ -79,7 +92,7 @@ function heard(n) {
   if (now.mode !== 'blow' || !mine) { blowing?.(); blowing = null; } else if (micOk && !blowing) blow();
   draw();
 }
-let boutWas = ''; const tipped = () => now.tip;
+let boutWas = '', brawlWas = ''; const tipped = () => now.tip;
 const canVote = () => !now.vote.done.includes(seat) && !!now.folk[seat];
 function alertMe(word = 'Your turn') {
   if (menu.open && menu.querySelector('.cheat')) menu.close();   // reading time is over
@@ -91,7 +104,7 @@ const look = (p, i) => F.look(p.face, Math.max(0, i));
 const face = (i, mood = 'happy', cls = '', candle = false) => mask(look(now.folk[i], i), mood, cls, candle, i);
 const btn = (b) => `<button class="${b.go ? 'go' : ''}" data-k="${esc(b.k)}" data-i="${esc(b.i)}" ${b.off ? 'disabled' : ''} aria-pressed="${b.on}">${esc(b.k === 'take' && now.view === 'invaded' ? 'Take over the dice' : b.t)}${b.s ? `<small>${esc(b.s)}</small>` : ''}</button>`;
 const buttons = (list = now.btns) => (list.length ? `<div class="btns ${list.length === 2 ? 'two2' : ''}">${list.map(btn).join('')}</div>` : '');
-const heckles = () => `<div class="heckles">${[['joy', 'Cheer'], ['angry', 'Boo'], ['sad', 'Sob'], ['mallow', 'Marshmallow']].map(([k, t]) => `<button data-cheer="${k}">${k === 'mallow' ? '<i class="mallow"></i>' : seat >= 0 ? face(seat, k) : ''}${t}</button>`).join('')}</div>`;
+const heckles = () => `<div class="heckles">${[['joy', 'Cheer'], ['angry', 'Boo'], ['sad', 'Sob'], ['mallow', 'Marshmallow']].map(([k, t]) => `<button data-cheer="${k}">${k === 'mallow' ? '<i class="mallow"></i>' : seat >= 0 ? face(seat, k) : mask(F.look(me.face, 0), k)}${t}</button>`).join('')}</div>`;
 const card = (h, p = '') => `<div class="card"><h2>${h}</h2>${p ? `<p>${p}</p>` : ''}</div>`;
 // The sides of each die, spelled out
 const pip = (k) => `<span class="pip">${tile(k === 'burn' ? 'fire' : k, '')}</span>`, line = (k, name, text) => `<li>${pip(k)}<p><b>${name}:</b> ${text}</p></li>`;
@@ -170,11 +183,38 @@ function bouting(p, lone) {
   return bet === null ? `${card(`${W} wins!`, "You didn't bet, so nothing for you.")}${heckles()}` : bet === b.won ? `${face(seat, 'joy', 'hero2')}${card('Called it!', `<b>+${b.pts} point${b.pts > 1 ? 's' : ''}</b> for backing ${W}.`)}` : `<div class="hatted">${face(seat, 'sad', 'hero2')}${img('hat', 'dunce')}</div>${card('Wrong!', `You backed ${N[bet]}. Wear the hat until ${p?.sparks ? 'your next turn' : 'the next round'}.`)}`;
 }
 let wager = { run: -1, k: null }; const betOn = (b) => (wager.run === b.run ? wager.k : null);
-const arenaWanted = () => { const b = now?.bout; return page === 'in' && b && !now.tip && b.who.includes(seat) && (b.step === 'brief' || b.step === 'play') && b.st ? `${b.run} ${b.step}` : ''; };
+const arenaWanted = () => { const w = now?.brawl; if (w) return page === 'in' && !now.tip && w.step === 'play' && w.st && w.up.includes(seat) ? `${w.run} play` : ''; const b = now?.bout; return page === 'in' && b && !now.tip && b.who.includes(seat) && (b.step === 'brief' || b.step === 'play') && b.st ? `${b.run} ${b.step}` : ''; };
 function mountArena() {
   const key = arenaWanted(), slot = $('#arena'); if (!key || !slot) { arena?.pad.stop(); arena = null; return; }
-  if (arena?.key !== key) { arena?.pad.stop(); const b = now.bout, side = b.who.indexOf(seat), node = document.createElement('div'); node.id = 'arena'; node.className = `arena a-${b.game} ${b.step}`; slot.replaceWith(node); arena = { key, node, pad: createPad({ el: node, game: b.game, side, look: look(now.folk[seat], seat), practice: b.step === 'brief', send, names: b.who.map((i) => now.folk[i].name) }) }; } else if (slot !== arena.node) slot.replaceWith(arena.node);
-  arena.pad.update(now.bout.st);
+  if (arena?.key !== key) { arena?.pad.stop(); const w = now.brawl, b = w ? { ...w, who: [seat] } : now.bout, side = b.who.indexOf(seat), node = document.createElement('div'); node.id = 'arena'; node.className = `arena a-${b.game} ${b.step}`; slot.replaceWith(node); arena = { key, node, pad: createPad({ el: node, game: b.game, side, look: look(now.folk[seat], seat), practice: b.step === 'brief', send, names: b.who.map((i) => now.folk[i].name) }) }; } else if (slot !== arena.node) slot.replaceWith(arena.node);
+  arena.pad.update(now.brawl ? mobGame(now.brawl) : now.bout.st);
+}
+// ---- the duel for everybody ----
+const mobGame = (b) => ({ ...b.st, on: [b.st.on?.[seat] ?? null, null] });
+function brawling() {
+  const b = now.brawl, inn = b.who.includes(seat), up = b.up.includes(seat), pts = `<b>${b.pts} points</b>`, W = b.winner === null ? '' : seatName(b.winner);
+  if (b.step === 'brief') return `${card('Everybody duels!', `<b>${b.name}:</b> ${b.goal}`)}<p class="note3">${b.how}</p><p class="note3">Winner scores ${pts}. First one out wears the silly hat.</p>${!inn ? heckles() : b.ready.includes(seat) ? `<p class="wait3">${b.wait.length ? `Waiting for ${b.wait.length > 2 ? `${b.wait.length} more` : b.wait.map(seatName).join(' and ')}` : 'Here we go...'}</p>${heckles()}` : '<div class="btns"><button class="go" data-ready>I\'m ready</button></div>'}`;
+  if (b.step === 'go') return `${face(seat, 'worried', 'hero2')}${card('Get ready!', b.goal)}`;
+  if (b.step === 'play') return up ? '<div class="arena" id="arena"></div>' : `${face(seat, 'sad', 'hero2')}${card(inn ? "You're out!" : 'They started already', b.up.length > 1 ? `${b.up.length} still in. Eyes on the TV.` : 'Eyes on the TV.')}${heckles()}`;
+  if (b.winner === seat) return `${face(seat, 'champ', 'hero2')}${card('You beat everybody!', `<b>+${b.pts} points.</b> Bask in it.`)}`;
+  return b.first === seat ? `<div class="hatted">${face(seat, 'sad', 'hero2')}${img('hat', 'dunce')}</div>${card('First one out!', `${W} won. You get the hat, until ${now.folk[seat].sparks ? 'your next turn' : 'the next round'}.`)}` : `${face(b.winner, 'champ', 'hero2')}${card(`${W} wins!`, `+${b.pts} points for them. None for you.`)}${heckles()}`;
+}
+// ---- call the roll ----
+// What this phone just pressed, shown at once: the TV's word for it takes a moment
+let shout = { id: '', burn: null };
+const callId = () => `${now.round}.${now.id.split('.')[0]}.${now.turn}.${now.call?.by}`;
+function calling() {
+  const c = now.call, p = now.folk[seat]; if (!c || !p || c.by === seat || now.tip || now.stuck && mine) return '';
+  const n = c.right[seat], done = n >= c.need, pips = `<span class="pips3" aria-label="${n} right this round">${Array.from({ length: c.need }, (_, k) => `<i class="${k < n ? 'on' : ''}"></i>`).join('')}</span>`, res = c.res?.[seat], P = `${c.pts} point${c.pts > 1 ? 's' : ''}`;
+  if (c.open) { const mineNow = shout.id === callId() ? shout.burn : c.said[seat] ?? null, b = (v, k, t) => `<button data-call="${v}" aria-pressed="${mineNow === !!v}">${tile(k, '')}<span>${t}</span></button>`; return `<div class="calls"><h3>Will anything burn?</h3><div class="two">${b(1, 'fire', 'Burns')}${b(0, 'keep', 'Safe')}</div><p>${pips}<span>${done ? 'Point won. Now show off.' : `${c.need} right: <b>+${P}</b>`}</span></p></div>`; }
+  if (!res) return ''; const [ok, k, pts] = res;
+  return `<div class="calls ${ok ? 'yes' : 'no'}"><h3>${ok ? (pts ? `Called it! +${P}` : 'Called it!') : c.burned ? 'Nope. It burned.' : 'Nope. Nothing burned.'}</h3><p>${pips}${k >= c.need ? 'That point is yours.' : `${c.need - k} more for a point`}</p></div>`;
+}
+// Too late for this round: the rules, and all the heckling they like
+let leafAt = 0;
+function waiting() {
+  const soon = now.inNext?.includes(net.uid), T = TOUR(now.rounds, now.folk.length + 1), k = leafAt % T.length, c = T[k];
+  return `${card(soon ? "You're in next round!" : "You're in the next game", soon ? "They're finishing this one. You'll start level with last place." : now.round === now.rounds ? "It's the last round. Not long now." : 'All eight seats are taken.')}<div class="leaf2"><div class="turn2"><small>The rules, ${k + 1} of ${T.length}</small><button class="go" data-leaf>${k + 1 < T.length ? 'Next' : 'Again'}</button></div><h3>${c.title}</h3><p>${c.text}</p>${c.list ? `<ul class="sides">${c.list.map(([x, t]) => `<li>${['keep', 'left', 'fire'].includes(x) ? tile(x, '') : img({ spark: 'token', can: 'spray', haunt: 'ghost' }[x] || x)}<p>${t}</p></li>`).join('')}</ul>` : ''}</div>${heckles()}`;
 }
 const WAIT = { roar: 'The fire roars!', council: 'The Council meets!', slips: 'Eyes on the TV', over: 'Round over', done: 'Game over', final: 'Final round!', tour: 'Rules time' };
 
@@ -187,15 +227,18 @@ function body() {
     return `${card('Who burns?', 'Only you can see this.')}<div class="picks" style="--n:${list.length > 6 && innerWidth > 370 ? 3 : 2}">${list.map((i) => `<button data-pick="${i}" aria-pressed="${picked === i}">${face(i)}<span>${esc(now.folk[i].name)}</span><small>${now.folk[i].sparks} sparks</small></button>`).join('')}</div><div class="btns"><button class="go" data-vote ${picked === null ? 'disabled' : ''}>${picked === null ? 'Pick someone' : `Burn ${esc(now.folk[picked].name)}`}</button></div>`;
   }
   if (now.bout && !now.tip) return bouting(p, lone);
+  if (now.brawl && !now.tip) return brawling();
+  if (now.hasty && !now.tip) { const [n, need] = now.hasty, me2 = now.rushed.includes(seat); return `${card(esc(now.head) || 'The Council meets!', 'Argue! Point at somebody. The vote starts by itself.')}<div class="btns"><button data-k="argued" data-i="" ${me2 ? 'disabled' : ''}>${me2 ? `Waiting for ${Math.max(0, need - n)} more` : 'Vote now'}<small>${n} of ${need} want to</small></button></div>${heckles()}`; }
   const wild = now.view === 'wild', twist = CHAOS[now.twist], next = now.next === seat ? "You're up next." : now.folk[now.next] && now.next !== now.lone ? `Next up: ${esc(now.folk[now.next].name)}.` : '', pot = now.fire ? `Jackpot: <b>${now.fire}</b>.` : "";
   if (now.view === 'over') { const need = now.folk.filter((q, i) => !now.ready.includes(i)).length; return now.ready.includes(seat) ? `${face(seat, 'joy', 'hero2', true)}${card("You're ready", esc(now.hint) || 'Waiting for the others.')}${now.late && need ? '<div class="btns"><button class="go" data-k="next" data-i="">Go without them</button></div>' : ''}${heckles()}` : `${card('Check the scores', 'They\'re on the TV. The next round waits for everyone.')}<ol class="table">${now.folk.map((q, i) => ({ q, i })).sort((a, b) => b.q.score - a.q.score).map(({ q, i }) => `<li class="${i === seat ? 'me' : ''}">${face(i)}<span>${esc(q.name)}</span><b>${q.score}</b></li>`).join('')}</ol><div class="btns"><button class="go" data-k="next" data-i="">I'm ready</button></div>`; }
   if (!mine && now.spray && lone) return `${face(now.lone, 'joy', 'hero2')}${card('Ghost spray!', p?.sparks ? `${esc(lone.name)} rolled all sparks, so a ghost can go. <b>Sprayed ghosts can't haunt or come back</b> until next round. Shout your pick!` : `${esc(lone.name)} may spray you. Then you <b>can't haunt or come back</b> until next round. Beg.`)}${heckles()}`;
   const boo = ghostly();
-  if (!mine && boo) return `${now.turn === seat && now.dice?.length ? tray() : face(now.spook.g, 'out', 'hero2')}${card(...boo)}${heckles()}`;
+  const calls = calling();
+  if (!mine && boo) return `${now.turn === seat && now.dice?.length ? tray() : calls ? '' : face(now.spook.g, 'out', 'hero2')}${card(...boo)}${calls}${heckles()}`;
   if (!mine && now.view === 'tour' && lone) return `${face(now.lone, 'happy', 'hero2')}${card(`${esc(lone.name)} has the rules`, 'Look at the TV. Try to listen.')}${heckles()}`;
   // Your own roll, even when a ghost or a card has the controls, and the end of your own wild turn
   if (wild && mine && now.mode !== 'flick' && !now.tip) return `${card(esc(now.head) || 'Wild turn!', esc(now.hint))}${deeds()}`;
-  if (!mine) return `${wild ? '' : lone ? face(now.lone, 'happy', 'hero2') : ''}${wild ? card(esc(now.head) || 'Wild turn!', now.deed ? '' : `${esc(lone?.name || 'Someone')} flicks. One of these happens:`) + deeds() : twist && lone ? card(twist.shout, esc(meaning(now.twist, lone.name))) : card(lone ? `${esc(lone.name)}'s turn` : WAIT[now.view] || 'Eyes on the TV', p && !p.sparks && now.room === 'game' ? (p.out ? "Sprayed out until next round. Heckling's still allowed." : now.view === 'showdown' ? "You're a ghost. You may get to barge in at the end." : "You're a ghost. Any spark sent your way brings you back.") : lone ? `${next} ${pot}` : 'Meanwhile, be unhelpful:')}${heckles()}${now.room === 'game' && !wild ? cheatBtn : ''}`;
+  if (!mine) return `${wild || calls ? '' : lone ? face(now.lone, 'happy', 'hero2') : ''}${wild ? card(esc(now.head) || 'Wild turn!', now.deed ? '' : `${esc(lone?.name || 'Someone')} flicks. One of these happens:`) + deeds() : twist && lone ? card(twist.shout, esc(meaning(now.twist, lone.name))) : card(lone ? `${esc(lone.name)}'s turn` : WAIT[now.view] || 'Eyes on the TV', p && !p.sparks && now.room === 'game' ? (p.out ? "Sprayed out until next round. Heckling's still allowed." : now.view === 'showdown' ? "You're a ghost. You may get to barge in at the end." : "You're a ghost. Any spark sent your way brings you back.") : lone ? `${next} ${pot}` : 'Meanwhile, be unhelpful:')}${calls}${heckles()}${now.room === 'game' && !wild ? cheatBtn : ''}`;
   const help = now.stuck && lone ? `<p class="bad">Playing for ${esc(lone.name)}, ${now.gone ? 'who left' : 'whose phone fell asleep'}</p>` : '';
   if (now.aim.length) return `${help}${card(twist?.shout || 'Who pays for it?', 'Pick who pays for your roll, then throw.')}<div class="picks" style="--n:${now.aim.length > 6 && innerWidth > 370 ? 3 : 2}">${now.aim.map((i) => `<button data-aim="${i}" aria-pressed="${now.on === i}">${face(i)}<span>${esc(now.folk[i].name)}</span><small>${now.folk[i].sparks} sparks</small></button>`).join('')}</div><div class="btns"><button class="go" data-throw ${now.on < 0 ? 'disabled' : ''}>Throw it</button></div>${buttons()}`;
   const risky = now.btns.some((b) => b.k === 'stake');
@@ -210,14 +253,15 @@ let drawn = '';
 function draw() {
   if (page === 'maker') return;
   let html;
-  if (page === 'join') html = `<div class="join"><h1>${img('title', '', 'Last Spark')}</h1><div class="panel"><div class="mine"><button class="plain" data-look aria-label="Change your mask">${mask(F.look(me.face, 0), 'happy', '', false, 0)}</button><button class="plain word" data-look>Change mask</button></div>
+  if (returning) html = `<div class="join">${card('Finding your seat...')}</div>`;
+  else if (page === 'join') html = `<div class="join"><h1>${img('title', '', 'Last Spark')}</h1><div class="panel"><div class="mine"><button class="plain" data-look aria-label="Change your mask">${mask(F.look(me.face, 0), 'happy', '', false, 0)}</button><button class="plain word" data-look>Change mask</button></div>
     <label>Your name<input id="name" maxlength="12" autocomplete="off" value="${esc(me.name)}"></label><label>Code on the TV<input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(typed)}"></label>${trouble ? `<p class="bad" role="alert">${esc(trouble)}</p>` : ''}<button class="go" data-join ${joining ? 'disabled' : ''}>${joining ? 'Knocking...' : 'Join the fire'}</button></div>
     <a href="tv.html"><button class="link" tabindex="-1">This screen is the TV</button></a></div>`;
   else if (!now) html = `<div class="join">${card('Finding a log to sit on...')}</div>`;
   else {
     const p = now.folk[seat], wash = p ? F.washOf(p.face, seat) : '#23466f';
-    html = `<div class="wash" style="--c:${mine ? '#ffc93c' : wash};animation:none"></div><div class="hand2 ${mine ? 'mineTurn' : ''}"><div class="badge">${p ? face(seat, p.sparks ? 'happy' : 'out') + (p.hat ? img('hat', 'dunce') : '') : ''}<div class="nm">${esc(p?.name || me.name)}<small>${now.room === 'lobby' ? `Room ${esc(code)}` : p ? `${p.score} point${p.score === 1 ? '' : 's'}` : 'In the next game'}</small></div>${p && now.room === 'game' ? `<b class="n" aria-label="${p.sparks} sparks">${p.sparks}</b>` : ''}<button data-menu aria-label="Menu">&#9776;</button></div>
-    ${p && now.room === 'game' && !['over', 'done'].includes(now.view) ? newsflash() || kit(p) : ''}<div class="main">${seat < 0 ? `${card("You're next", "They've started without you. You'll be in the next game.")}` : body()}</div></div>`;
+    html = `<div class="wash" style="--c:${mine ? '#ffc93c' : wash};animation:none"></div><div class="hand2 ${mine ? 'mineTurn' : ''}"><div class="badge">${p ? face(seat, p.sparks ? 'happy' : 'out') + (p.hat ? img('hat', 'dunce') : '') : ''}<div class="nm">${esc(p?.name || me.name)}<small>${now.room === 'lobby' ? `Room ${esc(code)}` : p ? `${p.score} point${p.score === 1 ? '' : 's'}` : now.inNext?.includes(net.uid) ? 'In the next round' : 'In the next game'}</small></div>${p && now.room === 'game' ? `<b class="n" aria-label="${p.sparks} sparks">${p.sparks}</b>` : ''}<button data-menu aria-label="Menu">&#9776;</button></div>
+    ${p && now.room === 'game' && !['over', 'done'].includes(now.view) ? newsflash() || kit(p) : ''}<div class="main">${seat < 0 ? waiting() : body()}</div></div>`;
   }
   if (html !== drawn) { arena?.node.remove(); const f = document.activeElement?.id; drawn = html; app.innerHTML = html; if (f && page === 'join') { const e = document.getElementById(f); e?.focus(); e?.setSelectionRange?.(e.value.length, e.value.length); } }
   mountArena();
@@ -264,6 +308,7 @@ document.addEventListener('click', (e) => {
   else if ('sound' in d) { me.sound = !me.sound; setSound(me.sound); store(); b.textContent = `Sound: ${me.sound ? 'on' : 'off'}`; } else if ('leave' in d) { menu.close(); leave(); }
   else if ('cheer' in d) { send({ g: 'cheer', k: d.cheer }); document.querySelectorAll('[data-cheer]').forEach((x) => { x.disabled = true; setTimeout(() => { x.disabled = false; }, 1300); }); }
   else if ('ready' in d) { send({ g: 'bout', k: 'ready' }); b.disabled = true; } else if ('late' in d) send({ g: 'bout', k: 'late' });
+  else if ('call' in d) { shout = { id: callId(), burn: d.call === '1' }; send({ g: 'call', burn: d.call === '1' }); draw(); } else if ('leaf' in d) { leafAt++; draw(); }
   else if ('bet' in d) { wager = { run: now.bout.run, k: +d.bet }; send({ g: 'bout', k: 'bet', i: +d.bet }); draw(); }
   else if ('pick' in d) { picked = +d.pick; draw(); } else if ('vote' in d) { if (picked !== null) { send({ g: 'vote', i: picked }); b.disabled = true; } }
   else if ('aim' in d) send({ g: 'aim', i: +d.aim }); else if ('throw' in d) { send({ g: 'throw' }); b.disabled = true; } else if ('blow' in d) blow();
@@ -273,4 +318,6 @@ document.addEventListener('click', (e) => {
 document.addEventListener('input', (e) => { if (e.target.id === 'name') { me.name = e.target.value; store(); } if (e.target.id === 'code') { e.target.value = e.target.value.toUpperCase(); typed = e.target.value; } });
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && page === 'join') { e.preventDefault(); join(); } });
 if (!typed && me.room) typed = me.room;
-draw();
+draw(); rejoin();
+// Sound, and on iPhones the shake sensor, need one touch first. Any touch will do
+addEventListener('click', () => { if (page !== 'in') return; wake(); awake(); if (canAsk && !motionSeen && !refused) askMotion(); }, { once: true });

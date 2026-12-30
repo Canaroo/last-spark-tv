@@ -170,6 +170,7 @@
 1. Final round! Everything counts double. Even the mistakes.
 2. Last round, double points. So yes, it can still get worse.
 3. Final round! If you're losing, this is where you start begging. **(new)**
+4. Last round! No do-overs. No excuses. No mercy. *(this one and number 3 are for five or more players, where nothing counts double)*
 
 ### 26. The game is over
 1. And that's the game! One winner. Several excuses.
@@ -222,6 +223,20 @@
 3. Charcoal. Beautiful, crunchy charcoal.
 4. Too early! That was not the word.
 5. A dead heat? Absolutely not. Do it again.
+
+### 35. Everybody duels (new in 0.7.0)
+1. Everybody duels! Yes, you. Especially you.
+2. All of you, at once! Finally, some efficiency.
+3. The fire can't choose, so it wants all of you. Even the ghosts.
+
+### 36. Somebody beats everybody
+1. One left standing! The rest of you, that was hard to watch.
+
+### 37. A latecomer sits down
+1. A latecomer! They've missed everything. Lucky them.
+
+### 38. Third place, with five or more players
+1. Third place! A quarter of the fire, and none of the glory.
 
 ## Part B: The Host reads the rules
 
