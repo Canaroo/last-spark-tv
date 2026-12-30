@@ -1,2 +1,2 @@
 // Shown in the menu. A test keeps it the same as package.json.
-export const VERSION = '0.4.2';
+export const VERSION = '0.5.0';

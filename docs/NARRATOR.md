@@ -186,6 +186,43 @@
 ### 28. A phone has gone to sleep
 1. Somebody's phone nodded off. Feel free to play for them. Badly.
 
+### 29. Time for a duel
+1. The fire wants a duel! Pick somebody you can live without.
+2. Duel time! Choose your enemy. Choose badly.
+3. No dice this turn. The fire would like to see a fight.
+4. A duel! Pick on somebody. Preferably somebody asleep.
+
+### 30. What the duel is
+1. Flap or Flop! Tap to flap. Last one flying wins.
+2. Snip! Take turns cutting a wire. Try not to go boom.
+3. Trapdoor! Grab a tile. Then watch it betray you.
+4. Marshmallow Shove! Three each. Closest to the middle scores the most.
+5. Golden Brown! Hold on to toast it. Let go before it burns.
+6. Draw! Tap when it says now. Not before. I'll know.
+
+### 31. Betting closes
+1. Bets are in. No refunds, no dignity.
+2. The bets are locked. Now we find out who your friends are.
+3. Everybody's picked a favorite. Somebody's feelings are already hurt.
+
+### 32. Somebody wins it
+1. We have a winner! And, tragically, a you.
+2. It's over! One of you should be proud. One of you should lie down.
+3. That's the duel! Shake hands. Or don't. Don't, actually.
+4. Well, that was hard to watch. I loved it.
+
+### 33. Shame for bad bets
+1. To everyone who bet wrong: hats on.
+2. You backed the loser. What does that make you?
+3. Wrong bet, silly hat. I don't make the rules. I just enjoy them.
+
+### 34. Mid-duel disasters
+1. Boom! That was the wrong wire. It was so clearly the wrong wire.
+2. And down they go! Mind the, never mind.
+3. Charcoal. Beautiful, crunchy charcoal.
+4. Too early! That was not the word.
+5. A dead heat? Absolutely not. Do it again.
+
 ## Part B: The Host reads the rules
 
 "Skip rules" still works.
@@ -195,5 +232,5 @@
 3. **Shake, then pay up.** Roll one die for each spark you have, up to three. A spark, you keep it. An arrow, it goes to that neighbor. A flame, it burns. Roll all sparks, and you can rob the fire, or spray a ghost.
 4. **Two tricks a round.** One of each, and that has to last until the next round. Your match rerolls all your dice. The Chaos Die goes in before you roll, and could do almost anything. Will it save you? Who knows.
 5. **No sparks? Haunt people.** You're not out. You're a ghost. Now and then, you'll steal somebody's roll and throw it again. If a spark comes your way, you're back. But get sprayed, and you're gone until the next round.
-6. **Expect rude surprises.** A wild turn decides who does what to whom. The fire roars, and now three sides of every die burn. And the Council takes a secret vote on who burns two sparks.
+6. **Expect rude surprises.** A wild turn decides who does what to whom. The fire roars, and now three sides of every die burn. The Council takes a secret vote on who burns two sparks. And once a round, two of you will duel, while the rest place bets.
 7. **Then, the showdown.** Two candles left. One twenty-sided die. The highest number takes the whole fire, and second place gets half. Good luck. You'll need it more than most.

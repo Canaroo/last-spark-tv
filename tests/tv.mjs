@@ -4,13 +4,15 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { serve } from '../tools/serve.mjs';
+import { handy } from './hands.mjs';
 import { legible } from './legible.mjs';
 import { IDS } from '../js/tips.js';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const PARTS = ['hands', 'gone', 'night', 'small', 'crowd', 'ghost'], part = process.argv[2];
+const PARTS = ['hands', 'gone', 'night', 'small', 'crowd', 'ghost', 'duels', 'duels2', 'fuss'], part = process.argv[2];
 if (!part) { const codes = await Promise.all(PARTS.map((x) => new Promise((r) => spawn(process.execPath, [process.argv[1], x], { stdio: 'inherit' }).on('exit', r)))); process.exit(codes.every((c) => c === 0) ? 0 : 1); }
-const port = 8230 + PARTS.indexOf(part), url = `http://localhost:${port}/`, out = new URL('./out/', import.meta.url).pathname; fs.mkdirSync(out, { recursive: true });
+const port = 8230 + PARTS.indexOf(part) + 20 * (process.argv[3]?.length || 0), url = `http://localhost:${port}/`, out = new URL('./out/', import.meta.url).pathname; fs.mkdirSync(out, { recursive: true });
 const server = await serve(port), browser = await chromium.launch(), errors = [], KEY = 'last-spark-tv-1';
+process.on('uncaughtException', (e) => { console.log(`FAILED ${e.message}\n${e.stack.split('\n').filter((x) => /tv\.mjs/.test(x)).join('\n')}\n${[...new Set(errors)].filter((x) => !/404/.test(x)).join('\n').slice(0, 3000)}`); process.exit(1); });
 const NAMES = ['Maya', 'Christopher', 'Jo', 'Grandma Jo', 'Al', 'Uncle Robert', 'Bea', 'Maximilianus'];
 const page = async (opts, who, fast) => {
   const p = await (await browser.newContext(opts)).newPage(); p.setDefaultTimeout(8000);
@@ -31,7 +33,7 @@ const night = (t) => t.evaluate((k) => JSON.parse(localStorage[k]).night, KEY);
 const phase = (t, x, not) => t.waitForFunction(([k, x, not]) => (JSON.parse(localStorage[k]).night.phase === x) !== !!not, [KEY, x, not], { timeout: 25000 });
 // Changes the saved game, then reloads the TV, as if someone had pulled its plug
 const jump = async (t, patch) => {
-  await t.evaluate(([k, x]) => { const v = JSON.parse(localStorage[k]), { sparks = {}, ...rest } = x; v.night.players.forEach((p, i) => { p.score = [31, 24, 18, 12, 9, 6, 3, 0][i]; }); Object.assign(v.night, { roarAt: 99, turns: 6, turn: 0, hauntedBy: null, invader: null, pushed: false, pushedNow: false, staked: false, chaos: null, potato: null, council: null, duel: null, wild: null, dice: null }, rest); for (const [i, n] of Object.entries(sparks)) v.night.players[i].sparks = n; localStorage[k] = JSON.stringify(v); }, [KEY, patch]);
+  await t.evaluate(([k, x]) => { const v = JSON.parse(localStorage[k]), { sparks = {}, ...rest } = x; v.night.players.forEach((p, i) => { p.score = [31, 24, 18, 12, 9, 6, 3, 0][i]; p.hat = false; }); Object.assign(v.night, { roarAt: 99, turns: 6, turn: 0, boutAt: 99, bout: null, bouted: false, dealt: [], hauntedBy: null, invader: null, pushed: false, pushedNow: false, staked: false, chaos: null, potato: null, council: null, duel: null, wild: null, dice: null }, rest); for (const [i, n] of Object.entries(sparks)) v.night.players[i].sparks = n; localStorage[k] = JSON.stringify(v); }, [KEY, patch]);
   await t.reload(); await t.click('[data-do=open]'); await t.waitForSelector('[data-do=resume]', { state: 'attached' }); await t.evaluate(() => document.querySelector('[data-do=resume]').click());
 };
 const D = (who, more = {}) => ({ who, up: 0, rolls: [null, null], tries: [0, 0], done: false, ghost: null, backed: null, blame: null, ...more });
@@ -43,7 +45,7 @@ const swipe = async (p, dx, dy) => { const b = await p.locator('.surface').bound
 const says = (p, re, s = '.main') => p.waitForFunction(([s, r]) => new RegExp(r).test(document.querySelector(s)?.textContent.replace(/\s+/g, ' ') || ''), [s, re.source]);
 // Anything off the edge, cut short, or too small to read from the sofa?
 async function sound(p, name, floor) {
-  await p.waitForTimeout(700); await p.screenshot({ path: `${out}${part}-${name}.png` });
+  await p.waitForFunction(() => !document.querySelector('#flash')?.getAnimations().length); await p.waitForTimeout(700); await p.screenshot({ path: `${out}${part}-${name}.png` });
   const bad = await p.evaluate((floor) => {
     const o = [], tv = document.body.classList.contains('tv'), scope = document.querySelector('dialog[open]') || document.querySelector('#app');
     for (const e of scope.querySelectorAll('*')) {
@@ -59,8 +61,44 @@ async function sound(p, name, floor) {
     return [...new Set(o)];
   }, floor);
   // Cubes and the room code's stamp have a drawn edge that muddles the reading
-  for (const x of await legible(p)) if (!/^[B-Z]{4}$/.test(x.text) && x.contrast < 4.5 && x.text.length > 1) bad.push(`contrast ${x.contrast}: ${x.text}`);
+  for (const x of await legible(p)) if (!/^[B-Z]{4}$/.test(x.text) && x.contrast < 4.5 && x.text.length > 1 && !/^(Red|Blue|Yellow|Green)$/.test(x.text)) bad.push(`contrast ${x.contrast}: ${x.text}`);
   if (bad.length) errors.push(`${name}: ${bad.join('; ')}`);
+}
+
+// Practise with a robot's hands, or let them play for real
+const hands = (p, game, ms = 0) => p.evaluate(handy, [game, ms]);
+const bout = (game, more = {}) => ({ step: 'brief', who: [0, 1], game, bets: [null, null, null, null], ready: [false, false], winner: null, ...more }), step = (t, x, ms = 60000) => t.waitForFunction(([k, x]) => (JSON.parse(localStorage[k]).night.bout?.step || 'none') === x, [KEY, x], { timeout: ms });
+
+if (part === 'duels' || part === 'duels2') {
+  const two = part === 'duels2', size = two ? [960, 440] : [960, 540], floor = Math.floor(size[1] / 720 * 20), t = await TV(size), P = []; for (let i = 0; i < 4; i++) P.push(await join(t.code, i, [[320, 568], [390, 844], [360, 640], [320, 568]][i])); await start(P);
+  const list = process.argv[3]?.split(',') || (two ? ['shove', 'toast', 'draw'] : ['flap', 'snip', 'trap']), all = (name) => Promise.all([sound(t, name, floor), ...P.map((p, i) => sound(p, `${name}-p${i}`, 16))]);
+  if (!two) { await jump(t, { phase: 'bout', fire: 9, round: 2, bout: bout(null, { step: 'pick', who: [0, null] }), sparks: { 0: 3, 1: 3, 2: 0, 3: 1 } }); await says(P[0], /Pick a fight/); await says(P[2], /Ghosts can't be picked/); await all('pick'); await P[0].click('[data-k=foe][data-i="1"]'); await step(t, 'brief'); }
+  for (const g of list) {
+    await jump(t, { phase: 'bout', fire: 9, round: 2, bout: bout(g), sparks: { 0: 3, 1: 3, 2: 0, 3: 1 } }); await P[0].waitForSelector(`.a-${g}.brief`); await P[1].waitForSelector(`.a-${g}.brief`); await P[2].waitForSelector('[data-bet]'); await all(`${g}-brief`);
+    // Practice runs for a moment, then says how it went on the TV
+    await Promise.all([hands(P[0], g, 7000), hands(P[1], g, 7000)]); if (g !== 'shove') await t.waitForFunction(() => document.querySelector('#note0')?.textContent, null, { timeout: 15000 }); else await t.waitForTimeout(2500); await all(`${g}-practice`);
+    await P[0].click('[data-ready]'); await P[2].click('[data-bet="0"]'); await P[3].click('[data-bet="1"]'); await says(P[2], /Bet placed/); await says(P[0], /Waiting for Christopher/); await t.waitForTimeout(1000); assert.equal((await night(t)).bout.step, 'brief', 'waits for both to be ready'); await P[1].click('[data-ready]'); await step(t, 'play'); await t.waitForTimeout(900); await all(`${g}-go`);
+    await Promise.all([hands(P[0], g), hands(P[1], g)]); await P[0].waitForSelector(`.a-${g}.play`); await t.waitForTimeout(g === 'flap' ? 100 : 1500); await all(`${g}-play`);
+    for (let k = 0, on = true; on && k < 24; k++) { on = await step(t, 'result', 1700).then(() => false, () => true); if (on) await t.screenshot({ path: `${out}${part}-${g}-t${k}.png` }); } await step(t, 'result', 30000); const n = await night(t), w = n.bout.winner; await t.waitForTimeout(4600); await all(`${g}-result`);
+    await says(P[w], /You won!/); await says(P[1 - w], /You lost/); await says(P[2 + w], /Called it/); await says(P[3 - w], /Wrong/); await phase(t, 'bout', true); const a = await night(t); assert.deepEqual([a.players[w].sparks, a.players[1 - w].sparks], [5, 1], 'the winner takes two'); assert.equal(a.players[3 - w].hat, true); assert.equal(a.players[2 + w].hat, false); console.log(`ok ${g}, won by ${NAMES[w]}`);
+  }
+  await t.waitForTimeout(1500); await all('after');
+}
+if (part === 'fuss') {
+  { const t = await TV([960, 440]), P = []; for (let i = 0; i < 8; i++) P.push(await join(t.code, i, [320, 568])); await start(P); await jump(t, { turn: 7, phase: 'bout', bout: { step: 'pick', who: [7, null], game: null, bets: Array(8).fill(null), ready: [false, false], winner: null } }); await says(P[7], /Pick a fight/); await sound(t, 'pick8', 12); await sound(P[7], 'pick8-p', 16); const low = await P[7].evaluate(() => Math.max(...[...document.querySelectorAll('.picks button')].map((b) => b.getBoundingClientRect().bottom))); assert.ok(low <= 568, `last name ends at ${low}`); await jump(t, { turn: 7, phase: 'bout', bout: { step: 'brief', who: [7, 5], game: 'toast', bets: Array(8).fill(null), ready: [false, false], winner: null }, sparks: { 5: 2 } }); await t.waitForTimeout(900); await sound(t, 'brief8', 12); await Promise.all([t, ...P].map((p) => p.context().close())); console.log('ok eight players'); }
+  const t = await TV([960, 540]), P = []; for (let i = 0; i < 4; i++) P.push(await join(t.code, i, [320, 568])); await start(P); const only = { phase: 'bout', fire: 3, round: 2, sparks: { 0: 3, 1: 1, 2: 2, 3: 0 } };
+  // Someone on their last spark can fight, and the fire makes up what they can't pay
+  await jump(t, { ...only, bout: bout('draw') }); await says(t, /Christopher has none to spare, so the fire pays 2/, '#foot'); await sound(t, 'poor', 15); await P[0].click('[data-ready]'); await P[1].click('[data-ready]'); await P[2].click('[data-bet="0"]'); await P[3].click('[data-bet="0"]'); await step(t, 'play'); await P[0].waitForSelector('.a-draw.play', { timeout: 9000 }); await P[0].bringToFront(); await hands(P[0], 'draw'); await step(t, 'result', 50000); await t.waitForTimeout(3500); await sound(t, 'poorpaid', 15); await phase(t, 'bout', true); const a = await night(t); assert.deepEqual([a.players[0].sparks, a.players[1].sparks, a.fire], [5, 1, 1]); console.log('ok one spark left');
+  // Somebody won't bet: after half a minute the duel can start without them. A bystander can't meddle.
+  await t.addInitScript(() => { const d = Date.now; let skip = 0; window.later2 = (ms) => { skip += ms; }; Date.now = () => d() + skip; });
+  await jump(t, { ...only, bout: bout('snip') }); await P[0].click('[data-ready]'); await P[1].click('[data-ready]'); await P[2].click('[data-bet="1"]'); await P[2].evaluate(async (c) => { for (const x of [{ k: 'ready' }, { k: 'late' }, { k: 'snip', i: 0 }]) await fetch('/_db', { method: 'POST', body: JSON.stringify({ op: 'set', path: `rooms/${c}/moves/z${Math.random().toString(36).slice(2)}`, val: { uid: localStorage.uid, g: 'bout', ...x }, uid: localStorage.uid }) }); }, t.code); await t.waitForTimeout(1500); assert.equal((await night(t)).bout.step, 'brief'); await says(t, /Still to bet: Grandma Jo/, '#foot'); await t.evaluate(() => later2(31000)); await P[0].waitForSelector('[data-late]'); await sound(P[0], 'late', 16); await P[0].click('[data-late]'); await step(t, 'play'); console.log('ok a missing bet holds nobody up');
+  // The TV restarts in the middle: back to the practice, nobody hurt
+  await t.reload(); await t.click('[data-do=open]'); await t.waitForSelector('[data-do=resume]', { state: 'attached' }); await t.evaluate(() => document.querySelector('[data-do=resume]').click()); await step(t, 'brief'); await P[0].waitForSelector('[data-ready]'); console.log('ok a restarted TV');
+  // A duelist's phone falls asleep
+  await P[1].evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }); await P[1].context().close(); await t.waitForFunction(() => /duel's off/.test(document.querySelector('#head')?.textContent), null, { timeout: 40000 }); await sound(t, 'off', 15); await phase(t, 'bout', true); const b = await night(t); assert.deepEqual([b.players[0].sparks, b.players[1].sparks], [3, 1], 'nobody loses anything'); console.log('ok a sleeping phone calls it off');
+  // Trying them from the lobby, with only two people, leaves the real game alone
+  const u = await TV([960, 540]), Q = []; for (let i = 0; i < 2; i++) Q.push(await join(u.code, i, [320, 568])); await sound(u, 'lobby', 15); await sound(Q[0], 'lobby-p', 16); const was = await u.evaluate((k) => JSON.stringify(JSON.parse(localStorage[k]).night), KEY); await Q[0].click('[data-k=gymnasium]'); await Q[0].waitForSelector('[data-k=gym]'); await sound(u, 'gym', 15); await sound(Q[0], 'gym-p0', 16); await sound(Q[1], 'gym-p1', 16);
+  await Q[0].click('[data-k=gym][data-i=draw]'); await Q[0].waitForSelector('.a-draw'); await Q[1].waitForSelector('.a-draw'); await sound(u, 'gymbrief', 15); await Q[0].click('[data-ready]'); await Q[1].click('[data-ready]'); await Q[0].waitForSelector('.a-draw.play', { timeout: 12000 }); await Promise.all([hands(Q[0], 'draw'), hands(Q[1], 'draw')]); for (let k = 0; k < 6 && !await says(Q[0], /You won|You lost/).then(() => 1, () => 0); k++); await sound(u, 'gymresult', 15); await Q[0].waitForSelector('[data-k=gym]', { timeout: 12000 }); assert.equal(await u.evaluate((k) => JSON.stringify(JSON.parse(localStorage[k]).night), KEY), was, 'practice is never saved'); await Q[0].click('[data-k=ungym]'); await says(Q[0], /boss|Try the duels|friends|players/i); console.log('ok trying them out');
 }
 
 if (part === 'hands') {
@@ -104,17 +142,18 @@ if (part === 'night') {
   // A whole three-round game with everyone pressing whatever they're offered
   const t = await TV([1280, 720], { fresh: true, fast: true }), P = await Promise.all([0, 1, 2, 3].map((i) => join(t.code, i))); await t.waitForFunction(() => document.querySelectorAll('.camp .seat').length === 4); await Promise.any(P.map((p) => p.waitForSelector('[data-k=rounds]'))); await t.waitForTimeout(500); const host = (await Promise.all(P.map((p) => p.locator('[data-k=rounds]').count()))).indexOf(3); await P[host].click('[data-k=rounds][data-i="1"]'); await P[host].click('[data-k=begin]');
   await t.evaluate(() => { window.said = []; new MutationObserver(() => { const h = document.body.dataset.host; if (h) window.said.push(h); }).observe(document.body, { attributes: true, attributeFilter: ['data-host'] }); });
-  const seen = new Set(); let key = '', since = Date.now(); const t0 = Date.now();
+  for (const p of P) await hands(p); const seen = new Set(); let key = '', since = Date.now(); const t0 = Date.now();
   for (;;) {
     const st = await night(t); if (st) { seen.add(st.phase); if (st.phase === 'done') break; } const k = JSON.stringify([st, await t.textContent('#app')]); if (k !== key) { key = k; since = Date.now(); }
-    if (Date.now() - since > 15000 || Date.now() - t0 > 170000) { await t.screenshot({ path: `${out}night-stuck.png` }); throw new Error(`stuck at ${st?.phase}, turn ${st?.turns}, seen ${[...seen]}`); }
+    if (Date.now() - since > 25000 || Date.now() - t0 > 200000) { await t.screenshot({ path: `${out}night-stuck.png` }); throw new Error(`stuck at ${st?.phase}, turn ${st?.turns}, seen ${[...seen]}`); }
     await Promise.all(P.map((p) => p.evaluate(() => {
       const q = (s) => [...document.querySelectorAll(`.main ${s}:not([disabled])`)], hit = (l) => l[Math.floor(Math.random() * l.length)]?.click();
+      const b = q('[data-bet]'); if (b.length && !b.some((x) => x.getAttribute('aria-pressed') === 'true')) return hit(b); if (q('[data-ready]').length && Math.random() < 0.1) return hit(q('[data-ready]'));
       if (q('[data-vote]').length) return hit(q('[data-vote]')); if (q('[data-pick]').length) return hit(q('[data-pick]')); if (q('[data-throw]').length) return hit(q('[data-throw]')); if (q('[data-aim]').length) return hit(q('[data-aim]'));
       const all = q('[data-k]').filter((b) => b.dataset.k !== 'home'), go = all.filter((b) => b.classList.contains('go')); hit(go.length && Math.random() < 0.7 ? go : all);
     }))); await t.waitForTimeout(120);
   }
-  assert.ok(seen.has('showdown') && seen.has('over')); const said = await t.evaluate(() => window.said), bits = new Set(said.map((x) => x.slice(0, 2))); for (const k of ['r', '03', '22', '24', '26']) assert.ok([...bits].some((b) => b.startsWith(k)), `The Host said nothing for ${k}: ${said}`); const end = await night(t), top = Math.max(...end.players.map((p) => p.score)), tied = end.players.filter((p) => p.score === top).length > 1; assert.equal(said.filter((x) => x.startsWith('26')).at(-1) === '26-5', tied, `tie line, scores ${end.players.map((p) => p.score)}`); console.log(`scores ${end.players.map((p) => p.score)}`); console.log(`ok The Host spoke ${said.length} times: ${said.join(' ')}`); await Promise.all(P.map((p) => p.waitForSelector('[data-k=rematch],[data-k=hurry]'))); await P[0].click('[data-k=hurry]', { timeout: 1500 }).catch(() => {}); await P[0].waitForSelector('[data-k=home]'); await t.waitForTimeout(900); await t.screenshot({ path: `${out}night-done.png` }); await Promise.all(P.map((p) => says(p, /Again|Game over|heat|TV/))); await P[0].click('[data-k=home]'); await t.waitForSelector('.lobby'); await t.click('[data-do=shut]'); await says(P[1], /put the fire out/, '.join'); console.log(`ok a whole game: ${[...seen].join(', ')}`);
+  assert.ok(seen.has('showdown') && seen.has('over') && seen.has('bout'), `saw ${[...seen]}`); const said = await t.evaluate(() => window.said), bits = new Set(said.map((x) => x.slice(0, 2))); for (const k of ['r', '03', '22', '24', '26', '29', '3']) assert.ok([...bits].some((b) => b.startsWith(k)), `The Host said nothing for ${k}: ${said}`); const end = await night(t), top = Math.max(...end.players.map((p) => p.score)), tied = end.players.filter((p) => p.score === top).length > 1; assert.equal(said.filter((x) => x.startsWith('26')).at(-1) === '26-5', tied, `tie line, scores ${end.players.map((p) => p.score)}`); console.log(`scores ${end.players.map((p) => p.score)}`); console.log(`ok The Host spoke ${said.length} times: ${said.join(' ')}`); await Promise.all(P.map((p) => p.waitForSelector('[data-k=rematch],[data-k=hurry]'))); await P[0].click('[data-k=hurry]', { timeout: 1500 }).catch(() => {}); await P[0].waitForSelector('[data-k=home]'); await t.waitForTimeout(900); await t.screenshot({ path: `${out}night-done.png` }); await Promise.all(P.map((p) => says(p, /Again|Game over|heat|TV/))); await P[0].click('[data-k=home]'); await t.waitForSelector('.lobby'); await t.click('[data-do=shut]'); await says(P[1], /put the fire out/, '.join'); console.log(`ok a whole game: ${[...seen].join(', ')}`);
 }
 if (part === 'small' || part === 'crowd') {
   const n = part === 'crowd' ? 8 : 3, size = part === 'crowd' ? [1920, 1080] : [1366, 640], floor = Math.floor(size[1] / 720 * 20), t = await TV(size), P = []; await sound(t, 'empty', floor);

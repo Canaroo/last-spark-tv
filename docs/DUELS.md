@@ -1,5 +1,7 @@
 # Duels: the plan
 
+**Built, in version 0.5.0.** Rules in `js/bouts.js`, games in `js/games.js`, the TV side in `js/stage.js`, the phone side in `js/duelpad.js`.
+
 Status: waiting for your decision. Nothing is built yet.
 
 ## The short version

@@ -1,6 +1,6 @@
 {
   "name": "last-spark-tv",
-  "version": "0.4.2",
+  "version": "0.5.0",
   "private": true,
   "description": "Last Spark on the big screen: the TV is the campfire, phones are the controllers.",
   "type": "module",

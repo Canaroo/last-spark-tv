@@ -140,6 +140,15 @@ export function createKit(ctx) {
       run.forEach((f, i) => wood(0.16 + i * 0.12, f * r(0.995, 1.005), 0.5, 0.3)); const e = 0.16 + run.length * 0.12; [523, 784, 1047].forEach((f, i) => wood(e + i * 0.02, f, 0.42, 0.55));
       for (let i = 0; i < (big ? 26 : 12); i++) air(0.4 + Math.random() * (big ? 1.9 : 0.9), r(0.03, 0.07), r(2400, 5200), 2200, { vol: r(0.1, 0.26), q: 1.5 }); return big ? 2.4 : 1.4;
     },
+    // Duels. A sad trombone made from a paper tube, for anyone who bet wrong
+    womp() { kazoo([[0, 0.3, 233, 226], [0.34, 0.3, 220, 213], [0.68, 0.3, 208, 201], [1.02, 0.95, 196, 165]], 1.1, { nose: 620, wob: 6 }); air(1.02, 0.9, 420, 260, { vol: 0.16, q: 2, up: 0.1 }); return 1.9; },
+    boom() { box(0, 90, 1.3); wood(0, 70, 1, 0.5); air(0, 1.1, 900, 90, { vol: 1.7, q: 0.6, up: 0.005 }); air(0.05, 1.3, 3000, 400, { vol: 0.5, q: 0.6, up: 0.02 }); crackles(0.1, 1.4, 22, 1); return 1.4; },
+    quack() { const f = r(300, 340); kazoo([[0, 0.12, f, f * 0.8], [0.17, 0.16, f * 1.05, f * 0.75]], 1, { nose: 1500 }); return 0.4; },
+    snip() { air(0, 0.05, 5200, 3600, { vol: 0.6, q: 2 }); wood(0.05, 1300, 0.45, 0.04); air(0.06, 0.05, 3000, 1800, { vol: 0.5, q: 2 }); return 0.15; },
+    flap() { air(0, 0.1, r(500, 640), 260, { vol: 0.75, q: 1, flap: 30 }); return 0; },
+    crunch() { box(0, 250, 1); for (let i = 0; i < 6; i++) wood(r(0, 0.16), r(260, 700), r(0.3, 0.6), 0.05); air(0, 0.22, 1400, 400, { vol: 0.8, q: 0.8 }); return 0.3; },
+    creak() { kazoo([[0, 0.34, r(90, 110), r(120, 150)]], 0.5, { nose: 900, wob: 17 }); wood(0.1, r(190, 240), 0.3, 0.08); return 0.4; },
+    sizzle() { air(0, 0.7, 5600, 4400, { vol: 0.13, q: 0.7, up: 0.2, type: 'highpass' }); crackles(0, 0.7, 5, 0.4); return 0; },
     // Time's nearly up: a log struck twice, deeper each time...
     knock(n) { const f = { 3: 300, 2: 236, 1: 180 }[n]; for (const at of [0, 0.15]) { wood(at, f, 1.1, 0.24); box(at, f * 1.5, 0.9); air(at, 0.05, f * 5, f * 3, { vol: 0.8, q: 1 }); } return 0.6; },
     // ...then a long, rude blast on a wooden horn

@@ -183,7 +183,7 @@ test('grudges: neighbors, wild turns and ghosts are all remembered, the fire is 
 });
 test('a ghost can barge in at the end, back a side for points, or stay out of it', () => {
   const end = (more, ...ghost) => R.toss(R.hold(throws(duo(4, 4, more), 9)), d20([16], ...ghost)), s = end({}, 0, 0.9); assert.equal(R.barged(s), true); assert.equal(s.duel.ghost, 2); assert.throws(() => R.crown(s));
-  const flip = R.meddle(s, 0, d20([3])); assert.deepEqual(flip.duel.rolls, [9, 3]); let o = R.crown(flip); assert.equal(o.players[2].haunts, 1); assert.deepEqual(o.result.gains[2], { fire: 0, half: 0, ghost: 2 }); assert.equal(o.players[2].score, 2); assert.equal(o.result.winner, 1); assert.deepEqual(R.grudges(o), [{ loser: 3, taker: 2, n: 4 }], 'the ghost gets the blame for a change of winner');
+  const flip = R.meddle(s, 0, d20([3])); assert.deepEqual(flip.duel.rolls, [9, 3]); let o = R.crown(flip); assert.equal(o.players[2].haunts, 1); assert.deepEqual(o.result.gains[2], { fire: 0, half: 0, ghost: 2, bet: 0 }); assert.equal(o.players[2].score, 2); assert.equal(o.result.winner, 1); assert.deepEqual(R.grudges(o), [{ loser: 3, taker: 2, n: 4 }], 'the ghost gets the blame for a change of winner');
   o = R.crown(R.meddle(s, 1, d20([12]))); assert.equal(o.result.winner, 3); assert.equal(o.players[2].score, 2, 'backing the leader counts too'); assert.deepEqual(R.grudges(o), [{ loser: 1, taker: 3, n: 4 }]);
   o = R.crown(R.meddle(s, 1, d20([18]))); assert.equal(o.players[2].score, 0, 'nothing for backing a loser'); assert.equal(o.players[2].misled, 1);
   o = R.crown(R.meddle(s, null)); assert.deepEqual([o.result.winner, o.players[2].score, o.players[2].haunts], [3, 0, 0], 'staying out changes nothing');

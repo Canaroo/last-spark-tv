@@ -50,5 +50,6 @@ export const sfx = {
   pfft: make('pfft', 90), boo: make('boo', [60, 50, 60, 50, 200]), spray: make('spray', [200, 60, 200, 60, 300]), roar: make('roar', [200, 60, 300, 60, 500]),
   whoosh: make('whoosh', (k) => 15 + 45 * k), clack: make('clack', 10), wild: make('wild', [40, 30, 40, 30, 40, 30, 160]), heart: make('heart', [35, 140, 30]),
   joy: make('joy'), sad: make('sad'), angry: make('angry'), win: make('win', [80, 60, 80, 60, 250]),
+  womp: make('womp', [60, 60, 60, 60, 300]), boom: make('boom', [300, 60, 200, 60, 100]), quack: make('quack', 30), snip: make('snip', 30), flap: make('flap', 8), crunch: make('crunch', [120, 40, 60]), creak: make('creak', 20), sizzle: make('sizzle'),
   count(n) { play(n ? 'knock' : 'horn', n); buzz(n ? [90, 60, 140] : 900); },
 };

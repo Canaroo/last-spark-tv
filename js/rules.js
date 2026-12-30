@@ -27,10 +27,10 @@ export function newNight(names, rounds = ROUNDS, rng = Math.random) {
 function startRound(s, rng) {
   const n = s.players.length;
   return {
-    ...s, round: s.round + 1, fire: 0, phase: worth({ ...s, round: s.round + 1 }) > 1 ? 'final' : 'pass',
+    ...s, bout: null, bouted: false, boutAt: n + (n > 3 ? Math.floor(rng() * n) : 0), fuss: null, round: s.round + 1, fire: 0, phase: worth({ ...s, round: s.round + 1 }) > 1 ? 'final' : 'pass',
     turns: 0, roaring: false, roarAt: Math.round(n * 1.5) + Math.floor(rng() * n), invader: null, lastInvaded: -INVADE_GAP, banished: [], sprayed: false, wild: null, lastWild: 0, took: null, duel: null,
     turn: s.round % s.players.length, dice: null, staked: false, chaos: null, potato: null, council: null, pushedNow: false, hauntedBy: null, result: null, someoneOut: false,
-    players: s.players.map((p) => ({ ...p, sparks: START, pushed: false, wildcard: false, owes: 0 })),
+    players: s.players.map((p) => ({ ...p, sparks: START, pushed: false, wildcard: false, owes: 0, bet: 0, hat: false })),
   };
 }
 
@@ -95,10 +95,10 @@ export function wilded(s) {
   need(s, 'wild'); let { grudges } = s; const players = s.players.map((p) => ({ ...p })); let fire = s.fire;
   for (const [from, to, n] of wildMoves(s)) { if (from === 'fire') fire -= n; else players[from].sparks -= n; const lost = to === 'fire' ? n : gain(players, to, n); fire += lost; if (from !== 'fire' && to !== 'fire') grudges = rob(grudges, from, to, n - lost); }
   players.forEach((p, i) => { if (p.sparks && !s.players[i].sparks) p.revived = (p.revived || 0) + 1; });
-  return pass({ ...s, players, fire, grudges, wild: null, turns: (s.turns || 0) + 1 });
+  return pass({ ...s, players, fire, grudges, wild: null, turns: (s.turns || 0) + 1, fuss: (s.turns || 0) + 1 });
 }
 // Who cost whom how many sparks, all night. Keys are "loser-taker".
-const rob = (g = {}, loser, taker, n) => (n && loser !== taker ? { ...g, [`${loser}-${taker}`]: (g[`${loser}-${taker}`] || 0) + n } : g);
+export const rob = (g = {}, loser, taker, n) => (n && loser !== taker ? { ...g, [`${loser}-${taker}`]: (g[`${loser}-${taker}`] || 0) + n } : g);
 export const grudges = (s) => Object.entries(s.grudges || {}).map(([k, n]) => { const [loser, taker] = k.split('-').map(Number); return { loser, taker, n }; }).sort((a, b) => b.n - a.n);
 
 // The final two settle it with one 20-sided die. The first may roll once more but must keep that. Then the second gets
@@ -137,12 +137,14 @@ export function crown(s) {
   return { ...finish(next), phase: 'snuff', then: 'over', out: l, ghosted: false };
 }
 // The next player with sparks is up, and the fire may start to roar. With two left, they have it out.
-function pass(s) {
+export function pass(s) {
   if (alive(s) === 2) return { ...s, phase: 'showdown', duel: duel(s) };
   const n = s.players.length; let t = leftOf(s);
   while (!s.players[t].sparks) t = (t + 1) % n;
   const roar = !s.roaring && s.turns >= (s.roarAt ?? 2 * n);
-  return { ...s, turn: t, roaring: !!s.roaring || roar, phase: roar ? 'roar' : 'pass' };
+  // A silly hat for a bad bet comes off when its owner's turn comes round
+  const players = s.players[t].hat ? s.players.map((p, i) => (i === t ? { ...p, hat: false } : p)) : s.players;
+  return { ...s, players, turn: t, roaring: !!s.roaring || roar, phase: roar ? 'roar' : 'pass' };
 }
 
 export const faces = (s) => (s.roaring ? ROARING : FACES);
@@ -265,7 +267,7 @@ export function settle(s) {
 
 export function snuffed(s) { need(s, 'snuff'); return { ...s, phase: s.then }; }
 
-export function roared(s) { need(s, 'roar'); return { ...s, phase: 'pass' }; }
+export function roared(s) { need(s, 'roar'); return { ...s, phase: 'pass', fuss: s.turns }; }
 
 // Whoever loses the showdown still takes half the fire, rounded down.
 export const half = (s) => Math.floor(s.fire / 2);
@@ -277,6 +279,7 @@ function finish(s) {
     fire: i === winner ? s.fire * m : 0,
     half: i === second ? half(s) * m : 0,
     ghost: b?.ghost === i && s.duel.who[b.side] === winner ? BACKING * m : 0,
+    bet: s.players[i].bet || 0,   // already in the score: only here so the round adds up
   }));
   return {
     ...s, phase: 'over', result: { winner, gains },
