@@ -7,7 +7,7 @@ import { serve } from '../tools/serve.mjs';
 import { legible } from './legible.mjs';
 import { IDS } from '../js/tips.js';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const PARTS = ['hands', 'gone', 'night', 'small', 'crowd'], part = process.argv[2];
+const PARTS = ['hands', 'gone', 'night', 'small', 'crowd', 'ghost'], part = process.argv[2];
 if (!part) { const codes = await Promise.all(PARTS.map((x) => new Promise((r) => spawn(process.execPath, [process.argv[1], x], { stdio: 'inherit' }).on('exit', r)))); process.exit(codes.every((c) => c === 0) ? 0 : 1); }
 const port = 8230 + PARTS.indexOf(part), url = `http://localhost:${port}/`, out = new URL('./out/', import.meta.url).pathname; fs.mkdirSync(out, { recursive: true });
 const server = await serve(port), browser = await chromium.launch(), errors = [], KEY = 'last-spark-tv-1';
@@ -132,6 +132,22 @@ if (part === 'small' || part === 'crowd') {
   const two = Object.fromEntries(Object.keys(all).map((i) => [i, +i < 2 ? 3 : 0])); await see('duel', { phase: 'showdown', duel: D([1, 0]), sparks: two, ...hot }); await see('hold', { phase: 'showdown', duel: D([1, 0], { rolls: [10, null], tries: [1, 0] }), sparks: two, ...hot }); await see('beat', { phase: 'showdown', duel: D([1, 0], { up: 1, rolls: [10, 4], tries: [1, 1] }), sparks: two, ...hot }, 0, [0]);
   const gains = votes.map((_, i) => ({ fire: i === 1 ? 24 : 0, ghost: i === 2 ? 4 : 0, half: i === 0 ? 12 : 0 })); await see('over', { phase: 'over', round: 2, result: { winner: 1, gains } }); await see('final', { phase: 'final', round: 5 }); await jump(t, { phase: 'over', ...hot, result: { winner: 1, gains } }); await t.waitForTimeout(500); await t.evaluate(() => document.querySelector('[data-do=next]').click()); await phase(t, 'done'); await t.waitForTimeout(1500); await sound(t, 'done', floor); for (const i of [0, 1]) await sound(P[i], `p${i}-done`, 16);
   console.log(`ok looked at every screen with ${n} players`);
+}
+if (part === 'ghost') {
+  // Christopher (1) is the ghost, Maya (0) loses the roll, Jo (2) looks on
+  const t = await TV([960, 540]), P = [], sizes = [[390, 844], [320, 568], [360, 740], [390, 844]]; for (let i = 0; i < 4; i++) P.push(await join(t.code, i, sizes[i])); await start(P);
+  const base = { turns: 6, round: 2, turn: 0, fire: 9, sparks: { 0: 3, 1: 0, 2: 3, 3: 3 } }, two = { 0: 3, 1: 0, 2: 0, 3: 3 };
+  const check = async (name, ghost, maya, other) => { await says(P[1], ghost); await says(P[0], maya); await says(P[2], other); await Promise.all([sound(t, name, 14), ...[0, 1, 2].map((i) => P[i].waitForTimeout(900).then(() => sound(P[i], `${name}-p${i}`, 16)))]); };
+  await jump(t, { ...base, phase: 'invaded', hauntedBy: 1 }); await check('steal', /You stole Maya's roll!.*Maya pays, not you\. An arrow.*Take over the dice/, /Christopher stole your roll!.*you still pay/, /Christopher stole Maya's roll!/);
+  await P[1].click('[data-k=take]'); await check('roll', /Shake Maya's dice!.*You're a ghost|Shake Maya's dice!/, /you still pay/, /Maya still pays/); assert.match(await P[1].textContent('.kitbar'), /You're a ghost/); assert.doesNotMatch(await P[1].textContent('.kitbar'), /match/);
+  await jump(t, { ...base, phase: 'choose', hauntedBy: 1, dice: ['left', 'fire', 'keep'] }); await P[1].waitForSelector('.surface'); await check('send', /These are Maya's sparks\. This one brings you back!/, /you still pay/, /Maya still pays/);
+  await jump(t, { ...base, phase: 'choose', invader: 1, dice: ['left', 'fire', 'keep'] }); await P[1].waitForSelector('[data-k=accept]'); await check('save', /Maya's roll saves you!.*you're back in.*Haunt it.*Take the spark/, /Your roll saves Christopher!/, /Maya's roll saves Christopher!/);
+  const barge = { ...base, phase: 'showdown', sparks: two, duel: D([0, 3], { up: 1, rolls: [12, 9], tries: [1, 2], done: true, ghost: 1 }) };
+  await jump(t, barge); await P[1].waitForSelector('[data-k=meddle]'); await check('side', /Who should win\?.*Maya is ahead, 12 to 9.*you score 2 points.*Help Maya.*Grandma Jo rolls again.*No points for you/, /barges in/, /picks who should win/);
+  await P[1].click('[data-k=meddle][data-i="0"]'); await says(P[1], /You're backing Maya!.*Grandma Jo has to roll again/); await says(P[0], /ghost backs you!/); await says(P[3], /wants Maya.*you have to roll again/); await says(P[2], /Christopher backs Maya!/); await t.screenshot({ path: `${out}ghost-back.png` }); await P[1].screenshot({ path: `${out}ghost-back-p1.png` }); await P[3].screenshot({ path: `${out}ghost-back-p3.png` });
+  await says(P[1], /You picked the winner!.*\+2 points|Wrong pick/); await P[1].waitForTimeout(400); await P[1].screenshot({ path: `${out}ghost-result-p1.png` });
+  const right = /picked the winner/.test(await P[1].textContent('.main')); await phase(t, 'showdown', true); assert.equal((await night(t)).result.gains[1].ghost, right ? 2 : 0, 'the phone and the score agree');
+  await jump(t, barge); await P[1].click('[data-k=meddle][data-i=""]'); await says(P[1], /stayed out of it/); console.log('ok every ghost moment, on every phone');
 }
 await browser.close(); server.close?.();
 if (errors.length) { console.log(`${part} problems:\n${[...new Set(errors)].join('\n')}`); process.exit(1); } process.exit(0);

@@ -225,7 +225,7 @@ const screens = {
   },
   invaded() {
     const g = name(s.hauntedBy);
-    return `<div class="wash night"></div>${top()}<div class="poster"><div class="sheet"><p>${name(s.turn)}, that roll's gone.</p><h2>${g}'s ghost!</h2><p>${g}, shake it again</p></div>${handed(s.hauntedBy, pm(s.hauntedBy, 'out', 'swoop', true))}<button class="go" data-do="take">I'm ${g}</button></div>`;
+    return `<div class="wash night"></div>${top()}<div class="poster theft"><div class="sheet"><h2>${g} steals ${name(s.turn)}'s roll!</h2><p>${g} throws the dice again. <b>${name(s.turn)} still pays</b> for whatever lands.${beside(s.hauntedBy) ? `<br>An arrow pointing at ${g} brings them back.` : ''}</p></div>${handed(s.hauntedBy, pm(s.hauntedBy, 'out', 'swoop', true))}<button class="go" data-do="take">I'm ${g}</button></div>`;
   },
   // Every round opens the same way: what you get, how long it has to last, and what it's all for
   pass() {
@@ -244,7 +244,7 @@ const screens = {
   shake() {
     const who = name(R.possessed(s) ? s.hauntedBy : s.turn), few = R.diceCount(s) < Math.min(R.MAX_DICE, s.players[s.turn].sparks);
     const owes = R.possessed(s) ? 0 : s.players[s.turn].owes;
-    const note = owes ? `<p class="note hot">You owe ${owes}. Next spark${owes > 1 ? 's burn' : ' burns'}.</p>` : R.possessed(s) ? `<p class="note">Rolling for ${name(s.turn)}</p>` : few ? `<p class="note">${s.turns ? 'Second turn: two dice' : 'Going first? Risk just one'}</p>` : s.roaring ? '<p class="note hot">Roaring: 3 sides burn</p>' : '';
+    const note = owes ? `<p class="note hot">You owe ${owes}. Next spark${owes > 1 ? 's burn' : ' burns'}.</p>` : R.possessed(s) ? `<p class="note">${name(s.turn)}'s dice. ${name(s.turn)} pays.</p>` : few ? `<p class="note">${s.turns ? 'Second turn: two dice' : 'Going first? Risk just one'}</p>` : s.roaring ? '<p class="note hot">Roaring: 3 sides burn</p>' : '';
     return `${top()}${board()}<div class="panel"><div class="cue">${motionSeen ? phone('shake') : ''}<h2>Your roll, ${who}</h2></div>${note}${hidden()}${s.staked ? `<ul class="four">${Object.entries(CHAOS).map(([k, c]) => `<li>${tile(k, '')}<p><b>${c.name}:</b> ${c.they(who)}</p></li>`).join('')}</ul>` : `<p class="hint">Shake your phone${R.canStake(s) ? '. Feeling brave? Add the Chaos Die' : ''}.</p>`}${s.phase === 'shake' ? `<p class="lit">${R.alive(s) === 3 ? '3 still lit. <b>One more out: showdown!</b>' : `${R.alive(s)} still lit. <b>Showdown at 2.</b>`}</p>` : ''}${R.canStake(s) ? `<button class="odds" data-do="stake" aria-pressed="${s.staked}">${icon('chaos')}${s.staked ? 'Chaos Die is in!' : 'Add the Chaos Die'}<small>${s.staked ? 'Tap to take it out' : 'Once a round'}</small></button>` : ''}<div class="row">${R.possessed(s) ? '' : `<button data-do="untake">Not ${who}?</button>`}<button class="${motionSeen ? '' : 'go'}" data-do="roll">${motionSeen ? 'Tap to roll' : 'Roll'}</button></div></div>`;
   },
   council() {
@@ -325,7 +325,7 @@ function render() {
     if (s.wild.who === null) { sfx.wild(); burst([innerWidth / 2, innerHeight * 0.4], 16, { up: 260, wide: 200, size: 30, ms: 1400 }); say(`Wild turn, ${s.players[s.turn].name}`); host.say('wild'); }
     teach('wild');
   }
-  if (view === 'invaded') { sfx.boo(); host.say('ghost'); say(`${s.players[s.hauntedBy].name}'s ghost takes over the roll`); teach('haunt', { i: s.hauntedBy, who: name(s.hauntedBy), victim: name(s.turn) }); }
+  if (view === 'invaded') { sfx.boo(); host.say('ghost'); say(`${s.players[s.hauntedBy].name}'s ghost takes over the roll`); }
   if (view === 'roar') { sfx.roar(); host.say('roar'); say('The fire roars'); }
   if (view === 'final') { sfx.wild(); host.say('final'); say('Final round. Every point counts double'); }
   if (duel) { sfx.heart(); heart = setInterval(() => { if (!document.hidden) sfx.heart(); }, 1200); }
@@ -660,19 +660,21 @@ async function conclude() {
   if (R.barged(s)) {
     const g = s.duel.ghost, G = name(g), pts = R.BACKING * R.worth(s); $('#head').innerHTML = `${n} has it...`; $('#does').textContent = tie && !k ? 'A tie goes to the first roll.' : ''; await wait(1100); if (me !== run) return;
     sfx.boo(); host.say('toss.barge'); $('#spook').innerHTML = pm(g, 'out', 'swoop', true); $('#head').innerHTML = `${G}'s ghost barges in!`; say($('#head').textContent); holder = g;
-    $('#does').innerHTML = `${tie && !k ? "It’s a tie, so" : `${G},`} ${n} is winning. Pick a side: <b>if they win, you score ${pts}.</b>`;
-    $('#acts').innerHTML = `<div class="row">${who.map((i, j) => `<button class="haunting" data-do="meddle" data-i="${j}"><span>Help ${name(i)}</span><small>${name(who[1 - j])} rerolls</small></button>`).join('')}</div><button data-do="meddle" data-i="">Stay out of it</button>`; die.draw();
+    $('#does').innerHTML = `${tie && !k ? `It's a tie, so ${n} is winning. ` : ''}${G}, pick who should win. The other one rolls again. <b>If your pick wins, you score ${pts}.</b>`;
+    $('#acts').innerHTML = `<div class="row">${who.map((i, j) => `<button class="haunting" data-do="meddle" data-i="${j}"><span>Help ${name(i)}</span><small>${name(who[1 - j])} rolls again</small></button>`).join('')}</div><button data-do="meddle" data-i="">Stay out of it<small>No points for you</small></button>`; die.draw();
     return;
   }
   const win = who[k], lose = who[1 - k], pot = prize(), b = s.duel.backed, right = b && who[b.side] === win; $(`#seat${win} .num`).classList.add('best'); $(`#seat${lose}`).classList.add('beaten');
-  host.say('won'); $('#head').innerHTML = `${n} wins the round!`; $('#acts').innerHTML = `<div class="totals">${[[win, pot], [lose, second()]].map(([i, n], j) => `<p class="total ${j ? 'half' : ''}">${name(i)}: ${s.players[i].score} + ${n} = <b>${s.players[i].score + n}</b></p>`).join('')}</div>`; $('#does').innerHTML = b ? `${name(b.ghost)} backed ${right ? `the winner: +${R.BACKING * R.worth(s)}` : 'the wrong one. Oh well.'}` : tie && !k ? 'A tie goes to the first roll.' : ''; say(`${$('#head').textContent} ${$('#acts').textContent}`);
+  host.say('won'); $('#head').innerHTML = `${n} wins the round!`; $('#acts').innerHTML = `<div class="totals">${[[win, pot], [lose, second()]].map(([i, n], j) => `<p class="total ${j ? 'half' : ''}">${name(i)}: ${s.players[i].score} + ${n} = <b>${s.players[i].score + n}</b></p>`).join('')}</div>`; $('#does').innerHTML = b ? `${name(b.ghost)} backed ${right ? `the winner: +${R.BACKING * R.worth(s)}` : 'the wrong one. No points.'}` : tie && !k ? 'A tie goes to the first roll.' : ''; say(`${$('#head').textContent} ${$('#acts').textContent}`);
   for (let j = 0; j < Math.min(6, s.fire); j++) fly($('.prize'), $(`#seat${win}`), j * 110, null, null, () => { if (!j) { react(win, 'joy'); react(lose, 'angry', $(`#seat${win}`)); } });
   await wait(2600 + ACT); if (me === run) set(R.crown(s));
 }
+let stayed = null;
 async function doMeddle(side) {
   if (!R.barged(s)) return;
-  const me = run, G = name(s.duel.ghost), other = 1 - side; s = save.night = R.meddle(s, side, rng); store();
+  const me = run, g = s.duel.ghost, G = name(g), other = 1 - side; stayed = side === null ? { me, g } : null; s = save.night = R.meddle(s, side, rng); store();
   if (side === null) { $('#acts').innerHTML = ''; $('#does').textContent = ''; $('#head').innerHTML = `${G} lets it be`; say($('#head').textContent); $('#spook').innerHTML = ''; await wait(1100); if (me === run) conclude(); return; }
+  $('#acts').innerHTML = ''; $('#head').innerHTML = `${G} backs ${name(s.duel.who[side])}!`; $('#does').innerHTML = `So ${name(s.duel.who[other])} has to roll again.`; say(`${$('#head').textContent} ${$('#does').textContent}`); await wait(2200); if (me !== run) return;
   $('#head').innerHTML = `Again, ${name(s.duel.who[other])}!`; $(`#seat${s.duel.who[other]}`).classList.add('up');
   if (!await roll20(other, s.duel.rolls[other], [1, -0.4], 0, 2)) return;
   $('#head').textContent = `${s.duel.rolls[other]}!`; await wait(1200); if (me === run) conclude();
@@ -700,8 +702,8 @@ async function reveal() {
   // Unless the roll is about to bring that very ghost back: then haunting is their choice
   const saved = R.tempted(s);
   if (saved) {
-    const g = name(s.invader); sfx.boo(); $('#head').innerHTML = `Haunt or be saved, ${g}?`; say($('#head').textContent);
-    $('#acts').innerHTML = `<p class="hint">This roll brings ${g} back with ${saved} spark${saved > 1 ? 's' : ''}. Haunting throws that away and rolls again.</p><div class="row"><button data-do="haunt">Haunt it</button><button class="go" data-do="accept">Take the spark${saved > 1 ? 's' : ''}</button></div>`;
+    const g = name(s.invader); sfx.boo(); $('#head').innerHTML = `${name(s.turn)}'s roll saves ${g}!`; say($('#head').textContent);
+    $('#acts').innerHTML = `<p class="hint">${g}, take the spark${saved > 1 ? 's' : ''} and <b>you're back in</b>. Or haunt it: throw ${name(s.turn)}'s dice again, and risk staying a ghost.</p><div class="row"><button data-do="haunt">Haunt it<small>Throw the dice again</small></button><button class="go" data-do="accept">Take the spark${saved > 1 ? 's' : ''}<small>You're back in</small></button></div>`;
     return;
   }
   if (R.invaded(s)) { await wait(1300); if (me === run) set(R.invade(s)); return; }
@@ -753,6 +755,7 @@ const WAYS = ['left', 'fire', 'right'];
 const target = (dir) => (dir === 'fire' ? $('#fire') : $(`#seat${dir === 'left' ? R.leftOf(s) : R.rightOf(s)}`));
 const middle = (el) => { const r = (el.querySelector?.('.mask, .flames') || el).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
 // Show the next tilt: a phone and a fingertip acting it out, and whoever gets the sparks bobbing along.
+const beside = (i) => [R.leftOf(s), R.rightOf(s)].includes(i);
 function aim() {
   const o = R.outcome(s), dir = WAYS.find((k) => o[k] && !sent[k]);
   clearCue();
@@ -765,7 +768,7 @@ function aim() {
   }
   // The big words say what to do, the small ones say what it does and then have their fun
   const n = o[dir], does = dir === 'fire' ? `${sparks(n)} burn${n === 1 ? 's' : ''}` : `${s.players[dir === 'left' ? R.leftOf(s) : R.rightOf(s)].name} gets ${n}`, how = $('#how');
-  if (jest.run !== run || jest.dir !== dir) jest = { run, dir, line: joke(dir === 'fire' ? 'burn' : 'give') };
+  if (jest.run !== run || jest.dir !== dir) jest = { run, dir, line: R.possessed(s) ? (spook()?.saves ? 'Back to life!' : `${s.players[s.turn].name} pays.`) : joke(dir === 'fire' ? 'burn' : 'give') };
   $('#head').textContent = how ? `Swipe ${motionSeen ? 'or tilt ' : ''}${dir === 'fire' ? 'up' : dir}` : does; if (how) { how.textContent = `${does}.`; how.insertAdjacentHTML('beforeend', ` <span>${jest.line}</span>`); }
   say(`${$('#head').textContent}. ${$('#how')?.textContent || ''}`);
   target(dir).classList.add('next');
@@ -1107,6 +1110,18 @@ const NOT = new Set(['untake', 'mic', 'open', 'hurl']);
 const pressable = () => [...(tip.open ? tip : app).querySelectorAll('[data-do]')].filter((b) => !b.closest('.tools,.local') && !NOT.has(b.dataset.do) && b.style.visibility !== 'hidden');
 const plain = (e) => (e?.textContent || '').replace(/\s+/g, ' ').trim();
 const upNext = () => { const n = s.players.length; for (let k = 1; k < n; k++) { const i = (s.turn + k) % n; if (s.players[i].sparks) return i; } return -1; };
+// What a ghost is up to, so every phone can say it plainly: who's the ghost, whose dice, and what it means
+function spook() {
+  if (atHome) return null; const v = s.turn, g = s.hauntedBy, d = s.duel;
+  if (s.phase === 'invaded') return { t: 'steal', g, v, near: beside(g) };
+  if (R.possessed(s) && s.phase === 'shake') return { t: 'roll', g, v };
+  if (R.possessed(s) && s.phase === 'choose') { const o = R.outcome(s), dir = WAYS.find((k) => o[k] && !sent[k]), to = dir === 'left' ? R.leftOf(s) : dir === 'right' ? R.rightOf(s) : -1; return { t: 'send', g, v, n: o[dir] || 0, saves: to === g && !s.players[g].sparks && o[dir] > (s.players[g].owes || 0) }; }
+  if (R.tempted(s) && $('[data-do=accept]')) return { t: 'save', g: s.invader, v, n: R.tempted(s) };
+  if (s.phase !== 'showdown') return null; const pts = R.BACKING * R.worth(s);
+  if (R.barged(s)) return $('[data-do=meddle]') ? { t: 'side', g: d.ghost, who: d.who, rolls: d.rolls, k: R.ahead(s), pts } : null;
+  if (d.backed) { const over = !!$('.num.best'); return { t: !over ? 'back' : R.ahead(s) === d.backed.side ? 'won' : 'lost', g: d.backed.ghost, who: d.who, k: d.backed.side, pts }; }
+  return stayed?.me === run ? { t: 'none', g: stayed.g } : null;
+}
 // Everything a phone needs to know, read straight off the screen so the two can't disagree
 function mirror() {
   if (!room) return;
@@ -1119,7 +1134,7 @@ function mirror() {
     mode: q && (has('roll') || has('dare')) ? 'shake' : q && app.classList.contains('swipes') ? 'swipe' : q && (has('flick') || has('toss')) ? 'flick' : q && has('pinch') ? 'blow' : '',
     ways: q && app.classList.contains('swipes') ? WAYS.filter((k) => R.outcome(s)[k] && !sent[k]) : [],
     aim: q && hurl && !hurl.held ? hurl.ids : [], on: hurl?.on ?? -1, throwing: !!$('[data-do=hurl]') && !$('[data-do=hurl]')?.disabled,
-    twist: atHome ? '' : landed, lot: view === 'wild' ? LOTS.indexOf(nextLot()) : -1, spray: !!$('[data-do=spray]'), next: P ? upNext() : -1, ready: view === 'over' ? [...ready] : [], late: view === 'over' && !!late(), chaosOpen: !!P && R.chaosOpen(s), deed: view === 'wild' && (!nextLot() || $('#lot-what')?.classList.contains('done')) ? s.wild.what : '',
+    spook: spook(), twist: atHome ? '' : landed, lot: view === 'wild' ? LOTS.indexOf(nextLot()) : -1, spray: !!$('[data-do=spray]'), next: P ? upNext() : -1, ready: view === 'over' ? [...ready] : [], late: view === 'over' && !!late(), chaosOpen: !!P && R.chaosOpen(s), deed: view === 'wild' && (!nextLot() || $('#lot-what')?.classList.contains('done')) ? s.wild.what : '',
     vote: view === 'ballot' ? { to: C.targets(s), done: Object.keys(ballots).map(Number) } : null,
     round: P ? s.round : 0, rounds: P ? s.rounds : rounds(), fire: P ? prize() : 0,
     folk: (atHome ? here().map((p, i) => ({ uid: p.uid, name: p.name, face: save.faces[i] || '', shook: shaken.has(p.uid), sparks: 3, score: 0 })) : P.map((p, i) => ({ uid: s.uids?.[i] || '', name: p.name, face: p.face, pushed: !!p.pushed, wild: !!p.wildcard, shook: false, sparks: +($(`#seat${i}>b:not(.gone)`)?.textContent || p.sparks) || 0, score: p.score, match: !p.pushed, chaos: !p.wildcard, out: R.banished(s, i) }))),

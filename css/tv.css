@@ -106,3 +106,4 @@
 .tv .panel>*,.tv .poster>*{flex-shrink:0}
 .tv .flick .why{text-align:center;line-height:1.2}
 .tv .top button{width:calc(48*var(--u));height:calc(48*var(--u));min-height:0;padding:0}.tv .top button svg{width:62%;height:62%}
+.tv #does,.tv .duelling>h2{position:relative;z-index:3}.tv .theft h2{font-size:calc(62*var(--u))!important}.tv .theft .sheet{max-width:88vw}
