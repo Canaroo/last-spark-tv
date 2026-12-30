@@ -206,9 +206,9 @@ const callId = () => `${now.round}.${now.id.split('.')[0]}.${now.turn}.${now.cal
 function calling() {
   const c = now.call, p = now.folk[seat]; if (!c || !p || c.by === seat || now.tip || now.stuck && mine) return '';
   const n = c.right[seat], done = n >= c.need, pips = `<span class="pips3" aria-label="${n} right this round">${Array.from({ length: c.need }, (_, k) => `<i class="${k < n ? 'on' : ''}"></i>`).join('')}</span>`, res = c.res?.[seat], P = `${c.pts} point${c.pts > 1 ? 's' : ''}`;
-  if (c.open) { const mineNow = shout.id === callId() ? shout.burn : c.said[seat] ?? null, b = (v, k, t) => `<button data-call="${v}" aria-pressed="${mineNow === !!v}">${tile(k, '')}<span>${t}</span></button>`; return `<div class="calls"><h3>Will anything burn?</h3><div class="two">${b(1, 'fire', 'Burns')}${b(0, 'keep', 'Safe')}</div><p>${pips}<span>${done ? 'Point won. Now show off.' : `${c.need} right: <b>+${P}</b>`}</span></p></div>`; }
-  if (!res) return ''; const [ok, k, pts] = res;
-  return `<div class="calls ${ok ? 'yes' : 'no'}"><h3>${ok ? (pts ? `Called it! +${P}` : 'Called it!') : c.burned ? 'Nope. It burned.' : 'Nope. Nothing burned.'}</h3><p>${pips}${k >= c.need ? 'That point is yours.' : `${c.need - k} more for a point`}</p></div>`;
+  if (c.open) { const mineNow = shout.id === callId() ? shout.burn : c.said[seat] ?? null, b = (v, k, t) => `<button data-call="${v}" aria-pressed="${mineNow === !!v}"><span class="${k}">${tile('fire', '')}</span><span>${t}</span></button>`; return `<div class="calls"><h3>Will they roll a flame?</h3><div class="two">${b(1, 'yep', 'Flame')}${b(0, 'nope', 'No flame')}</div><p class="eg">${me.guessed ? "Passing doesn't count." : 'Pass, pass, keep? That\'s "No flame".'}</p><p>${pips}<span>${done ? 'Point won. Now show off.' : `${c.need} right: <b>+${P}</b>`}</span></p></div>`; }
+  if (!res) return ''; const [ok, k, pts] = res; if (!me.guessed) { me.guessed = true; store(); }   // the example has done its job
+  return `<div class="calls ${ok ? 'yes' : 'no'}"><h3>${ok ? 'Called it!' : 'Nope.'} ${c.burned ? (ok ? 'Flame!' : 'A flame.') : 'No flames.'}</h3><p>${pips}${pts ? `+${P}` : k >= c.need ? 'That point is yours.' : `${c.need - k} more for a point`}</p></div>`;
 }
 // Too late for this round: the rules, and all the heckling they like
 let leafAt = 0;

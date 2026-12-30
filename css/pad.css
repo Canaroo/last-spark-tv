@@ -92,3 +92,6 @@
 @media(max-height:620px){.main p.note3{padding:4px 10px;font-size:16px}}
 @media(max-height:620px){.main:has(.note3,.leaf2) .heckles .mask,.main:has(.note3,.leaf2) .heckles .mallow{display:none}.main:has(.note3,.leaf2) .heckles button{min-height:40px;padding:2px;align-content:center}.main:has(.leaf2) .card h2{font-size:26px}.main:has(.leaf2) .card p{font-size:16px;line-height:1.15}.leaf2{padding:8px 10px;gap:4px}.leaf2 p{font-size:16px}.leaf2 h3{font-size:24px}.leaf2 .sides img,.leaf2 .sides .cube{width:32px;height:32px}}
 .leaf2 .turn2{position:sticky;top:-12px;z-index:1;display:flex;align-items:center;justify-content:space-between;background:var(--paper)}.turn2 small{font-size:18px;font-weight:800}.leaf2 .turn2 button{min-width:96px;min-height:44px;padding:2px 14px}.calls p>span:last-child{text-align:left}
+/* No flame: the flame, crossed out */
+.calls button>span:first-child{position:relative;display:flex}.calls .nope::after{content:'';position:absolute;left:-16%;right:-16%;top:calc(50% - 2px);height:4px;rotate:-45deg;background:var(--ink);outline:1.5px solid #fff;border-radius:3px}
+@media(max-width:340px){.calls button{font-size:20px;gap:7px;padding-inline:4px}}

@@ -69,3 +69,10 @@ Measured in 0.5.0: a phone had something to press 12 to 29% of the time, and the
 | 8 | 3% | 11% | 13% |
 
 The prize for beating everybody is 2 points at small tables (4 once doubled) and 3 at big ones: about a third of a jackpot.
+
+## Guessing, in plain words (0.7.1)
+
+"I chose Safe and they passed. Is it not safe anymore?" The buttons said Burns and Safe, and Safe sounded like the roller
+loses nothing. They now ask the real question: **Will they roll a flame?** Flame / No flame, with a crossed-out flame in
+place of the yellow spark. "Passing doesn't count." sits underneath, and each phone's first guess gets an example instead:
+Pass, pass, keep? That's "No flame". The rule itself hasn't changed.
