@@ -20,7 +20,7 @@ export const LINES = {
   // Only when a short game gives somebody nothing else to be teased about
   extra: [['Supporting Cast', 'Vital to the plot. Probably.'], ['Moral Support', 'Mostly support. Some moral.'], ['Participation Trophy', 'Trophy not included.'], ['Technically Played', 'The records say so.'], ['Room for Improvement', 'Lots of room.'], ['Future Champion', 'Far, far future.'], ['Good Sport', 'We had to say something.'], ['Warming Up', 'Any minute now.']],
 };
-const TYPES = Object.keys(LINES);
+const TYPES = Object.keys(LINES), SHARED = new Set(['extra', 'champion']);   // everyone tied for first is a champion
 
 // What each player could be teased for, and how strongly: [{ type: { score, n, rival } }, ...]
 export function merits(s) {
@@ -52,8 +52,8 @@ export function assign(list) {
     const key = `${i}:${used}`; if (seen.has(key)) return seen.get(key);
     let best = null;
     for (const [type, m] of Object.entries(list[i])) {
-      const bit = 1 << TYPES.indexOf(type); if (used & bit && type !== 'extra') continue;
-      const rest = go(i + 1, used | bit), sum = m.score - (used & bit ? 40 : 0) + rest.sum; if (!best || sum > best.sum) best = { sum, picks: [type, ...rest.picks] };
+      const bit = 1 << TYPES.indexOf(type); if (used & bit && !SHARED.has(type)) continue;
+      const rest = go(i + 1, used | bit), sum = m.score - (used & bit && type === 'extra' ? 40 : 0) + rest.sum; if (!best || sum > best.sum) best = { sum, picks: [type, ...rest.picks] };
     }
     seen.set(key, best); return best;
   };
@@ -68,13 +68,14 @@ export function fill(text, { n, rival, round }) {
 // Headlines for a finished game. `told` remembers which lines this phone has used, so none repeats until the rest have had a go.
 // Returns { heads, told }: heads are small and plain, to be saved with the game.
 export function headlines(s, told = {}, rng = Math.random) {
-  const list = merits(s), next = { ...told };
+  const list = merits(s), next = { ...told }, here = new Set();   // `here`: nobody reads the same line as somebody else tonight
   const heads = assign(list).map((type, i) => {
     const m = list[i][type], all = LINES[type].map((_, k) => k), vars = { n: m.n, rival: s.players[m.rival]?.name, round: s.rounds };
     const fits = all.filter((k) => fill(LINES[type][k][0], vars).length <= 23 && fill(LINES[type][k][1], vars).length <= 38), pool = fits.length ? fits : all;
     let used = next[type] || [], free = pool.filter((k) => !used.includes(k));
     if (!free.length) { used = used.slice(-1); free = pool.filter((k) => !used.includes(k)); if (!free.length) free = pool; }
-    const line = free[Math.floor(rng() * free.length)]; next[type] = [...used, line];
+    const mine = free.filter((k) => !here.has(`${type}${k}`)), spare = pool.filter((k) => !here.has(`${type}${k}`)); free = mine.length ? mine : spare.length ? spare : free;
+    const line = free[Math.floor(rng() * free.length)]; here.add(`${type}${line}`); next[type] = [...used, line];
     return { type, line, ...(m.n === undefined ? {} : { n: m.n }), ...(m.rival === undefined ? {} : { rival: m.rival }) };
   });
   return { heads, told: next };

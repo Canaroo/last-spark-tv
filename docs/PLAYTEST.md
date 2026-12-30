@@ -76,3 +76,16 @@ The prize for beating everybody is 2 points at small tables (4 once doubled) and
 loses nothing. They now ask the real question: **Will they roll a flame?** Flame / No flame, with a crossed-out flame in
 place of the yellow spark. "Passing doesn't count." sits underneath, and each phone's first guess gets an example instead:
 Pass, pass, keep? That's "No flame". The rule itself hasn't changed.
+
+## The big finish (0.8.0)
+
+| Found in the review | What changed |
+| --- | --- |
+| The ending was the weakest screen: small text on an empty page | Awards come one at a time, last place first, filling the TV. Then the winner, a crown and paper confetti, at sunrise |
+| Your award was only on the TV | It lands on your phone as a poster the moment the TV reads it out, never before, and stays there to screenshot |
+| The story had a setting but no arc | The night passes: dusk in round one, midnight in between, dawn in the last round |
+| One person could skip everybody's awards | "Next" skips one card, and never in the first second and a half |
+| A tie for first gave one winner an award and teased the rest | Everyone tied for first gets a champion's award, and no two players get the same line |
+
+Each card is up for about 4 seconds, so the ceremony takes about 25 seconds at 3 players and 45 at 8.
+The three skies come from `tools/assets.py` (`python3 tools/assets.py scene`).

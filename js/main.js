@@ -300,11 +300,12 @@ const screens = {
     const ch = R.champions(s), P = s.players, g = R.grudges(s)[0], order = P.map((_, i) => i).sort((x, y) => P[y].score - P[x].score);
     // Written once, when the game ends, and saved with it
     if (!s.heads) { const h = headlines(s, save.told, rng); s = save.night = { ...s, heads: h.heads }; save.told = h.told; store(); }
-    const roast = (i) => { const h = s.heads[i], [t, c] = roastOf(s, h).map(esc); return `<li data-i="${i}" class="${h.type === 'champion' ? 'king' : ''}">${pm(i, ch.includes(i) ? 'joy' : mood({ ...P[i], sparks: 3 }))}<div class="who"><span>${name(i)}${P[i].wins ? ` <i>won ${P[i].wins}</i>` : ''}</span></div><b>${P[i].score}</b><h3 class="label">${t}</h3><p>${c}</p></li>`; };
-    return `<div class="panel full burn ${P.length > 5 ? 'many' : ''}"><div class="crowned ${ch.length > 1 ? 'tied' : ''}"><div class="champs">${ch.map((i) => pm(i, 'champ', 'hero', true)).join('')}</div><h2>${ch.length > 2 ? `${ch.length}-way tie!` : ch.length > 1 ? `${ch.map(name).join(' and ')} tie!` : `${name(ch[0])} wins!`}</h2></div>
-    <ul class="roasts">${order.map(roast).join('')}</ul>
-    ${g ? `<div class="grudges"><h2>Grudge of the night</h2><div>${pm(g.loser, 'angry')}<span>${name(g.loser)} lost <b>${g.n}</b> to ${name(g.taker)}<small>${name(g.loser)}, never forgive them.</small></span>${pm(g.taker, 'joy')}</div></div>` : ''}
-    <div class="row"><button data-do="home">New players</button><button class="go" data-do="rematch">Again</button></div></div>`;
+    const row = (i) => { const [t, c] = award(i); return `<li data-i="${i}" class="${ch.includes(i) ? 'king' : ''}">${pm(i, ch.includes(i) ? 'joy' : mood({ ...P[i], sparks: 3 }))}<span class="who">${place(i)[2]} <b>${name(i)}</b></span><h3 class="label">${esc(t)}</h3><p>${esc(c)}</p><strong>${P[i].score}</strong></li>`; };
+    const one = ch.length === 1, rest = one ? order.filter((i) => i !== ch[0]) : order;
+    return `<div class="wall ${s.roasted ? '' : 'later'}"><div class="best ${one ? '' : 'tied'}"><div class="champs">${ch.map((i) => pm(i, 'champ', 'hero', one)).join('')}</div><h2>${champs()}</h2>${one ? `<h3 class="label">${esc(award(ch[0])[0])}</h3><p>${esc(award(ch[0])[1])}</p>` : ''}<b class="pts">${P[ch[0]].score} points</b>
+    ${g ? `<div class="grudge2">${pm(g.loser, 'angry')}<span><b>Grudge of the night</b>${name(g.loser)} lost ${g.n} to ${name(g.taker)}</span>${pm(g.taker, 'joy')}</div>` : ''}</div>
+    <ul class="also ${rest.length < 5 ? 'few' : ''}">${rest.map(row).join('')}</ul>
+    <div class="row"><button data-do="home">New players</button><button class="go" data-do="rematch">Again</button></div></div>${s.roasted ? '' : '<div class="cast" id="cast"></div>'}`;
   },
 };
 
@@ -367,7 +368,7 @@ function render() {
   if (view === 'tour') { if ($('#d20')) createD20($('#d20')).show(20); say($('#leaf').textContent); host.rule(TOUR(rounds(), save.names.length)[leaf].say); }
   if (view === 'maker') startMaker({ onSave: wear, rustle: sfx.slap });
   if (view === 'over') sfx.win();
-  if (view === 'done') { if (!s.roasted) host.say(R.champions(s).length > 1 ? 'over.tie' : 'over'); roastAll(); }
+  if (view === 'done') { if (!s.roasted) host.say('awards'); roastAll(); } else aired.clear(); dayAndNight();
   if (view === 'home' || view === 'pass') hold();
   if (view === 'pass') sfx.slide();
   if (view === 'pass') say(`Round ${s.round}`);
@@ -438,7 +439,7 @@ function boutMove(i, m) {
 // Between turns The Host opens each round, and counts the candles once when it's down to three
 let again2 = false, three = 0;
 function passing() {
-  if (!s.turns) { three = 0; const old = again2; again2 = false; if (s.phase === 'wild') return; if (s.round === 1) host.say(old ? 'again' : 'begin'); else if (s.round < s.rounds) host.say(s.players.some((p) => p.late === s.round) ? 'late' : 'fresh'); return; }
+  if (!s.turns) { three = 0; const old = again2; again2 = false; if (s.phase === 'wild') return; if (s.round === 1) host.say(old ? 'again' : 'begin'); else if (s.round < s.rounds) host.say(s.players.some((p) => p.late === s.round) ? 'late' : s.round === 2 ? 'midnight' : 'fresh'); return; }
   if (!three && s.players.length > 3 && s.players.filter((p) => p.sparks).length === 3) { three = 1; host.say('three'); }
 }
 // Nobody moves on from the scores until everyone whose phone is awake has said so. If someone's vanished into the
@@ -455,27 +456,43 @@ function allReady() {
   if (atHome || s.phase !== 'over' || !ready.size) return; ready.forEach((i) => $(`#tick${i}`)?.classList.add('on')); const left = waitingFor();
   if (!left.length) { acts.next(); return; } const t = `Waiting for ${left.length > 3 ? `${left.length} more` : left.map((i) => s.players[i].name).join(' and ')}`; if ($('#tell') && $('#tell').textContent !== t) $('#tell').textContent = t;
 }
-// The credits: labels are slapped on one by one, last place first, and the winner's gets the flames. A tap skips ahead.
-let roasting = null;
+// ---- the ending: one award at a time, last place first, then the winner at sunrise ----
+const award = (i) => roastOf(s, s.heads[i]);
+// [how many are level, the place in words, the place in short]
+function place(i) {
+  const v = s.players.map((p) => p.score), at = 1 + v.filter((x) => x > v[i]).length, level = v.filter((x) => x === v[i]).length, th = ['', '1st', '2nd', '3rd'][at] || `${at}th`;
+  return [level, level > 1 ? `Tied for ${th}` : at === v.length ? 'Last place' : at === 2 ? 'Second place' : at === 3 ? 'Third place' : `${th} place`, th];
+}
+const champs = () => { const ch = R.champions(s); return ch.length > 2 ? `${ch.length}-way tie!` : ch.length > 1 ? `${ch.map(name).join(' and ')} tie!` : `${name(ch[0])} wins!`; };
+// Whose award has been read out. A phone hears about its own no sooner than the room does
+const aired = new Set(); let roasting = null;
+const castInfo = () => (s.phase !== 'done' || !s.heads ? null : s.players.map((_, i) => (s.roasted || aired.has(i) ? { t: award(i)[0], c: award(i)[1], p: place(i)[1], w: R.champions(s).includes(i) ? R.champions(s).length : 0 } : null)));
 async function roastAll() {
-  const me = run, rows = [...document.querySelectorAll('.roasts li')].reverse(), box = $('.burn'), pace = Math.max(600, Math.min(900, 5200 / rows.length)); let hurry = calm || s.roasted;
-  const quote = (li, on) => li.classList.toggle('quote', on);
-  // Where captions don't fit, tapping a player shows theirs again
-  $('.roasts').onclick = (e) => { const li = e.target.closest('li'); if (!li || roasting) return; const on = !li.classList.contains('quote'); rows.forEach((r) => quote(r, false)); quote(li, on); };
-  if (!hurry) {
-    roasting = () => { hurry = true; }; rows.forEach((li) => li.classList.add('wait')); await wait(700);
-    for (const li of rows) {
-      if (me !== run) { roasting = null; return; } if (hurry) break;
-      const top = li === rows.at(-1); li.classList.remove('wait'); li.classList.add('stamp'); quote(li, true); li.scrollIntoView({ block: 'nearest' });
-      if (top) sfx.win(true); else { sfx.stamp(); box.animate([{ transform: 'translateY(3px)' }, { transform: 'translateY(-1px)' }, { transform: 'none' }], { duration: 120 }); }
-      say(`${li.querySelector('span').textContent}: ${li.querySelector('h3').textContent}. ${li.querySelector('p').textContent}`);
-      for (let t = 0; t < (top ? 1400 : pace) && !hurry; t += 60) await wait(60);
-      quote(li, false);
-    }
+  if (s.roasted) return;
+  const me = run, P = s.players, ch = R.champions(s), box = $('#cast'), queue = P.map((_, i) => i).filter((i) => !ch.includes(i) && !aired.has(i)).sort((a, b) => P[a].score - P[b].score); let skip = false;
+  // "Next" cuts a card short, but never so fast that a phone full of thumbs can hide somebody's award
+  const hold2 = async (ms, least = 1500) => { skip = false; const t0 = Date.now(); while (me === run && Date.now() - t0 < ms && !(skip && Date.now() - t0 > least)) await new Promise((r) => setTimeout(r, 60)); return me === run; };
+  roasting = () => { skip = true; }; const gone = () => { if (me === run || s.phase !== 'done') roasting = null; };
+  box.innerHTML = '<div class="bill open"><h2>The awards</h2><p>Nobody asked. You\'re getting them anyway.</p></div>'; mirror();
+  if (!await hold2(4200)) return gone();
+  for (const i of queue) {
+    const [t, c] = award(i); aired.add(i);
+    box.innerHTML = `<div class="bill"><em class="rank">${place(i)[1]}</em>${pm(i, place(i)[1] === 'Last place' ? 'sad' : place(i)[1] === 'Second place' ? 'angry' : 'joy', 'hero')}<div class="said"><h2>${name(i)}</h2><h3 class="label">${esc(t)}</h3><p>${esc(c)}</p><b class="pts">${P[i].score} point${P[i].score === 1 ? '' : 's'}</b></div></div>`;
+    sfx.stamp(); say(`${P[i].name}, ${place(i)[1]}: ${t}. ${c}`); mirror(); if (!await hold2(4200)) return gone();
   }
-  if (me !== run) { roasting = null; return; }
-  if (hurry && !s.roasted) sfx.win(true);
-  rows.forEach((li) => li.classList.remove('wait')); s = save.night = { ...s, roasted: true }; store(); setTimeout(() => { roasting = null; }, 50);
+  box.innerHTML = '<div class="bill open"><h2>And the winner...</h2></div>'; sfx.heart(); mirror(); if (!await hold2(2000, 1200)) return gone();
+  ch.forEach((i) => aired.add(i)); const one = ch.length === 1, [t, c] = award(ch[0]);
+  box.innerHTML = `<div class="bill win ${one ? '' : 'tied'}"><div class="champs">${ch.map((i) => pm(i, 'champ', 'hero', one)).join('')}</div><h2>${champs()}</h2>${one ? `<h3 class="label">${esc(t)}</h3><p>${esc(c)}</p>` : ''}<b class="pts">${P[ch[0]].score} points${one ? '' : ' each'}</b></div><div class="scraps" aria-hidden="true">${Array.from({ length: 26 }, (_, k) => `<i style="--x:${(k * 37 + 5) % 100};--d:${(k * 13 % 26) / 8}s;--s:${3.4 + k % 5 * 0.5}s;--c:var(--${['red', 'yellow', 'blue', 'green', 'orange'][k % 5]})"></i>`).join('')}</div>`;
+  sfx.win(true); host.say(one ? 'over' : 'over.tie'); say(plain($('.win h2'))); mirror(); if (!await hold2(9000, 3000)) return gone();
+  s = save.night = { ...s, roasted: true }; store(); box.remove(); $('.wall').classList.remove('later'); setTimeout(() => { roasting = null; mirror(); }, 50);
+}
+// ---- the night passes: dusk in the first round, midnight in between, sunrise in the last ----
+const hour = () => (atHome ? 'dusk' : s.phase === 'done' ? 'dawn' : s.rounds < 2 ? 'night' : s.round === 1 ? 'dusk' : s.round >= s.rounds ? 'dawn' : 'night');
+const SKY = { dusk: 'art/scene-dusk.webp', night: 'art/scene.webp', dawn: 'art/scene-dawn.webp' }; let clockwork = '';
+function dayAndNight() {
+  const h = hour(); if (h === clockwork) return; const img = $('#scene'), first = !clockwork; clockwork = h; document.body.dataset.hour = h; const next = new Image(); next.src = SKY[h];
+  const show2 = () => { if (clockwork !== h) return; if (!first && !calm) { const old = img.cloneNode(); old.id = ''; old.className = 'sky2'; img.after(old); old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 2400, easing: 'steps(12)' }).finished.finally(() => old.remove()); } img.src = SKY[h]; if (first) setTimeout(() => Object.values(SKY).forEach((x) => { new Image().src = x; }), 4000); };
+  next.decode().then(show2, show2);
 }
 
 // Keep the pictures in play decoded, so nobody's mask blinks in late
@@ -1229,7 +1246,7 @@ const acts = {
 const OWN = new Set(['mute', 'sound', 'flick', 'roll', 'toss', 'push', 'repush', 'face', 'hurl', 'unseal', 'fight', 'dare', 'gym']);
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-do]');
-  // During the credits a tap only skips ahead, so nobody starts a new game by mistake
+  // During the awards a tap only skips ahead, so nobody starts a new game by mistake
   if (roasting) { roasting(); if (!b || ['rematch', 'home'].includes(b.dataset.do)) return; }
   if (!b || busy && !['menu', 'close', 'mute', 'sound', 'buzz', 'leave', 'how', 'learned', 'replay', 'shut'].includes(b.dataset.do)) return;
   if (!OWN.has(b.dataset.do)) sfx.press(); acts[b.dataset.do](b);
@@ -1311,14 +1328,14 @@ function mirror() {
   if (!room) return;
   let who = actors(); const lone = who.length === 1 ? who[0] : null, stuck = lone !== null && !awake(lone), P = atHome ? null : s.players, gone = stuck && !!P && left2(lone);
   if (stuck) who = (atHome ? here() : P).map((_, i) => i).filter(awake);
-  const view = atHome ? page : s.phase, btns = roasting ? [{ k: 'hurry', i: '', t: 'Hurry it up', s: '', go: true, on: false, off: false }] : (busy && !tip.open ? [] : pressable()).map((b) => ({ k: b.dataset.do, i: b.dataset.i ?? '', t: plain({ textContent: [...b.childNodes].filter((n) => n.nodeName !== 'SMALL').map((n) => n.textContent).join(' ') }).slice(0, 60), s: plain(b.querySelector('small')).slice(0, 60), go: b.classList.contains('go') || view === 'shake' && b.dataset.do === 'roll', on: b.getAttribute('aria-pressed') === 'true', off: b.disabled }));
+  const view = atHome ? page : s.phase, btns = roasting ? [{ k: 'hurry', i: '', t: 'Next', s: '', go: true, on: false, off: false }] : (busy && !tip.open ? [] : pressable()).map((b) => ({ k: b.dataset.do, i: b.dataset.i ?? '', t: plain({ textContent: [...b.childNodes].filter((n) => n.nodeName !== 'SMALL').map((n) => n.textContent).join(' ') }).slice(0, 60), s: plain(b.querySelector('small')).slice(0, 60), go: b.classList.contains('go') || view === 'shake' && b.dataset.do === 'roll', on: b.getAttribute('aria-pressed') === 'true', off: b.disabled }));
   const has = (k) => btns.some((b) => b.k === k), q = !tip.open && !atHome, head = plain(tip.open ? tip.querySelector('h2') : $('#head,.poster h2,.leaf h2,.panel h2')), hint = tip.open ? '' : plain($('#how,#tell,#does,#acts .hint'));
   const now = {
     id: `${run}.${++told}`, view, room: atHome ? 'lobby' : 'game', who, lone: lone ?? -1, stuck, gone, head, hint, btns, tip: tip.open,
     mode: q && (has('roll') || has('dare')) ? 'shake' : q && app.classList.contains('swipes') ? 'swipe' : q && (has('flick') || has('toss')) ? 'flick' : q && has('pinch') ? 'blow' : '',
     ways: q && app.classList.contains('swipes') ? WAYS.filter((k) => R.outcome(s)[k] && !sent[k]) : [],
     aim: q && hurl && !hurl.held ? hurl.ids : [], on: hurl?.on ?? -1, throwing: !!$('[data-do=hurl]') && !$('[data-do=hurl]')?.disabled,
-    bout: boutInfo(), brawl: brawlInfo(), call: callInfo(), hasty: view === 'council' ? [hasty.size, need2()] : null, rushed: view === 'council' ? [...hasty] : [], inNext: P ? guests().map((p) => p.uid) : [], spook: spook(), twist: atHome ? '' : landed, lot: view === 'wild' ? LOTS.indexOf(nextLot()) : -1, spray: !!$('[data-do=spray]'), next: P ? upNext() : -1, ready: view === 'over' ? [...ready] : [], late: view === 'over' && !!late(), chaosOpen: !!P && R.chaosOpen(s), deed: view === 'wild' && (!nextLot() || $('#lot-what')?.classList.contains('done')) ? s.wild.what : '', pair: view === 'wild' ? ['who', 'to'].map((k) => (!nextLot() || $(`#lot-${k}`)?.classList.contains('done') ? s.wild[k] : -1)) : null,
+    cast: P ? castInfo() : null, bout: boutInfo(), brawl: brawlInfo(), call: callInfo(), hasty: view === 'council' ? [hasty.size, need2()] : null, rushed: view === 'council' ? [...hasty] : [], inNext: P ? guests().map((p) => p.uid) : [], spook: spook(), twist: atHome ? '' : landed, lot: view === 'wild' ? LOTS.indexOf(nextLot()) : -1, spray: !!$('[data-do=spray]'), next: P ? upNext() : -1, ready: view === 'over' ? [...ready] : [], late: view === 'over' && !!late(), chaosOpen: !!P && R.chaosOpen(s), deed: view === 'wild' && (!nextLot() || $('#lot-what')?.classList.contains('done')) ? s.wild.what : '', pair: view === 'wild' ? ['who', 'to'].map((k) => (!nextLot() || $(`#lot-${k}`)?.classList.contains('done') ? s.wild[k] : -1)) : null,
     ...table2(), news: P ? gossip : {},
     vote: view === 'ballot' ? { to: C.targets(s), done: Object.keys(ballots).map(Number) } : null,
     round: P ? s.round : 0, rounds: P ? s.rounds : rounds(), fire: P ? prize() : 0,
@@ -1358,7 +1375,7 @@ function hear2(uid, m) {
   if (m.g === 'do' && m.k === 'argued') { rush(i); return; }
   if (m.g === 'do' && m.k === 'next' && !atHome && s.phase === 'over') { if (ready.has(i) && late()) acts.next(); else isReady(i); return; }
   const lone = actors(), ok = lone.includes(i) || (lone.length === 1 && !awake(lone[0])); if (!ok) return;
-  if (m.g === 'do' && m.k === 'hurry') { roasting?.(); return; }   // only ever skips the credits, however late it lands
+  if (m.g === 'do' && m.k === 'hurry') { roasting?.(); return; }   // only ever skips an award, however late it lands
   if (m.g === 'do') { const b = pressable().find((e) => e.dataset.do === m.k && (e.dataset.i ?? '') === String(m.i ?? '')); if (b && !b.disabled) b.click(); return; }
   if (tip.open || atHome) return;
   if (m.g === 'shake') { if (s.phase === 'verdict') doDare(); else if (s.phase === 'shake') doRoll(); return; }

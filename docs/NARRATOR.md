@@ -238,6 +238,17 @@
 ### 38. Third place, with five or more players
 1. Third place! A quarter of the fire, and none of the glory.
 
+### 40. The game is over, awards first (new in 0.8.0)
+1. That's the game! First, your awards. You earned these. Sorry.
+2. It's over! Awards first. Nobody leaves with their dignity.
+3. Game over! And now, some awards nobody asked for.
+
+Section 26 now plays when the winner fills the screen.
+
+### 41. The second round starts at midnight
+1. It's midnight. Nothing good happens at midnight. Perfect.
+2. Midnight already! Somebody here is up past their bedtime.
+
 ## Part B: The Host reads the rules
 
 "Skip rules" still works. Since 0.6.0 the tour has four pages and reads 1, 3, 5 and 7. The other three are kept, unused.

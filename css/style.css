@@ -8,7 +8,7 @@
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
 body{background:#6d4a3c;color:var(--ink);font:600 17px/1.35 Grandstander,'Trebuchet MS',sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;overscroll-behavior:none;user-select:none}
-#scene{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 0}
+#scene,.sky2{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 0}
 #dim{position:fixed;inset:0;opacity:0;background:radial-gradient(circle at 50% 32%,#14102233 0,#141022e0 58%);transition:opacity 1.2s steps(6)}.duel #dim{opacity:1}
 #app{position:relative;height:100%;max-width:560px;margin:auto;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
 h1,h2,p{margin:0}h2{font:900 38px/1.02 Londrina,Impact,sans-serif;letter-spacing:.01em;text-wrap:balance;overflow-wrap:anywhere}
@@ -129,7 +129,6 @@ button:active::after{opacity:0}button small{display:block;font-size:17px;font-we
 .ask{display:flex;align-items:center;gap:20px;text-align:left}.ask .mask{width:84px;height:84px;flex:none}.ask h2{font-size:32px}
 .full{flex:1;min-height:0;overflow-y:auto;justify-content:safe center;margin-top:12px}.full::before{display:none}
 .hero{width:min(40vw,20vh);height:min(40vw,20vh);margin:20px auto 0}
-.champs{display:flex;justify-content:center;gap:8px}.champs .hero{margin:20px 0 0;height:auto;aspect-ratio:1}
 
 /* Camp: who's in, in the order they sit */
 .home{flex:1;position:relative;display:flex;flex-direction:column;min-height:0;padding-top:8px}.home h1{width:min(56%,27vh);margin:0 auto;filter:drop-shadow(0 6px 5px #0005)}.home h1 img{width:100%;height:auto}
@@ -205,8 +204,7 @@ button:active::after{opacity:0}button small{display:block;font-size:17px;font-we
 .poster .tag{color:#fff;font-size:18px;padding:6px 14px}.times{box-shadow:0 8px 0 var(--card),0 16px 14px #0005;font:900 min(46vw,24vh)/1 Grandstander,sans-serif;color:#fff;background:var(--red);padding:.06em .22em 0;border-radius:var(--cut);animation:flip .5s steps(5)}
 
 /* Grudges */
-h3{margin:0;font:900 28px/1.1 Londrina,Impact,sans-serif}.grudges{display:grid;gap:6px;text-align:left}.grudges h3{text-align:center}
-.grudges>div{display:grid;grid-template-columns:48px 1fr 48px;gap:10px;align-items:center;text-align:center}.grudges .mask{width:48px;height:48px}.grudges small{display:block;font-size:16px}.grudges b{font-size:20px}
+h3{margin:0;font:900 28px/1.1 Londrina,Impact,sans-serif}
 
 /* Mask maker */
 .stage{position:relative;width:min(78vw,37vh,340px);aspect-ratio:1;margin:0 auto;flex:none}.stage>*{position:absolute;inset:0;width:100%;height:100%}.stage canvas{touch-action:none;cursor:crosshair}
@@ -256,23 +254,9 @@ dialog ul{padding-left:20px;margin:12px 0}dialog li{margin:8px 0}
 @media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
 
 /* ---- the burn book: everyone's headline on a crooked paper label ---- */
-.burn{gap:8px;padding-top:10px}.crowned{display:flex;align-items:center;justify-content:center;gap:24px}.crowned .champs .hero{width:104px;margin:14px 0 0}.crowned.tied{flex-direction:column;gap:4px}.crowned.tied .hero{width:min(64px,10vw)}
-.roasts{list-style:none;margin:0;padding:0}.roasts li{position:relative;display:grid;grid-template:'m w s' auto 'm l s' auto 'm c c' auto/52px 1fr auto;column-gap:10px;align-items:center;padding:7px 4px;border-bottom:2px solid var(--line);text-align:left}
-.roasts .mask{grid-area:m;width:52px;height:52px}.roasts .who{grid-area:w;min-width:0;font-weight:700;font-size:16px;line-height:1.1}.roasts i{font-style:normal;font-weight:500}.roasts li>b{grid-area:s;font:900 36px/1 Londrina,Impact,sans-serif}
-.roasts p{grid-area:c;margin:0;font-size:16px;line-height:1.15}
 .label{grid-area:l;justify-self:start;max-width:100%;font-size:25px;line-height:1;padding:4px 11px 5px;margin:1px 0 2px;border:2px solid var(--char);border-radius:4px 8px 5px 9px/8px 4px 9px 5px;background:#f3b6a0;rotate:-1.2deg;box-shadow:0 2px 0 #1d142626}
-li:nth-child(4n+2) .label{background:#b9d8f0;rotate:.9deg}li:nth-child(4n+3) .label{background:#d9c2ec;rotate:-.7deg}li:nth-child(4n) .label{background:#c9e2a8;rotate:1.3deg}.roasts .king .label{background:var(--yellow)}
-.burn .grudges{gap:2px}.burn .grudges h2{font-size:26px;text-align:center}.burn .grudges small{text-wrap:balance}.burn .row{margin-top:2px}
-.wait .label,.wait p{visibility:hidden}.stamp .label{animation:stamp .26s steps(5) both}@keyframes stamp{0%{scale:2.3;rotate:-14deg;opacity:0}60%{scale:.9;opacity:1}100%{scale:1}}
-.many .crowned .champs .hero{width:54px;margin-top:8px}.many .crowned.tied .hero{width:min(40px,9vw)}.many .roasts li{padding:2px 4px}.many .label{font-size:21px;padding:2px 9px 4px}.many .grudges h2{display:none}
-/* Short phones: buttons before the grudge, so nobody has to scroll to play again */
-@media(max-height:830px){.many .row{order:1}.many .grudges{order:2}.many .grudges h2{display:block}}
-@media(max-height:760px){.crowned .champs .hero{width:62px;margin-top:8px}.roasts li{padding-block:3px}.roasts:has(:nth-child(5)) ~ .row{order:1}.roasts:has(:nth-child(5)) ~ .grudges{order:2}
-.many .roasts li{grid-template:'m w s' auto 'm l s' auto/44px 1fr auto}.many .roasts .mask{width:44px;height:44px}.many .roasts p{grid-area:w;align-self:center;opacity:0;background:var(--paper);z-index:1;white-space:nowrap}.many .quote p{opacity:1}.many .quote .who{opacity:0}.many .burn{gap:4px}}
-@media(max-height:680px){.many .crowned .champs .hero{width:42px;margin-top:4px}.many .crowned h2{font-size:28px}.many .roasts li{padding-block:1px}.roasts .label{font-size:21px;padding:2px 9px 3px}}
-@media(max-width:400px){.roasts .label{font-size:21px;padding-inline:9px}}
-.many:has(.tied) .row{order:1}.many:has(.tied) .grudges{order:2}
-.many .crowned.tied .champs .hero{width:min(40px,7.4vw)}
+li:nth-child(4n+2) .label{background:#b9d8f0;rotate:.9deg}li:nth-child(4n+3) .label{background:#d9c2ec;rotate:-.7deg}li:nth-child(4n) .label{background:#c9e2a8;rotate:1.3deg}
+.bill .label,.award .label{animation:stamp .26s steps(5) both}@keyframes stamp{0%{scale:2.3;rotate:-14deg;opacity:0}60%{scale:.9;opacity:1}100%{scale:1}}
 
 /* ---- matches, IOUs, and throwing things at masks ---- */
 .seat>.match{position:absolute;left:-4px;top:38px;z-index:2;width:13px;height:32px;rotate:24deg}.seat.now>.match{left:-3px;top:56px;width:16px;height:38px}.crowd .seat>.match{left:-5px;top:27px;width:12px;height:29px}.crowd .seat.now>.match{left:-4px;top:46px;width:15px;height:36px}.seat:has(.ghost)>.match{left:14px}
@@ -295,12 +279,6 @@ li:nth-child(4n+2) .label{background:#b9d8f0;rotate:.9deg}li:nth-child(4n+3) .la
 .shown{display:flex;align-items:center;justify-content:center;gap:12px}.shown:empty{display:none}.shown .mask{width:104px;height:104px}.shown>img{height:84px;width:auto}.shown .deed{display:grid;place-items:center;width:58px;height:58px;border-radius:12px;border:3px solid var(--char)}.shown .fire{position:relative;left:auto;top:auto;transform:none;width:104px}.shown .glow{display:none}.shown>b{font:900 30px/1 Londrina,Impact,sans-serif}
 #tip[open]{animation:pop .3s steps(4)}
 @media(max-height:680px){#tip ul{margin:6px 0;gap:4px}#tip>p{margin:5px 0}.shown .mask{width:80px;height:80px}.shown .fire{width:80px}.shown>img{height:64px}}
-/* Six or more: the buttons come before the grudge, so long captions can never push them off the page */
-.many .roasts~.row{order:1}.many .roasts~.grudges{order:2}.many .grudges small{display:none}
-@media(max-width:400px){.roasts .label{font-size:19px;padding-inline:7px;white-space:nowrap}}
-@media(min-width:401px){.roasts .label{white-space:nowrap}body .roasts .label{font-size:22px;padding-inline:9px}}
-@media(max-height:680px){.burn:has(.roasts>:nth-child(5)){gap:4px;padding-top:4px}.burn:has(.roasts>:nth-child(5)) .crowned .champs .hero{width:42px;margin-top:4px}.burn:has(.roasts>:nth-child(5)) .crowned h2{font-size:28px}.burn:has(.roasts>:nth-child(5)) .roasts li{padding-block:1px}}
-@media(max-height:760px){.many .roasts~.grudges{margin-top:7px}}
 
 /* The showdown: two finalists, one 20-sided die */
 .duelling{gap:8px;justify-content:space-between;text-align:center}.duelling .prize{position:static;transform:none;flex:none}.duelling .arena{width:100%;flex:none;padding:0;align-items:flex-start}

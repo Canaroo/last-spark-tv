@@ -95,3 +95,10 @@
 /* No flame: the flame, crossed out */
 .calls button>span:first-child{position:relative;display:flex}.calls .nope::after{content:'';position:absolute;left:-16%;right:-16%;top:calc(50% - 2px);height:4px;rotate:-45deg;background:var(--ink);outline:1.5px solid #fff;border-radius:3px}
 @media(max-width:340px){.calls button{font-size:20px;gap:7px;padding-inline:4px}}
+/* Your award: a poster worth a screenshot */
+.award{width:100%;display:grid;justify-items:center;gap:8px;padding:14px 16px 18px;background:var(--paper);border:6px solid var(--ink);border-radius:var(--cut);text-align:center;animation:pop2 .45s steps(5)}.award.won{background:var(--yellow)}.award small{font:900 22px/1 Londrina,Impact,sans-serif}.main .award .hero2{width:min(46vw,26vh);height:min(46vw,26vh);margin:14px 0 0}.award .nm2{font-size:26px;line-height:1.1}
+.main .award h2.label{grid-area:auto;justify-self:center;margin:0;font-size:36px;padding:5px 16px 8px;background:var(--yellow)}.main .award.won h2.label{background:var(--paper)}.main .award p{margin:0;padding:0;background:none;font-size:20px;font-weight:600;line-height:1.25}.award em{font-style:normal;font-weight:800;font-size:19px;padding:4px 14px;border-radius:var(--cut);background:var(--ink);color:#fff}
+@media(max-height:620px){.award{gap:5px;padding:8px 12px 12px}.main .award h2.label{font-size:29px}.main .award .hero2{width:22vh;height:22vh}.main .award p{font-size:18px}}
+.hand2:has(.award) .badge>b{display:none}
+/* A guess, a long headline and the heckles all have to fit on an ordinary phone too */
+@media(max-height:760px){.main:has(.calls) .heckles .mask,.main:has(.calls) .heckles .mallow{display:none}.main:has(.calls) .heckles button{min-height:44px;align-content:center}.main:has(.calls) .card h2{font-size:31px}.main:has(.calls){gap:8px}}

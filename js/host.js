@@ -2,7 +2,7 @@
 import { LINES } from './lines.js';
 import { speak, hushVoice } from './feel.js';
 // How big a moment is. 4 always gets said, 3 cuts in on anything smaller, 2 waits its turn, 1 is only said when it's been quiet a while.
-const SIZE = { rules: 3, bout: 3, brawl: 3, open: 3, begin: 3, again: 3, roar: 3, council: 3, duel: 3, won: 3, final: 4, over: 4, enough: 1, burn: 1, safe: 1, rob: 1, match: 1, chaos: 1, three: 1, asleep: 1 };
+const SIZE = { rules: 3, bout: 3, brawl: 3, open: 3, begin: 3, again: 3, roar: 3, council: 3, duel: 3, won: 3, final: 4, awards: 4, over: 5, enough: 1, burn: 1, safe: 1, rob: 1, match: 1, chaos: 1, three: 1, asleep: 1 };
 export const size = (moment) => SIZE[moment.split('.')[0]] || 2;
 const QUIET = { 1: 9000, 2: 1200, 3: 0, 4: 0 }, PATIENCE = 2500;   // how long since the last word, and how long a line may wait to be said
 // Deals a line that hasn't been heard until all of them have, and never the same one twice running.

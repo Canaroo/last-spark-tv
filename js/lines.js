@@ -194,6 +194,15 @@ export const LINES = {
     '25-3': "Final round! If you're losing, this is where you start begging.",
     '25-4': "Last round! No do-overs. No excuses. No mercy.",
   },
+  'awards': {
+    '40-1': "That's the game! First, your awards. You earned these. Sorry.",
+    '40-2': "It's over! Awards first. Nobody leaves with their dignity.",
+    '40-3': "Game over! And now, some awards nobody asked for.",
+  },
+  'midnight': {
+    '41-1': "It's midnight. Nothing good happens at midnight. Perfect.",
+    '41-2': "Midnight already! Somebody here is up past their bedtime.",
+  },
   'over': {
     '26-1': "And that's the game! One winner. Several excuses.",
     '26-2': "It's over! Congratulations to one of you.",

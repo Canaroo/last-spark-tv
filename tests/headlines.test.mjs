@@ -16,8 +16,8 @@ test('everyone gets one, no two alike, and the winner gets the winner’s', () =
   let extras = 0, people = 0;
   for (let g = 0; g < 400; g++) {
     const n = 3 + g % 6, rounds = [1, 3, 5][g % 3], s = game(n, rounds), { heads } = headlines(s); assert.equal(heads.length, n); people += n;
-    const types = heads.map((h) => h.type), real = types.filter((t) => t !== 'extra'); assert.equal(new Set(real).size, real.length, types.join()); extras += n - real.length;
-    assert.equal(types.filter((t) => t === 'champion').length, 1); assert.ok(R.champions(s).includes(types.indexOf('champion')));
+    const types = heads.map((h) => h.type), real = types.filter((t) => t !== 'extra'), rest = real.filter((t) => t !== 'champion'); assert.equal(new Set(rest).size, rest.length, types.join()); extras += n - real.length;
+    assert.deepEqual(types.map((t, i) => (t === 'champion' ? i : -1)).filter((i) => i >= 0), [...R.champions(s)].sort());
     for (const h of heads) for (const t of words(s, h)) assert.doesNotMatch(t, /[{}]|undefined|NaN/);
   }
   assert.ok(extras / people < 0.03, `${extras} of ${people} had nothing to be teased about`);
@@ -44,4 +44,11 @@ test("points from half the fire count towards a last-round comeback", () => {
   const s = R.newNight(['A', 'B', 'C', 'D'], 3); s.round = 3; s.phase = 'done'; [20, 4, 5, 3].forEach((v, i) => { s.players[i].score = v; });
   s.result = { winner: 0, gains: [10, 0, 0, 0].map((fire, i) => ({ fire, half: i === 2 ? 5 : 0, ghost: 0 })) };
   assert.equal(merits(s)[2].climb.n, 2);
+});
+
+test('everyone tied for first gets a champion\'s award, and nobody shares a line', () => {
+  let told = {}; for (let k = 0; k < 40; k++) {
+    const s = R.newNight([...'ABCDEFGH'], 3); s.round = 3; s.phase = 'done'; [20, 20, 20, 5, 4, 3, 2, 1].forEach((v, i) => { s.players[i].score = v; });
+    const r = headlines(s, told); told = r.told; assert.deepEqual(r.heads.slice(0, 3).map((h) => h.type), ['champion', 'champion', 'champion']); assert.ok(r.heads.slice(3).every((h) => h.type !== 'champion')); assert.equal(new Set(r.heads.map((h) => `${h.type}${h.line}`)).size, 8);
+  }
 });

@@ -37,3 +37,13 @@ For a new version, change `package.json` and `js/version.js`.
 - Changing a line means changing the script, `js/lines.js` and recording it again. Deploys must include the `voice/` folder.
 
 What each die does is written once, in `js/dice.js`, and shown on the phones: before you roll with the Chaos Die, during wild turns, and in the cheat sheet.
+
+## Versions
+
+- **0.8.0** The big finish: awards one at a time, your award on your phone, dusk to dawn
+- **0.7.1** Guessing in plain words: Flame or No flame
+- **0.7.0** Nobody waits: guess the roll, everybody duels, late arrivals join. No doubled last round for 5 or more
+- **0.6.0** Clear phones and TV
+- **0.5.0** Six duels
+
+Notes from each playtest are in `docs/PLAYTEST.md`.

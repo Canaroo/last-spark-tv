@@ -84,6 +84,7 @@ function heard(n) {
   overheard(before); if (!now.vote) picked = null; pressedAt = 0;
   // A duel needs people at moments that aren't their turn: to practice, and to bet
   const bk = now.bout ? `${now.bout.run} ${now.bout.step}` : ''; if (bk !== boutWas) { boutWas = bk; const d = now.bout?.who.includes(seat); if (now.bout && !tipped() && (now.bout.step === 'brief' || (now.bout.step === 'go' && d))) alertMe(now.bout.step === 'brief' ? (d ? 'You are in the duel' : 'Place your bet') : 'Get ready'); }
+  const got = !!now.cast?.[seat]; if (got !== wonIt) { wonIt = got; if (got && now.btns.some((b) => b.k === 'hurry')) alertMe('Your award'); }
   const wk = now.brawl ? `${now.brawl.run} ${now.brawl.step}` : ''; if (wk !== brawlWas) { brawlWas = wk; if (['brief', 'go'].includes(now.brawl?.step) && now.brawl.who.includes(seat)) alertMe(now.brawl.step === 'go' ? 'Get ready' : 'Everybody duels'); }
   // Only when the job changes: starting afresh halfway through a tilt would take the tilt as level
   const job = mine ? `${now.mode} ${now.id.split('.')[0]} ${now.ways}` : ''; if (job !== armed) { armed = job; motion.arm(mine && now.mode === 'shake' ? 'shake' : mine && now.mode === 'swipe' ? 'tilt' : 'off'); primed = false; }
@@ -92,7 +93,7 @@ function heard(n) {
   if (now.mode !== 'blow' || !mine) { blowing?.(); blowing = null; } else if (micOk && !blowing) blow();
   draw();
 }
-let boutWas = '', brawlWas = ''; const tipped = () => now.tip;
+let boutWas = '', brawlWas = '', wonIt = false; const tipped = () => now.tip;
 const canVote = () => !now.vote.done.includes(seat) && !!now.folk[seat];
 function alertMe(word = 'Your turn') {
   if (menu.open && menu.querySelector('.cheat')) menu.close();   // reading time is over
@@ -210,6 +211,12 @@ function calling() {
   if (!res) return ''; const [ok, k, pts] = res; if (!me.guessed) { me.guessed = true; store(); }   // the example has done its job
   return `<div class="calls ${ok ? 'yes' : 'no'}"><h3>${ok ? 'Called it!' : 'Nope.'} ${c.burned ? (ok ? 'Flame!' : 'A flame.') : 'No flames.'}</h3><p>${pips}${pts ? `+${P}` : k >= c.need ? 'That point is yours.' : `${c.need - k} more for a point`}</p></div>`;
 }
+// The awards. Yours lands on your phone the moment the TV reads it out, and stays: it's made to be screenshotted
+function prizegiving(p) {
+  const a = now.cast[seat], left = now.cast.filter((x) => !x).length;
+  if (!a) return `${face(seat, 'worried', 'hero2')}${card('Award time!', left === 1 ? "You're the last one left. Interesting." : 'Yours is coming. Eyes on the TV.')}${heckles()}${buttons()}`;
+  return `<div class="award ${a.w ? 'won' : ''}"><small>Last Spark</small>${face(seat, a.w ? 'champ' : 'joy', 'hero2', !!a.w)}<b class="nm2">${esc(p.name)}</b><h2 class="label">${esc(a.t)}</h2><p>${esc(a.c)}</p><em>${a.w > 1 ? 'Joint winner' : a.w ? 'Winner' : esc(a.p)}, ${p.score} point${p.score === 1 ? '' : 's'}</em></div>${buttons()}`;
+}
 // Too late for this round: the rules, and all the heckling they like
 let leafAt = 0;
 function waiting() {
@@ -226,6 +233,7 @@ function body() {
     const list = now.vote.to.filter((i) => i !== seat);
     return `${card('Who burns?', 'Only you can see this.')}<div class="picks" style="--n:${list.length > 6 && innerWidth > 370 ? 3 : 2}">${list.map((i) => `<button data-pick="${i}" aria-pressed="${picked === i}">${face(i)}<span>${esc(now.folk[i].name)}</span><small>${now.folk[i].sparks} sparks</small></button>`).join('')}</div><div class="btns"><button class="go" data-vote ${picked === null ? 'disabled' : ''}>${picked === null ? 'Pick someone' : `Burn ${esc(now.folk[picked].name)}`}</button></div>`;
   }
+  if (now.cast && !now.tip) return prizegiving(p);
   if (now.bout && !now.tip) return bouting(p, lone);
   if (now.brawl && !now.tip) return brawling();
   if (now.hasty && !now.tip) { const [n, need] = now.hasty, me2 = now.rushed.includes(seat); return `${card(esc(now.head) || 'The Council meets!', 'Argue! Point at somebody. The vote starts by itself.')}<div class="btns"><button data-k="argued" data-i="" ${me2 ? 'disabled' : ''}>${me2 ? `Waiting for ${Math.max(0, need - n)} more` : 'Vote now'}<small>${n} of ${need} want to</small></button></div>${heckles()}`; }
