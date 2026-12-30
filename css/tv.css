@@ -146,3 +146,4 @@
 /* Sits on top of the score strip, never over it */
 body:has(#strip) #wait{bottom:calc(70*var(--u))}
 body:has(#app .panel) #wait{left:80%;width:max-content;max-width:38%;white-space:normal;text-align:center;font-size:calc(24*var(--u));line-height:1.15;padding:calc(6*var(--u)) calc(14*var(--u))}
+.tv:has(.crowd) .top>span{font-size:calc(21*var(--u));padding:calc(5*var(--u)) calc(11*var(--u))}
