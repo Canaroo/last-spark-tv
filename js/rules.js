@@ -30,12 +30,10 @@ function startRound(s, rng) {
     ...s, bout: null, bouted: false, boutAt: n + (n > 3 ? Math.floor(rng() * n) : 0), fuss: null, round: s.round + 1, fire: 0, phase: worth({ ...s, round: s.round + 1 }) > 1 ? 'final' : 'pass',
     turns: 0, roaring: false, roarAt: Math.round(n * 1.5) + Math.floor(rng() * n), invader: null, lastInvaded: -INVADE_GAP, banished: [], sprayed: false, wild: null, lastWild: 0, took: null, duel: null,
     turn: s.round % s.players.length, dice: null, staked: false, chaos: null, potato: null, council: null, pushedNow: false, hauntedBy: null, result: null, someoneOut: false,
-    players: s.players.map((p) => ({ ...p, sparks: START, pushed: false, wildcard: false, owes: 0, bet: 0, hat: false })),
+    players: s.players.map((p) => ({ ...p, sparks: START, pushed: false, wildcard: false, bet: 0, hat: false })),
   };
 }
 
-// Gives a player sparks. Any they owe the fire (see council.js) burn on arrival. Changes `players`; returns how many burned.
-export function gain(players, i, n) { const p = players[i], burned = Math.min(p.owes || 0, n); p.sparks += n - burned; if (burned) p.owes -= burned; return burned; }
 
 // The neighbors a spark can go to. Anyone sprayed away is out for the round, so sparks skip over them.
 const neighbor = (s, i, step) => { const n = s.players.length; let k = (i + step + n) % n; while (banished(s, k) && k !== i) k = (k + step + n) % n; return k; };
@@ -93,7 +91,7 @@ export function spin(s, rng) {
 }
 export function wilded(s) {
   need(s, 'wild'); let { grudges } = s; const players = s.players.map((p) => ({ ...p })); let fire = s.fire;
-  for (const [from, to, n] of wildMoves(s)) { if (from === 'fire') fire -= n; else players[from].sparks -= n; const lost = to === 'fire' ? n : gain(players, to, n); fire += lost; if (from !== 'fire' && to !== 'fire') grudges = rob(grudges, from, to, n - lost); }
+  for (const [from, to, n] of wildMoves(s)) { if (from === 'fire') fire -= n; else players[from].sparks -= n; const lost = to === 'fire' ? n : 0; if (!lost) players[to].sparks += n; fire += lost; if (from !== 'fire' && to !== 'fire') grudges = rob(grudges, from, to, n - lost); }
   players.forEach((p, i) => { if (p.sparks && !s.players[i].sparks) p.revived = (p.revived || 0) + 1; });
   return pass({ ...s, players, fire, grudges, wild: null, turns: (s.turns || 0) + 1, fuss: (s.turns || 0) + 1 });
 }
@@ -243,21 +241,20 @@ export function settle(s) {
   const o = s.chaos ? { left: 0, right: 0, fire: 0, steal: 0 } : outcome(s), me = s.turn;
   const players = s.players.map((p) => ({ ...p }));
   players[me].sparks -= o.left + o.right + o.fire;
-  let singed = gain(players, me, o.steal), mad = s.grudges; const wrong = possessed(s) ? s.hauntedBy : null;
+  players[me].sparks += o.steal; let singed = 0, mad = s.grudges; const wrong = possessed(s) ? s.hauntedBy : null;
   // A ghost's roll is the ghost's fault, wherever the sparks went. A spark that burned on arrival is nobody's.
-  const give = (to, n) => { const b = gain(players, to, n); singed += b; mad = rob(mad, me, wrong ?? to, wrong === null ? n - b : n); };
+  const give = (to, n) => { players[to].sparks += n; mad = rob(mad, me, wrong ?? to, n); };
   give(leftOf(s), o.left); give(rightOf(s), o.right); if (wrong !== null) mad = rob(mad, me, wrong, o.fire);
   players[me].burned += o.fire;
   players[me].stolen += o.steal;
   if (s.chaos) {
     const moves = chaosMoves(s); for (const [a, b] of moves) { if (a === 'fire') { singed--; players[me].stolen++; } else players[a].sparks--; if (b === 'fire') { singed++; players[a].burned++; } }
     // Whatever one player does to another with it is the roller's doing
-    for (const [a, b] of moves) { const lost = b === 'fire' ? 0 : gain(players, b, 1); singed += lost; if (a !== 'fire' && !lost) mad = a === me ? (b === 'fire' ? mad : rob(mad, me, b, 1)) : rob(mad, a, me, 1); }
+    for (const [a, b] of moves) { if (b !== 'fire') players[b].sparks++; if (a !== 'fire') mad = a === me ? (b === 'fire' ? mad : rob(mad, me, b, 1)) : rob(mad, a, me, 1); }
   }
   // Kept for the headlines at the end: who came back, and who went out before anyone else this round
   players.forEach((p, i) => { if (p.sparks && !s.players[i].sparks) p.revived = (p.revived || 0) + 1; });
   const first = !players[me].sparks && !s.someoneOut; if (first) players[me].firsts = (players[me].firsts || 0) + 1;
-  if (!players[me].sparks) players[me].owes = 0;   // out of sparks, out of debt
   const next = { ...s, players, someoneOut: s.someoneOut || first, grudges: mad, fire: s.fire + o.fire - o.steal + singed, dice: null, chaos: null, potato: null, pushedNow: false, hauntedBy: null, invader: null, sprayed: false, turns: (s.turns || 0) + 1 };
   // Losing your last spark means blowing out your candle before the game goes on.
   const snuff = (n) => (players[me].sparks ? n : { ...n, phase: 'snuff', then: n.phase, out: me, ghosted: possessed(s) });

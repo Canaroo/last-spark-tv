@@ -1,7 +1,7 @@
 // Duels: once a round, on somebody's turn in the second lap, the fire asks for one. That player picks who to fight, a mini
 // game settles it, and everyone else bets. Pure functions, like rules.js. (The showdown at the end of a round is `s.duel`;
 // these live in `s.bout`, so the two can't be mixed up.) What happens inside each game is in games.js.
-import { alive, gain, pass, rob, worth } from './rules.js';
+import { alive, pass, rob, worth } from './rules.js';
 export const STAKE = 2, BET = 1;
 // `goal` is read out on the TV and on every phone. Two short sentences at the most.
 export const GAMES = {
@@ -43,9 +43,9 @@ export function won(s, side) { need(s, 'play'); return { ...s, bout: { ...s.bout
 export const right = (s, i) => s.bout.bets[i] !== null && s.bout.bets[i] === s.bout.winner;
 export function collect(s) {
   need(s, 'result'); const { win, lose, paid, fire } = stake(s, s.bout.winner), players = s.players.map((p) => ({ ...p })), m = BET * worth(s);
-  players[lose].sparks -= paid; const burned = gain(players, win, paid + fire); players[win].bouts = (players[win].bouts || 0) + 1;
+  players[lose].sparks -= paid; players[win].sparks += paid + fire; players[win].bouts = (players[win].bouts || 0) + 1;
   for (const i of bettors(s)) { if (s.bout.bets[i] === null) continue; const p = players[i]; if (right(s, i)) { p.score += m; p.bet = (p.bet || 0) + m; p.called = (p.called || 0) + 1; } else { p.hat = true; p.misled = (p.misled || 0) + 1; } }
-  return pass({ ...s, players, fire: s.fire - fire + burned, grudges: rob(s.grudges, lose, win, Math.min(paid, paid + fire - burned)), bout: null, turns: s.turns + 1, fuss: s.turns + 1 });
+  return pass({ ...s, players, fire: s.fire - fire, grudges: rob(s.grudges, lose, win, paid), bout: null, turns: s.turns + 1, fuss: s.turns + 1 });
 }
 // Somebody's phone went to sleep: nobody loses anything, and whoever's turn it is rolls as usual
 export function off(s) { need(s); return { ...s, phase: 'pass', bout: null, fuss: s.turns }; }

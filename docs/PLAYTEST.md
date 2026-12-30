@@ -31,3 +31,15 @@ Two games played at human speed by simulated phones: 4 players took 20 minutes f
 | The fire's +1 floated in the sky | It sits on the jackpot |
 | "20 or more" on a 20-sided die | "a 20" |
 | The lobby promised half the real time | Measured times |
+
+## Clear phones and TV (0.6.0)
+
+| Found in the review | What changed |
+| --- | --- |
+| Players looked for themselves after every turn, because the ring spun | Everybody keeps the same chair; the light moves |
+| Phones named a side ("left") while the TV showed names | Your own dice are on your phone, beside the mask of whoever gets them |
+| Things happened to people without them noticing | "What just happened to you" pops up on that phone alone |
+| Seven pages of rules before the first roll | Four. Match, Chaos Die, wild turns, duels and the Council teach themselves when they turn up |
+| "Owes" was explained nowhere and rarely happened | Gone. A lost Council fight burns down to the last spark |
+| Jokes were bigger than the news | The news is the headline |
+| Swelling masks hid the jackpot, and the barging ghost hid the die | They keep clear, and `tests/tv.mjs clear` checks it |

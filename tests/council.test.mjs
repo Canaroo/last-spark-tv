@@ -22,24 +22,21 @@ test('votes: secret order, no voting for yourself or a last spark, and ghosts vo
   assert.equal(s.phase, 'slips'); assert.deepEqual(C.tally(s), { count: [2, 1, 0, 0], who: 0, all: false }); assert.deepEqual(C.slips(s).at(0), -1); assert.equal(C.slips(s).at(-1), 0); assert.equal(C.slips(s).length, 4);
   s = C.opened(s); assert.equal(s.phase, 'pass'); assert.deepEqual(sparks(s), [1, 2, 1, 0]); assert.equal(s.fire, 6);
 });
-test('a tie burns nobody, and paying never takes the last spark or leaves a debt', () => {
+test('a tie burns nobody, and paying never takes the last spark', () => {
   let s = C.opened(poll(sitting([3, 3, 3, 3]), [1, 0, 1, 0])); assert.deepEqual(sparks(s), [3, 3, 3, 3]); s = C.opened(poll(sitting([3, 3, 3, 3]), [-1, -1, -1, -1])); assert.equal(s.fire, 4);
-  s = C.opened(poll(sitting([2, 3, 3, 3]), [1, 0, 0, 2])); assert.deepEqual(sparks(s), [1, 3, 3, 3]); assert.equal(s.players[0].owes, 0);
+  s = C.opened(poll(sitting([2, 3, 3, 3]), [1, 0, 0, 2])); assert.deepEqual(sparks(s), [1, 3, 3, 3]); 
 });
 test('when everyone agrees, the chosen one may fight; with three players that never happens', () => {
   assert.equal(C.opened(poll(sitting([5, 3, 3]), [1, 0, 0])).phase, 'pass');
   const s = C.opened(poll(sitting([5, 3, 1, 0, 2]), [1, 0, 0, 0, 0])); assert.equal(s.phase, 'verdict'); const sum = all(s);
   assert.deepEqual(sparks(C.pay(s)), [3, 3, 1, 0, 2]); assert.throws(() => C.dare(s, () => 0)); const f = C.fight(s); assert.throws(() => C.pay(f));
-  const won = C.dare(f, () => 0.99); assert.equal(won.council.die, 'keep'); assert.deepEqual(C.costs(won), [[1, 1], [4, 1]]); const w = C.dared(won); assert.deepEqual(sparks(w), [5, 2, 1, 0, 1]); assert.equal(all(w), sum); assert.ok(w.players.every((p) => !p.owes));
-  const l = C.dared(C.dare(f, () => 0)); assert.deepEqual(sparks(l), [2, 3, 1, 0, 2]); assert.equal(l.players[0].owes, 0); assert.equal(all(l), sum);
+  const won = C.dare(f, () => 0.99); assert.equal(won.council.die, 'keep'); assert.deepEqual(C.costs(won), [[1, 1], [4, 1]]); const w = C.dared(won); assert.deepEqual(sparks(w), [5, 2, 1, 0, 1]); assert.equal(all(w), sum);
+  const l = C.dared(C.dare(f, () => 0)); assert.deepEqual(sparks(l), [2, 3, 1, 0, 2]); assert.equal(all(l), sum);
   let n = 0; for (let i = 0; i < 6; i++) n += C.dare(f, () => (i + 0.5) / 6).council.die === 'keep'; assert.equal(n, 3, 'even odds');
 });
-test('losing a fight you cannot cover leaves an IOU, and the next sparks burn', () => {
-  let s = C.dared(C.dare(C.fight(C.opened(poll(sitting([2, 3, 3, 3]), [1, 0, 0, 0]))), () => 0)); assert.deepEqual(sparks(s), [1, 3, 3, 3]); assert.equal(s.players[0].owes, 2); const sum = all(s);
-  s = R.settle({ ...s, phase: 'choose', turn: 3, dice: ['left', 'left', 'left'], roaring: true }); assert.deepEqual(sparks(s), [2, 3, 3, 0]); assert.equal(s.players[0].owes, 0); assert.equal(s.fire, 7); assert.equal(all(s), sum); assert.deepEqual(R.grudges(s).map((g) => [g.loser, g.taker, g.n]), [[3, 0, 1]], 'burned ones are nobody’s');
-  s = table([1, 3, 3, 3], { dice: ['left'] }); s.players[0].owes = 2; s = R.settle(s); assert.equal(s.players[0].owes, 0, 'running out clears it');
-  s = table([1, 3, 3, 3], { dice: ['keep'] }); s.players[0].owes = 2; s = R.settle(s); assert.deepEqual([s.players[0].sparks, s.players[0].owes, s.fire], [1, 1, 4], 'even one taken from the fire');
-  s = table([5, 1, 3], { phase: 'wild', wild: { who: 0, what: 'give', to: 1 } }); s.players[1].owes = 1; s = R.wilded(s); assert.deepEqual([...sparks(s), s.fire], [3, 2, 3, 5]);
+test('losing a fight burns down to the last spark, and nothing is owed', () => {
+  const before = sitting([2, 3, 3, 3]), s = C.dared(C.dare(C.fight(C.opened(poll(before, [1, 0, 0, 0]))), () => 0)); assert.deepEqual(sparks(s), [1, 3, 3, 3]);
+  const n = R.settle({ ...s, phase: 'choose', turn: 3, dice: ['left', 'left', 'left'], roaring: true }); assert.deepEqual(sparks(n), [4, 3, 3, 0], 'sparks that arrive are kept'); assert.equal(all(n), all(s));
 });
 test('whole games always add up', () => { let sat = 0; for (let g = 0; g < 300; g++) { const s = game(3 + g % 6, [1, 3, 5][g % 3]); assert.equal(all(s), s.players.length * R.START); sat += !!s.councilled; } assert.ok(sat > 200); });
 test('a throw lights the mask it points at, or the one under the finger', () => {

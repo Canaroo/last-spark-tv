@@ -34,10 +34,10 @@ export function slips(s) {
   return [...out, ...tail];
 }
 const back = (s) => ({ ...s, phase: 'pass', council: null });
-// Burns up to n, never the last one. A debt keeps what couldn't be paid.
-function burn(s, i, n, debt = false) {
+// Burns up to n, never the last one
+function burn(s, i, n) {
   const paid = Math.min(n, Math.max(0, s.players[i].sparks - 1));
-  return { ...s, fire: s.fire + paid, players: s.players.map((p, k) => (k === i ? { ...p, sparks: p.sparks - paid, owes: (p.owes || 0) + (debt ? n - paid : 0) } : p)) };
+  return { ...s, fire: s.fire + paid, players: s.players.map((p, k) => (k === i ? { ...p, sparks: p.sparks - paid } : p)) };
 }
 // What this step burns, as [player, sparks], so the screen can show it
 export function costs(s) {
@@ -54,5 +54,5 @@ export function fight(s) { need(s, 'verdict'); return { ...s, council: { ...s.co
 export function dare(s, rng) { need(s, 'verdict'); if (!s.council.fight || s.council.die) throw new Error('Not now'); return { ...s, council: { ...s.council, die: FACES[Math.floor(rng() * 6)] === 'keep' ? 'keep' : 'fire' } }; }
 export function dared(s) {
   need(s, 'verdict'); const { who } = tally(s), { die } = s.council; if (!die) throw new Error('Not rolled');
-  return back(die === 'keep' ? targets(s, who).reduce((a, i) => burn(a, i, BACKFIRE), s) : burn(s, who, LOSE, true));
+  return back(die === 'keep' ? targets(s, who).reduce((a, i) => burn(a, i, BACKFIRE), s) : burn(s, who, LOSE));
 }

@@ -225,7 +225,7 @@
 
 ## Part B: The Host reads the rules
 
-"Skip rules" still works.
+"Skip rules" still works. Since 0.6.0 the tour has four pages and reads 1, 3, 5 and 7. The other three are kept, unused.
 
 1. **The fire is the jackpot.** Everyone starts with three sparks. Every spark that burns goes into the jackpot. Outlast the others, win the showdown, and it all turns into your points. Most points at the end wins.
 2. **What's a round?** It is not one lap of the table. You keep going until only two candles are lit. Those two fight for the fire. Then everyone still speaking to each other counts their points.

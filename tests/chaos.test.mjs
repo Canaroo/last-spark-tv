@@ -26,8 +26,8 @@ test('once a round, never for a ghost, and ghosts leave it alone', () => {
   const t = R.roll(s, () => 0); assert.equal(t.chaos, 'double'); assert.equal(t.invader, null); assert.equal(t.players[0].wildcard, true); assert.equal(R.canStake({ ...t, phase: 'shake' }), false); assert.equal(R.canStake({ ...s, hauntedBy: 2 }), false);
   const p = R.push(t, () => 0.99); assert.equal(p.chaos, 'double', "a match can't change it"); assert.equal(R.canSpray({ ...t, dice: ['keep'] }), false);
 });
-test('debts, blame and comebacks', () => {
-  const s = table([3, 3, 3, 0], 'reverse', ['left', 'left', 'keep']); s.players[0].owes = 1; const t = R.settle(s); assert.deepEqual(t.players.map((p) => p.sparks), [4, 1, 3, 0]); assert.equal(t.fire, 5); assert.equal(t.players[0].owes, 0); assert.deepEqual(R.grudges(t), [{ loser: 1, taker: 0, n: 1 }]);
+test('blame and comebacks', () => {
+  const s = table([3, 3, 3, 0], 'reverse', ['left', 'left', 'keep']); const t = R.settle(s); assert.deepEqual(t.players.map((p) => p.sparks), [5, 1, 3, 0]); assert.equal(t.fire, 4); assert.deepEqual(R.grudges(t), [{ loser: 1, taker: 0, n: 2 }]);
   const u = R.settle(R.handOver(table([3, 3, 3, 0], 'potato', ['left', 'keep', 'keep']), 2)); assert.equal(u.players[3].revived, 1); assert.equal(u.players[3].sparks, 1);
 });
 test('whole games with it finish at every size', () => { for (let n = 3; n <= 8; n++) for (let k = 0; k < 60; k++) assert.equal(game(n, 3).phase, 'done'); });

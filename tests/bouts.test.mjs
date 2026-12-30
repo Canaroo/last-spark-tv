@@ -17,7 +17,6 @@ test('the winner takes 2, the loser keeps their last, and the fire covers the re
     assert.equal(e.players[0].sparks, 3 + paid + extra); assert.equal(e.players[1].sparks, lose - paid); assert.ok(e.players[1].sparks >= 1); assert.equal(e.fire, fire - extra);
     assert.equal(e.phase, 'pass'); assert.equal(e.turn, 1); assert.equal(e.turns, 6); assert.equal(e.bout, null); assert.ok(!B.due(e)); assert.deepEqual(R.grudges(e), paid ? [{ loser: 1, taker: 0, n: paid }] : []);
   }
-  const debt = base(); debt.players[0].owes = 1; const e = B.collect(fought(debt, 0)); assert.equal(e.players[0].sparks, 4); assert.equal(e.fire, 5); assert.equal(e.players[0].owes, 0);
 });
 test('a good bet scores, a bad one wears the hat until its next turn', () => {
   let s = B.collect(fought(base([3, 3, 3, 0]), 1, { 2: 1, 3: 0 })); assert.equal(s.players[2].score, 1); assert.equal(s.players[2].called, 1); assert.equal(s.players[3].score, 0); assert.ok(s.players[3].hat); assert.ok(!s.players[2].hat);
