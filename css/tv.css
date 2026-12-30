@@ -105,3 +105,4 @@
 .tv .panel.tallied:has(li:nth-child(6)) .ledger .mask{width:calc(44*var(--u));height:calc(44*var(--u))}.tv .panel.tallied:has(li:nth-child(6)) .ledger li{padding-block:0}
 .tv .panel>*,.tv .poster>*{flex-shrink:0}
 .tv .flick .why{text-align:center;line-height:1.2}
+.tv .top button{width:calc(48*var(--u));height:calc(48*var(--u));min-height:0;padding:0}.tv .top button svg{width:62%;height:62%}

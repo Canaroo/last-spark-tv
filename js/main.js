@@ -1136,7 +1136,9 @@ function squeeze() {
     let k = 1; if (e.dataset.fit) { delete e.dataset.fit; e.style.removeProperty('--u'); } const words = [...e.querySelectorAll('*')].filter((c) => !c.closest('.die,button:not(.local),#d20,.lot .cube3') && [...c.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) && c.checkVisibility({ visibilityProperty: true }));
     // A panel still sliding in is measured from where it will end up, and words still popping in are left out
     let home = 0; for (let q = e; q; q = q.offsetParent) home += q.offsetTop; const busy = e.getAnimations({ subtree: true }).map((a) => a.effect?.target).filter((x) => x && x !== e), still = words.filter((c) => !busy.some((x) => x.contains(c)));
-    const over = () => { const b = e.getBoundingClientRect(), slid = e.closest('dialog') ? 0 : b.top - home, low = Math.min(b.bottom, innerHeight + slid - (e.closest('dialog') ? 0 : $('#strip')?.offsetHeight || 0)); return still.some((c) => { const r = c.getBoundingClientRect(); return r.height && (r.bottom > low + 1 || r.top < b.top - 1); }); };
+    const tools = $('.top .tools')?.getBoundingClientRect(), hits = (r) => tools && !e.closest('dialog') && r.right > tools.left - 8 && r.top < tools.bottom + 4 && r.left < tools.right;   // nor tucked under the sound button
+    const edge = (c) => { const g = document.createRange(); g.selectNodeContents(c); return g.getBoundingClientRect(); };
+    const over = () => { const b = e.getBoundingClientRect(), slid = e.closest('dialog') ? 0 : b.top - home, low = Math.min(b.bottom, innerHeight + slid - (e.closest('dialog') ? 0 : $('#strip')?.offsetHeight || 0)); return still.some((c) => { const r = c.getBoundingClientRect(); return r.height && (r.bottom > low + 1 || r.top < b.top - 1 || hits(edge(c))); }); };
     while (k > 0.62 && over()) { k -= 0.04; e.dataset.fit = k; e.style.setProperty('--u', `calc(100vh / 720 * ${k})`); }
   }
 }

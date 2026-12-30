@@ -54,6 +54,8 @@ async function sound(p, name, floor) {
     }
     // Words on top of other words
     if (tv) { const tags = [...scope.querySelectorAll('.seat .tag,.lit,.say h2,.say p,.fire b,.panel>h2,.poster h2,.poster p')].filter((e) => e.checkVisibility({ opacityProperty: true })).map((e) => [e.textContent.trim().slice(0, 20), e.getBoundingClientRect(), e]); for (const [i, [a, r, x]] of tags.entries()) for (const [b, q, y] of tags.slice(i + 1)) if (!x.contains(y) && !y.contains(x) && r.left < q.right - 3 && q.left < r.right - 3 && r.top < q.bottom - 3 && q.top < r.bottom - 3) o.push(`overlap: ${a} / ${b}`); }
+    const kit = [...scope.querySelectorAll('.kitbar span')].filter((e) => e.checkVisibility()).map((e) => e.getBoundingClientRect()); if (kit.some((r) => Math.abs(r.top - kit[0].top) > 2)) o.push('the kit wraps');
+    const h = scope.querySelector('.panel>h2'), tools = scope.querySelector('.top .tools'); if (tv && h && tools) { const g = document.createRange(); g.selectNodeContents(h); const r = g.getBoundingClientRect(), q = tools.getBoundingClientRect(); if (r.right > q.left && r.top < q.bottom && r.left < q.right) o.push('headline under the sound button'); }
     return [...new Set(o)];
   }, floor);
   // Cubes and the room code's stamp have a drawn edge that muddles the reading
