@@ -5,7 +5,7 @@ shake to roll, swipe or tilt to send sparks, flick the cubes, vote in secret, th
 Forked from the pass-the-phone game (version 0.23.0). Plain static files: no build step, nothing to install.
 
 - `npm start`, then open http://localhost:8080/tv.html as the TV and http://localhost:8080 in other windows as phones
-- `npm test` runs the unit tests, then five browser parts side by side (`node tests/tv.mjs hands` runs one)
+- `npm test` runs the unit tests, then the browser parts side by side (`node tests/tv.mjs hands` runs one)
 
 ## How it fits together
 
