@@ -70,7 +70,7 @@ function heard(n) {
   const personal = mine && (now.lone === seat || now.stuck || now.vote) && now.room === 'game';
   if (personal && (!was || before?.lone !== now.lone || before?.view !== now.view && ['showdown', 'snuff', 'verdict', 'ballot', 'invaded'].includes(now.view))) alertMe();
   if (!now.vote) picked = null; pressedAt = 0;
-  // A duel needs people at moments that aren't their turn: to practise, and to bet
+  // A duel needs people at moments that aren't their turn: to practice, and to bet
   const bk = now.bout ? `${now.bout.run} ${now.bout.step}` : ''; if (bk !== boutWas) { boutWas = bk; const d = now.bout?.who.includes(seat); if (now.bout && !tipped() && (now.bout.step === 'brief' || (now.bout.step === 'go' && d))) alertMe(now.bout.step === 'brief' ? (d ? 'You are in the duel' : 'Place your bet') : 'Get ready'); }
   // Only when the job changes: starting afresh halfway through a tilt would take the tilt as level
   const job = mine ? `${now.mode} ${now.id.split('.')[0]} ${now.ways}` : ''; if (job !== armed) { armed = job; motion.arm(mine && now.mode === 'shake' ? 'shake' : mine && now.mode === 'swipe' ? 'tilt' : 'off'); primed = false; }
@@ -135,7 +135,7 @@ function bouting(p, lone) {
   if (b.step === 'pick') {
     if (!mine) return `${face(now.lone, 'angry', 'hero2')}${card(`${N[0]} wants a duel!`, p?.sparks ? 'It could be you. Beg, or point at somebody else.' : "Ghosts can't be picked. Stir the pot.")}${heckles()}`;
     const say = (f) => (f.lost ? `Took ${f.lost} from you` : f.took ? `You took ${f.took}` : `Has ${some(now.folk[f.i].sparks)}`);
-    return `${now.stuck && lone ? `<p class="bad">Playing for ${esc(lone.name)}, whose phone fell asleep</p>` : ''}${card('Pick a fight!', 'The winner takes 2 sparks.')}<div class="picks ${b.foes.length > 4 ? 'tight' : ''}" style="--n:${b.foes.length > 6 && innerWidth > 370 ? 3 : 2}">${b.foes.map((f) => `<button data-k="foe" data-i="${f.i}">${face(f.i)}<span>${seatName(f.i)}</span><small>${say(f)}</small></button>`).join('')}</div>`;
+    return `${now.stuck && lone ? `<p class="bad">Playing for ${esc(lone.name)}, ${now.gone ? 'who left' : 'whose phone fell asleep'}</p>` : ''}${card('Pick a fight!', 'The winner takes 2 sparks.')}<div class="picks ${b.foes.length > 4 ? 'tight' : ''}" style="--n:${b.foes.length > 6 && innerWidth > 370 ? 3 : 2}">${b.foes.map((f) => `<button data-k="foe" data-i="${f.i}">${face(f.i)}<span>${seatName(f.i)}</span><small>${say(f)}</small></button>`).join('')}</div>`;
   }
   if (b.step === 'brief') {
     if (side >= 0) { const wait = b.ready[side] ? (!b.ready[1 - side] ? `Waiting for ${foe}` : b.wait.length ? `Waiting for bets: ${b.wait.map(seatName).join(', ')}` : 'Here we go...') : ''; return `<div class="card slim"><h2>${b.name}</h2><p>${b.goal}</p></div>${open}<div class="btns">${wait ? `<p class="wait3">${wait}</p>${b.late ? '<button class="go" data-late>Start without them</button>' : ''}` : "<button class=\"go\" data-ready>I'm ready</button>"}</div>`; }
@@ -177,7 +177,7 @@ function body() {
   const boo = ghostly();
   if (!mine && boo) return `${face(now.spook.g, 'out', 'hero2')}${card(...boo)}${heckles()}`;
   if (!mine) return `${wild ? '' : lone ? face(now.lone, 'happy', 'hero2') : ''}${wild ? card(esc(now.head) || 'Wild turn!', now.deed ? '' : `${esc(lone?.name || 'Someone')} flicks. One of these happens:`) + deeds() : twist && lone ? card(twist.shout, esc(meaning(now.twist, lone.name))) : card(lone ? `${esc(lone.name)}'s turn` : WAIT[now.view] || 'Eyes on the TV', p && !p.sparks && now.room === 'game' ? (p.out ? "Sprayed out until next round. Heckling's still allowed." : now.view === 'showdown' ? "You're a ghost. You may get to barge in at the end." : "You're a ghost. Any spark sent your way brings you back.") : lone ? `${next} ${pot}` : 'Meanwhile, be unhelpful:')}${heckles()}${now.room === 'game' && !wild ? cheatBtn : ''}`;
-  const help = now.stuck && lone ? `<p class="bad">Playing for ${esc(lone.name)}, whose phone fell asleep</p>` : '';
+  const help = now.stuck && lone ? `<p class="bad">Playing for ${esc(lone.name)}, ${now.gone ? 'who left' : 'whose phone fell asleep'}</p>` : '';
   if (now.aim.length) return `${help}${card(twist?.shout || 'Who pays for it?', 'Pick who pays for your roll, then throw.')}<div class="picks" style="--n:${now.aim.length > 6 && innerWidth > 370 ? 3 : 2}">${now.aim.map((i) => `<button data-aim="${i}" aria-pressed="${now.on === i}">${face(i)}<span>${esc(now.folk[i].name)}</span><small>${now.folk[i].sparks} sparks</small></button>`).join('')}</div><div class="btns"><button class="go" data-throw ${now.on < 0 ? 'disabled' : ''}>Throw it</button></div>${buttons()}`;
   const risky = now.btns.some((b) => b.k === 'stake');
   if (now.mode === 'shake') return `${help}${risky ? '' : phone('shake')}${boo && !primed ? card(...boo) : card(primed ? 'Now stop!' : motionSeen ? 'Shake it!' : 'Your roll!', primed ? 'Hold still to roll.' : now.view === 'verdict' ? esc(now.hint) : motionSeen ? 'Then hold still.' : '')}${risky ? chaosBox() : ''}${shakeHelp(true)}${buttons(now.btns.map((b) => (motionSeen && ['roll', 'dare'].includes(b.k) ? { ...b, t: 'Tap to roll', go: false } : b)))}`;
@@ -185,7 +185,7 @@ function body() {
   if (now.mode === 'flick') return `${help}${wild ? card('Your wild turn!', FLICKS[now.lot] || '') : card(esc(now.head), esc(now.hint))}${wild ? deeds() : ''}<div class="surface"><b>Flick here!</b></div>${buttons()}`;
   if (now.mode === 'blow') return `${help}${face(seat < 0 ? 0 : seat, 'worried', 'hero2', true)}${card(esc(now.head), blowing ? 'Blow hard at the bottom edge of your phone!' : esc(now.hint))}${blowing ? '<div class="puff"><i id="puff"></i></div>' : ''}<div class="btns">${blowing ? '' : '<button class="go" data-blow>Blow it out</button>'}${now.btns.map((b) => btn({ ...b, t: 'Pinch it out', go: !!blowing })).join('')}</div>`;
   if (boo && (now.btns.length || now.spook.t !== 'send')) return `${help}${card(...boo)}${buttons()}`;
-  return `${help}${now.btns.length || now.head ? card(esc(now.head) || 'Your move', now.tip ? "It's all on the TV." : now.view === 'pass' ? '3 sparks, 1 match and 1 Chaos Die each. Make them last.' : now.spray ? "It can't haunt or come back until next round." : twist ? `${meaning(now.twist)} <b>${esc(now.hint)}</b>` : now.btns.length ? '' : 'Watch the TV.') : card('Eyes on the TV')}${buttons()}`;
+  return `${help}${now.btns.length || now.head ? card(esc(now.head) || 'Your move', now.tip ? "It's all on the TV." : now.view === 'pass' ? '3 sparks, 1 match and 1 Chaos Die each. Make them last.' : now.spray ? "It can't haunt or come back until next round." : twist ? `${meaning(now.twist)} <b>${esc(now.hint)}</b>` : now.btns.some((b) => b.k === 'repush') ? esc(now.hint) : now.btns.length ? '' : esc(now.gave) || 'Watch the TV.') : card('Eyes on the TV')}${buttons()}`;
 }
 let drawn = '';
 function draw() {

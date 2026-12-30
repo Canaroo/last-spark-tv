@@ -67,3 +67,6 @@
 @media(max-height:680px){body:has(.kitbar .used) .main:has(.heckles) .hero2{display:none}}
 @media(max-width:340px){.main .btns button{padding-inline:4px}}
 @media(max-height:680px){.main .tight .mask{width:30px;height:30px}.main .tight button{padding:2px 4px;min-height:0;gap:0;line-height:1.1}.main .tight{gap:6px}}
+/* A phone on its side is too short to play on. Not while typing a name, when the keyboard makes any phone look that way */
+#upright{display:none;position:fixed;inset:0;z-index:40;place-content:center;justify-items:center;gap:10px;background:var(--yellow);text-align:center}#upright .phone{animation:none;rotate:90deg;scale:1.5;margin:16px}#upright h2{font-size:44px}#upright p{font-size:20px;margin:0}
+@media(orientation:landscape) and (max-height:500px) and (pointer:coarse){body:has(.hand2) #upright{display:grid}}

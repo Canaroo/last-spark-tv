@@ -16,3 +16,18 @@
 | Who's winning overall? | Totals only between rounds | Total points strip on every play screen |
 | Ghost spray unclear | Only the sprayer saw it | Explained on the TV and on every phone, including the ghost's |
 | The fire's purpose | Called "Win 6 pts" | It's the jackpot everywhere |
+
+## The big review (0.5.0, repairs in 0.5.1)
+
+Two games played at human speed by simulated phones: 4 players took 20 minutes for 3 rounds, 7 players about 22 minutes for 2.
+
+| Found | What changed |
+| --- | --- |
+| "Leave the game" froze the table on that player's turn, and in duels | Leaving counts as asleep at once: others play on, duels are called off |
+| Swiping during "Strike your ONLY match?" sent the spark anyway | No swiping while it asks |
+| The phone still said "Swipe" after the sparks had gone | It says who got what |
+| Phones held sideways cut off the buttons | "Turn me upright!" |
+| "Roaring" and "x2" covered the top player's sparks | They moved to the right, next to the sound button |
+| The fire's +1 floated in the sky | It sits on the jackpot |
+| "20 or more" on a 20-sided die | "a 20" |
+| The lobby promised half the real time | Measured times |

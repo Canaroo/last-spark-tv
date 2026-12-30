@@ -4,8 +4,8 @@
 .tv #app{max-width:none;padding:0}
 .tv h2{font-size:calc(58*var(--u))}
 .tv #app:has(>.board){display:grid;grid-template-columns:minmax(0,1fr) 40vw}
-.tv .top{position:absolute;left:0;right:0;top:0;padding:calc(16*var(--u)) calc(22*var(--u));z-index:6;pointer-events:none}
-.tv .top span,.tv .top .chips em{font-size:calc(24*var(--u));padding:calc(7*var(--u)) calc(16*var(--u))}.tv .top .chips{margin-right:auto;margin-left:calc(12*var(--u))}
+.tv .top{position:absolute;left:0;right:0;top:0;padding:calc(10*var(--u)) calc(16*var(--u));z-index:6;pointer-events:none}
+.tv .top span,.tv .top .chips em{font-size:calc(24*var(--u));padding:calc(7*var(--u)) calc(16*var(--u))}.tv .top .chips{margin-left:auto;margin-right:calc(12*var(--u))}
 .tv .tools{pointer-events:auto;opacity:.75}
 /* Phones hold the buttons. Only the ones for this device itself stay. */
 .tv #app button:not(.local,.tools *),.tv #tip button{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;min-height:0;overflow:hidden;padding:0;border:0;margin:0}
@@ -141,3 +141,8 @@
 .bout.result .stage2{border:0;background:none}
 .badge2{grid-template:100%/100%}.tv .bout #tell,.tv .bout h2,.bout .foot p{text-wrap:balance}
 .brief .toasty{width:calc(130*var(--u))}
+/* What the fire gains or loses sits on the jackpot itself */
+.tv .fire>b{position:relative}.tv .fire>b .delta,.tv .crowd .fire>b .delta,.tv .heist .fire>b .delta{right:auto;left:calc(-34*var(--u));top:calc(-26*var(--u));white-space:nowrap}.delta.pot{background:var(--orange);color:var(--ink);border-color:var(--ink)}
+/* Sits on top of the score strip, never over it */
+body:has(#strip) #wait{bottom:calc(70*var(--u))}
+body:has(#app .panel) #wait{left:80%;width:max-content;max-width:38%;white-space:normal;text-align:center;font-size:calc(24*var(--u));line-height:1.15;padding:calc(6*var(--u)) calc(14*var(--u))}
