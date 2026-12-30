@@ -182,3 +182,10 @@ body:has(#app .panel) #wait{left:80%;width:max-content;max-width:38%;white-space
 @media(prefers-reduced-motion:reduce){.scraps{display:none}.bill{animation:none}}
 .tv .bill.win .label,.tv .best .label{justify-self:center}.tv .bill.win .label{margin:calc(4*var(--u)) 0}
 .also.few{gap:calc(16*var(--u))}.also.few li{grid-template-columns:calc(92*var(--u)) auto minmax(0,1fr) auto;padding-block:calc(12*var(--u))}.tv .also.few .mask{width:calc(88*var(--u));height:calc(88*var(--u))}.also.few .who{font-size:calc(29*var(--u))}.tv .also.few .label{font-size:calc(29*var(--u))}.also.few p{font-size:calc(26*var(--u))}
+/* Shapes keep their edges whatever the hour: yellow labels get an outline (the sun is yellow too), matches get a scrap of paper, ghosts a dark rim */
+.tv .fire>b,.tv .crowd .fire>b,.tv .seat.now .tag,.tv .crowd .seat.now .tag{border:calc(4*var(--u)) solid var(--ink)}
+.tv .seat>.match,.tv .crowd .seat>.match{width:auto;height:calc(48*var(--u));padding:calc(3*var(--u)) calc(7*var(--u));background:var(--paper);border:calc(3*var(--u)) solid var(--ink);border-radius:calc(9*var(--u)) calc(12*var(--u)) calc(8*var(--u)) calc(11*var(--u))}
+.tv .seat>.match,.tv .crowd .seat>.match{left:calc(22*var(--u));top:calc(-37*var(--u))}.tv .seat.now>.match,.tv .crowd .seat.now>.match{left:calc(24*var(--u));top:calc(-17*var(--u));z-index:0}.tv .seat.now>b{z-index:1}
+.tv .board .delta{outline:calc(3*var(--u)) solid var(--ink)}
+.tv .seat .ghost .sheet{filter:drop-shadow(0 0 calc(2*var(--u)) var(--ink)) drop-shadow(0 0 calc(2*var(--u)) var(--ink))}
+.tv .board:not(.crowd):not(.camp) .seat{translate:0 calc(15*var(--u))}

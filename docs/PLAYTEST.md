@@ -89,3 +89,14 @@ Pass, pass, keep? That's "No flame". The rule itself hasn't changed.
 
 Each card is up for about 4 seconds, so the ceremony takes about 25 seconds at 3 players and 45 at 8.
 The three skies come from `tools/assets.py` (`python3 tools/assets.py scene`).
+
+## Readable at every hour (0.8.1)
+
+Every TV screen measured at dusk, midnight and dawn (`node tests/tv.mjs skies dusk|night|dawn`): words need 4.5 to 1 against what's behind them, labels 3 to 1 around their edge.
+
+| Found | What changed |
+| --- | --- |
+| Words passed at all three hours, but the yellow jackpot sat right on the yellow sun | The sun moved left, away from the fire, and yellow labels got a dark outline |
+| Matches nearly vanished against the sky and mountains | Each match sits on a scrap of white paper above the spark number |
+| With five players, a match touched the round counter | Small tables sit slightly lower |
+| Ghosts and the +1 / -3 badges had soft white edges on a pale morning sky | Both have a dark rim |

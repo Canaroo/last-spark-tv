@@ -184,6 +184,7 @@ def scenery():
     near = pine(20, 356, 215) + pine(486, 360, 230) + pine(92, 336, 135) + pine(415, 336, 140)
     cloud = lambda x, y, s: f'<g transform="translate({x} {y}) scale({s})">{el(0,0,46,20)}{el(-22,-10,24,20)}{el(10,-16,28,24)}{el(36,-4,24,16)}</g>'
     star = ''.join(f'<g transform="translate({x} {y}) scale({s}) translate(-100 -100)">{STAR}</g>' for x, y, s in [(60, 60, .1), (170, 46, .07), (250, 104, .1), (330, 40, .08), (455, 150, .09), (28, 170, .07), (150, 142, .06)])
+    # Neither sun may sit behind the campfire (30% across a TV), or the fire and its jackpot stop standing out.
     # The night passes: the same camp at dusk (a sinking sun), at midnight (the moon) and at dawn (a rising sun with paper rays)
     import math
     def rays(x, y, a, b): return ''.join(f'<path d="M{x+a*math.cos(k-.13):.1f} {y+a*math.sin(k-.13):.1f}L{x+b*math.cos(k):.1f} {y+b*math.sin(k):.1f}L{x+a*math.cos(k+.13):.1f} {y+a*math.sin(k+.13):.1f}Z"/>' for k in (math.pi * n / 7 for n in range(14)))
@@ -194,8 +195,8 @@ def scenery():
     moon = [L(star, '#f3c94f', 4, 5, cast=2), L('<path d="M112 70A44 44 0 1 0 150 128A38 38 0 0 1 112 70Z"/>', '#f5d98a', 11, 14, cast=5)]
     kw = dict(box='0 0 500 1000', seed=30, strip=120, wear=.12, relief=.75, lump=3, shadow=False, ss=1)
     return {'scene': (camp('#23466f', '#2f6485', '#4a8794', ([], moon), '#e6dcc4', '#3d7a62', '#2b5d50', '#1f4a45', '#6d4a3c', '#80594a'), 900, 1800, kw),
-        'scene-dusk': (camp('#7a4a86', '#c9617a', '#e8895a', ([L(el(120, 190, 50, 50), '#ffc648', 9, 18, cast=5)], []), '#f0b9a0', '#6d7a4e', '#4a5a4a', '#34433f', '#744a3a', '#8b5b48'), 900, 1800, kw),
-        'scene-dawn': (camp('#8fc3dc', '#f4b7a4', '#f8d29a', ([L(rays(130, 140, 58, 92), '#f7b23c', 6, 8, cast=3), L(el(130, 140, 50, 50), '#ffd75a', 11, 18, cast=5)], []), '#fbf3e2', '#7cae6a', '#4f8f63', '#39735a', '#8a6048', '#a0735a'), 900, 1800, kw)}
+        'scene-dusk': (camp('#7a4a86', '#c9617a', '#e8895a', ([L(el(66, 196, 46, 46), '#ffc648', 9, 18, cast=5)], []), '#f0b9a0', '#6d7a4e', '#4a5a4a', '#34433f', '#744a3a', '#8b5b48'), 900, 1800, kw),
+        'scene-dawn': (camp('#8fc3dc', '#f4b7a4', '#f8d29a', ([L(rays(66, 166, 52, 82), '#f7b23c', 6, 8, cast=3), L(el(66, 166, 45, 45), '#ffd75a', 11, 18, cast=5)], []), '#fbf3e2', '#7cae6a', '#4f8f63', '#39735a', '#8a6048', '#a0735a'), 900, 1800, kw)}
 
 def title():
     from fontTools.ttLib import TTFont

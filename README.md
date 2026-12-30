@@ -40,6 +40,7 @@ What each die does is written once, in `js/dice.js`, and shown on the phones: be
 
 ## Versions
 
+- **0.8.1** Easier to read at dusk, midnight and dawn: outlined yellow labels, matches on paper, the sun moved off the fire
 - **0.8.0** The big finish: awards one at a time, your award on your phone, dusk to dawn
 - **0.7.1** Guessing in plain words: Flame or No flame
 - **0.7.0** Nobody waits: guess the roll, everybody duels, late arrivals join. No doubled last round for 5 or more
